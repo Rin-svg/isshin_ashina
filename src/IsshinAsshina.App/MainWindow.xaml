@@ -446,6 +446,63 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
+                    <StackPanel Visibility="{Binding CanManageReservations, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0.9*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="1.1*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Réservation de sièges" FontSize="16" FontWeight="Bold"
+                                               Foreground="{StaticResource InkBrush}" />
+                                    <TextBlock Text="Sélectionnez un départ, un siège disponible et saisissez le passager"
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,4,0,16" />
+                                    <TextBlock Text="DÉPART" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox ItemsSource="{Binding SaleDepartures}"
+                                              SelectedItem="{Binding SelectedSaleDeparture}"
+                                              DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
+                                              BorderBrush="#DFE6EA" Margin="0,0,0,12" />
+                                    <TextBlock Text="PASSAGER" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource InputBox}"
+                                             Text="{Binding PassengerNameInput, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,12" />
+                                    <TextBlock Text="SIÈGES DISPONIBLES" Style="{StaticResource FieldLabel}" />
+                                    <ListBox ItemsSource="{Binding AvailableSeatNumbers}"
+                                             SelectedItem="{Binding SelectedSeatNumber}"
+                                             Height="170" Margin="0,0,0,12" />
+                                    <Button Content="Réserver le siège" Style="{StaticResource ActionButton}"
+                                            HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
+                                            Click="OnReserveSeat" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Réservations du départ" FontSize="16" FontWeight="Bold"
+                                               Foreground="{StaticResource InkBrush}" />
+                                    <TextBlock Text="Payement, annulation et embarquement"
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,4,0,16" />
+                                    <ListBox ItemsSource="{Binding Reservations}"
+                                             SelectedItem="{Binding SelectedReservation}"
+                                             DisplayMemberPath="DisplayName" Height="220" Margin="0,0,0,12" />
+                                    <WrapPanel>
+                                        <Button Content="Marquer payé" Style="{StaticResource SecondaryButton}"
+                                                Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnMarkReservationPaid" />
+                                        <Button Content="Annuler" Style="{StaticResource SecondaryButton}"
+                                                Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnCancelReservation" />
+                                        <Button Content="Embarquer" Style="{StaticResource ActionButton}"
+                                                Margin="0,0,0,8" IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnMarkReservationBoarded" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

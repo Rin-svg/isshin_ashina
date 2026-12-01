@@ -27,6 +27,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _departureAtInput = string.Empty;
     private BusListItem? _selectedBus;
     private RouteListItem? _selectedRoute;
+    private DepartureListItem? _selectedSaleDeparture;
+    private ReservationListItem? _selectedReservation;
+    private string _passengerNameInput = string.Empty;
+    private string? _selectedSeatNumber;
 
     public MainWindowViewModel(
         IServiceScopeFactory scopeFactory,
@@ -49,9 +53,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool IsLoginVisible => !RequiresSetup && !IsAuthenticated;
     public bool IsAuthenticated => _session is not null;
     public bool CanManageFleet => _session?.Role == UserRole.Administrator;
+    public bool CanManageReservations => _session?.Role is UserRole.Administrator or UserRole.Cashier or UserRole.Controller;
     public ObservableCollection<BusListItem> Buses { get; } = [];
     public ObservableCollection<RouteListItem> Routes { get; } = [];
     public ObservableCollection<DepartureListItem> Departures { get; } = [];
+    public ObservableCollection<DepartureListItem> SaleDepartures { get; } = [];
+    public ObservableCollection<string> AvailableSeatNumbers { get; } = [];
+    public ObservableCollection<ReservationListItem> Reservations { get; } = [];
 
     public BusListItem? SelectedBus
     {
@@ -63,6 +71,36 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _selectedRoute;
         set => SetProperty(ref _selectedRoute, value);
+    }
+
+    public DepartureListItem? SelectedSaleDeparture
+    {
+        get => _selectedSaleDeparture;
+        set
+        {
+            if (SetProperty(ref _selectedSaleDeparture, value))
+            {
+                _ = LoadSelectedDepartureAsync();
+            }
+        }
+    }
+
+    public ReservationListItem? SelectedReservation
+    {
+        get => _selectedReservation;
+        set => SetProperty(ref _selectedReservation, value);
+    }
+
+    public string PassengerNameInput
+    {
+        get => _passengerNameInput;
+        set => SetProperty(ref _passengerNameInput, value);
+    }
+
+    public string? SelectedSeatNumber
+    {
+        get => _selectedSeatNumber;
+        set => SetProperty(ref _selectedSeatNumber, value);
     }
 
     public string BusRegistrationInput
@@ -232,9 +270,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsAuthenticated));
             OnPropertyChanged(nameof(IsLoginVisible));
             OnPropertyChanged(nameof(CanManageFleet));
+            OnPropertyChanged(nameof(CanManageReservations));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = string.Empty;
             await LoadFleetAsync(cancellationToken);
+            await LoadReservationsAsync(cancellationToken);
         }
         catch (Exception exception)
         {
@@ -254,11 +294,15 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsAuthenticated));
         OnPropertyChanged(nameof(IsLoginVisible));
         OnPropertyChanged(nameof(CanManageFleet));
+        OnPropertyChanged(nameof(CanManageReservations));
         OnPropertyChanged(nameof(CurrentUserDisplay));
         StatusMessage = "Session fermée.";
         Buses.Clear();
         Routes.Clear();
         Departures.Clear();
+        SaleDepartures.Clear();
+        AvailableSeatNumbers.Clear();
+        Reservations.Clear();
     }
 
     public void RecordActivity() => _sessionService.RecordActivity();
@@ -272,11 +316,15 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsAuthenticated));
             OnPropertyChanged(nameof(IsLoginVisible));
             OnPropertyChanged(nameof(CanManageFleet));
+            OnPropertyChanged(nameof(CanManageReservations));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = "Votre session a expiré. Veuillez vous reconnecter.";
             Buses.Clear();
             Routes.Clear();
             Departures.Clear();
+            SaleDepartures.Clear();
+            AvailableSeatNumbers.Clear();
+            Reservations.Clear();
         }
     }
 
@@ -354,6 +402,157 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             await service.ScheduleDepartureAsync(route.Id, bus.Id, departureAt, cancellationToken);
             StatusMessage = "Départ planifié.";
         }, cancellationToken);
+    }
+
+    public async Task ReserveSelectedSeatAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedSaleDeparture is not { } departure)
+        {
+            StatusMessage = "Sélectionnez un départ.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(SelectedSeatNumber))
+        {
+            StatusMessage = "Sélectionnez un siège disponible.";
+            return;
+        }
+
+        await RunReservationActionAsync(async service =>
+        {
+            await service.ReserveAsync(
+                departure.Id,
+                SelectedSeatNumber,
+                PassengerNameInput,
+                cancellationToken);
+            PassengerNameInput = string.Empty;
+            SelectedSeatNumber = null;
+            StatusMessage = "Réservation enregistrée.";
+        }, cancellationToken);
+    }
+
+    public async Task MarkSelectedReservationPaidAsync(CancellationToken cancellationToken = default) =>
+        await UpdateSelectedReservationAsync(
+            (service, reservationId) => service.MarkPaidAsync(reservationId, cancellationToken),
+            "Réservation passée à l'état payé.",
+            cancellationToken);
+
+    public async Task CancelSelectedReservationAsync(CancellationToken cancellationToken = default) =>
+        await UpdateSelectedReservationAsync(
+            (service, reservationId) => service.CancelAsync(reservationId, cancellationToken),
+            "Réservation annulée.",
+            cancellationToken);
+
+    public async Task MarkSelectedReservationBoardedAsync(CancellationToken cancellationToken = default) =>
+        await UpdateSelectedReservationAsync(
+            (service, reservationId) => service.MarkBoardedAsync(reservationId, cancellationToken),
+            "Voyageur embarqué.",
+            cancellationToken);
+
+    private async Task UpdateSelectedReservationAsync(
+        Func<IReservationService, Guid, Task> action,
+        string successMessage,
+        CancellationToken cancellationToken)
+    {
+        if (SelectedReservation is not { } reservation)
+        {
+            StatusMessage = "Sélectionnez une réservation.";
+            return;
+        }
+
+        await RunReservationActionAsync(async service =>
+        {
+            await action(service, reservation.Id);
+            StatusMessage = successMessage;
+        }, cancellationToken);
+    }
+
+    private async Task LoadReservationsAsync(CancellationToken cancellationToken)
+    {
+        if (!CanManageReservations)
+        {
+            return;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
+        ReplaceItems(SaleDepartures, await service.GetDeparturesAsync(cancellationToken));
+        if (SelectedSaleDeparture is not null)
+        {
+            await LoadSelectedDepartureAsync(cancellationToken);
+        }
+    }
+
+    private async Task LoadSelectedDepartureAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedSaleDeparture is not { } departure || !CanManageReservations)
+        {
+            AvailableSeatNumbers.Clear();
+            Reservations.Clear();
+            return;
+        }
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
+            ReplaceItems(
+                AvailableSeatNumbers,
+                await service.GetAvailableSeatNumbersAsync(departure.Id, cancellationToken));
+            ReplaceItems(
+                Reservations,
+                await service.GetReservationsAsync(departure.Id, cancellationToken));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de charger les places du départ sélectionné.");
+            StatusMessage = "Impossible de charger les places disponibles.";
+        }
+    }
+
+    private async Task RunReservationActionAsync(
+        Func<IReservationService, Task> action,
+        CancellationToken cancellationToken)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
+            await action(service);
+            await LoadSelectedDepartureAsync(cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            StatusMessage = "Vérifiez le nom du passager et le siège sélectionné.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre rôle ne permet pas cette opération.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Une opération de réservation a échoué.");
+            StatusMessage = "La réservation a échoué. Vérifiez les données et réessayez.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private async Task LoadFleetAsync(CancellationToken cancellationToken)

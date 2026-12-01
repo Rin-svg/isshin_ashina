@@ -79,6 +79,18 @@ public partial class MainWindow : Window
     private async void OnSetBusOutOfService(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).SetSelectedBusStatusAsync(BusStatus.OutOfService);
 
+    private async void OnReserveSeat(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).ReserveSelectedSeatAsync();
+
+    private async void OnMarkReservationPaid(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).MarkSelectedReservationPaidAsync();
+
+    private async void OnCancelReservation(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).CancelSelectedReservationAsync();
+
+    private async void OnMarkReservationBoarded(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).MarkSelectedReservationBoardedAsync();
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainWindowViewModel.IsAuthenticated)

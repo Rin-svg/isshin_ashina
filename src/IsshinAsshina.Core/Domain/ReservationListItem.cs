@@ -6,4 +6,16 @@ public sealed record ReservationListItem(
     string SeatNumber,
     string PassengerName,
     ReservationStatus Status,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    public string DisplayName => $"{SeatNumber} — {PassengerName} — {GetStatusDisplayName(Status)}";
+
+    private static string GetStatusDisplayName(ReservationStatus status) => status switch
+    {
+        ReservationStatus.Reserved => "Réservé",
+        ReservationStatus.Paid => "Payé",
+        ReservationStatus.Boarded => "Embarqué",
+        ReservationStatus.Cancelled => "Annulé",
+        _ => "Inconnu"
+    };
+}

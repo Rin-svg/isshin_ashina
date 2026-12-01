@@ -4,6 +4,9 @@ namespace IsshinAsshina.Core.Abstractions;
 
 public interface IReservationService
 {
+    Task<IReadOnlyList<DepartureListItem>> GetDeparturesAsync(
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<string>> GetAvailableSeatNumbersAsync(
         Guid departureId,
         CancellationToken cancellationToken = default);
