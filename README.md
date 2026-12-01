@@ -1,0 +1,597 @@
+# Isshin Asshina — Gestion d'agence de transport de voyageurs
+
+Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de transport : flotte, classes de voyage, horaires, attribution visuelle des places, billets thermiques 80 mm avec QR code signé, dashboard, IA locale (Ollama) et visualisation 3D du bus.
+
+> **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
+
+---
+
+## Sommaire
+
+1. [Vue d'ensemble technique](#1-vue-densemble-technique)
+2. [L'équipe et la répartition des rôles](#2-léquipe-et-la-répartition-des-rôles)
+3. [Les jalons (J0 à J6)](#3-les-jalons-j0-à-j6)
+4. [Comment travailler sur GitHub](#4-comment-travailler-sur-github)
+5. [Règles de code et définition de « terminé »](#5-règles-de-code-et-définition-de--terminé-)
+6. [Installation et commandes](#6-installation-et-commandes)
+7. [Contrats entre modules](#7-contrats-entre-modules-pour-travailler-en-parallèle)
+8. [Fonctionnalités originales retenues](#8-fonctionnalités-originales-retenues)
+9. [Communication et réunions](#9-communication-et-réunions)
+
+---
+
+## 1. Vue d'ensemble technique
+
+| Sujet | Choix | Raison |
+|---|---|---|
+| Plateforme | **.NET 10 (LTS)** | Version LTS actuelle (.NET 8 et 9 ne sont plus supportés). |
+| Interface | **WPF** (`net10.0-windows`) + **MVVM** | Meilleur compromis pour une appli de gestion Windows animée avec 3D native (`Viewport3D`). |
+| 3D | `HelixToolkit.Wpf` (ou `Viewport3D` natif) | Visualisation du bus et des sièges sans moteur de jeu. |
+| Graphiques | `LiveChartsCore.SkiaSharpView.WPF` | Graphiques interactifs et animés. |
+| Base de données | **SQLite** + **EF Core** avec migrations | Locale, simple à déployer, requêtes paramétrées par construction. |
+| QR code | `QRCoder` | Génération locale, sans service externe. |
+| MVVM / DI | `CommunityToolkit.Mvvm` + `Microsoft.Extensions.Hosting` | Standard, peu de code répétitif. |
+| Journalisation | `Serilog` (fichier) | Détails techniques dans les logs, jamais dans les messages à l'utilisateur. |
+| IA locale | **Ollama** via API HTTP `http://localhost:11434` | Aucun cloud ; l'appli reste utilisable si Ollama est absent. |
+| Tests | `xUnit` + `NSubstitute` | Tests de la logique critique (places, tarifs, sécurité). |
+
+> ⚠️ **WPF ne fonctionne que sous Windows.** Un membre sous macOS/Linux peut compiler et tester `Core` et `Infrastructure` (ils visent `net10.0`), mais pas lancer l'interface. Prévoir une machine Windows pour les membres UI (M4).
+
+> **Déploiement et SQLite :** SQLite stocke un fichier local ; ne placez pas ce fichier sur un partage réseau et ne l'ouvrez pas depuis plusieurs postes. Le scénario multi-poste doit être décidé au J0 : il faudra un service central et une base serveur (ou une autre architecture explicitement testée) pour garantir l'absence de double réservation entre postes. La concurrence SQLite décrite plus bas concerne une même base locale.
+
+### Architecture en couches
+
+```
+IsshinAsshina.sln
+├── src/
+│   ├── IsshinAsshina.Core/            # net10.0 — Domaine + règles métier + interfaces (AUCUNE dépendance UI/BDD)
+│   │   ├── Domain/                    #   Entités : Bus, ClasseVoyage, Trajet, Depart, Billet, Utilisateur...
+│   │   ├── Services/                  #   Attribution des places, tarification, fidélité
+│   │   └── Abstractions/              #   Interfaces (contrats) : IAuthService, IBilletService, IAssistantIa...
+│   ├── IsshinAsshina.Infrastructure/  # net10.0 — Implémentations techniques
+│   │   ├── Persistence/               #   DbContext, configurations, migrations, données d'exemple
+│   │   ├── Security/                  #   Hachage, verrouillage, chiffrement, audit, signature des billets
+│   │   ├── Tickets/                   #   QR code, rendu ticket 80 mm
+│   │   └── Ai/                        #   Client Ollama
+│   └── IsshinAsshina.App/             # net10.0-windows — WPF, MVVM, vues, 3D, animations
+│       ├── Views/  ViewModels/  Controls/  Themes/  Assets/
+│       └── Program/App.xaml.cs        #   Composition racine (injection de dépendances)
+├── tests/
+│   ├── IsshinAsshina.Core.Tests/
+│   ├── IsshinAsshina.Infrastructure.Tests/
+│   └── IsshinAsshina.App.Tests/       # ViewModels uniquement
+├── docs/                              # Schéma BDD, décisions d'architecture (ADR), captures
+├── .github/
+│   ├── workflows/ci.yml
+│   ├── pull_request_template.md
+│   └── CODEOWNERS
+├── Directory.Build.props              # Nullabilité, analyseurs, avertissements bloquants
+├── .editorconfig
+├── .gitignore
+└── README.md
+```
+
+**Règle d'or : la logique ne vit jamais dans une fenêtre.** Le code-behind ne contient que du code de vue (focus, animation). Tout le reste est dans `Core` ou un ViewModel, parce que seul ce code est testable automatiquement.
+
+---
+
+## 2. L'équipe et la répartition des rôles
+
+> Remplacez les `Membre X` par vos noms et vos pseudos GitHub. Les rôles sont conçus pour que **chacun possède un périmètre de fichiers distinct**, ce qui limite fortement les conflits Git.
+
+| Rôle | Membre | Pseudo GitHub | Responsabilité principale | Dossiers possédés |
+|---|---|---|---|---|
+| **M1 — Chef de projet & Données** | *Membre 1* | `@pseudo1` | Squelette, base de données, migrations, flotte/classes/horaires, CI, intégration, release | `Core/Domain`, `Infrastructure/Persistence`, `.github/`, `docs/` |
+| **M2 — Sécurité** | *Membre 2* | `@pseudo2` | Authentification, rôles, verrouillage, chiffrement, audit, signature des billets, durcissement | `Infrastructure/Security`, `Core/Abstractions/Security*` |
+| **M3 — Réservations & Billets** | *Membre 3* | `@pseudo3` | Attribution des places (anti-double réservation), tarification, billets 80 mm, QR, impression, validation à l'embarquement, fidélité | `Core/Services`, `Infrastructure/Tickets` |
+| **M4 — UI/UX & 3D** | *Membre 4* | `@pseudo4` | Coque de l'appli, splash animé, transitions, thème, plan 3D du bus, sélection visuelle des sièges, écrans de gestion | `App/` (Views, Controls, Themes, Assets) |
+| **M5 — Dashboard & IA** | *Membre 5* | `@pseudo5` | Indicateurs, graphiques, client Ollama, analyses en langage naturel, anomalies, alertes intelligentes | `Infrastructure/Ai`, `App/ViewModels/Dashboard*`, `Core/Services/Analytics*` |
+
+**Chacun est aussi relecteur** : M1 relit M2, M2 relit M3, M3 relit M4, M4 relit M5, M5 relit M1 (relecture croisée en anneau). Pour les changements qui touchent plusieurs périmètres, le propriétaire du dossier modifié doit être relecteur.
+
+### Matrice des responsabilités par fonctionnalité
+
+`R` = réalise · `C` = consulté · `V` = valide (relecture)
+
+| Fonctionnalité | M1 | M2 | M3 | M4 | M5 |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Gestion de la flotte (bus, état, maintenance) | **R** | C | | R (écran) | |
+| Classes de voyage et tarification | R (données) | | **R** (calcul) | R (écran) | |
+| Horaires, trajets, départs, affectation bus | **R** | | C | R (écran) | |
+| Attribution des places (concurrence) | R (schéma) | C | **R** | R (écran + 3D) | |
+| Billets 80 mm, QR, impression, validation | | C (signature) | **R** | R (aperçu) | |
+| Authentification, rôles, audit | C | **R** | | R (écran connexion) | |
+| Dashboard et graphiques | | | | R (coque) | **R** |
+| IA locale Ollama | | C (protection) | | R (panneau) | **R** |
+| Interface animée, splash, 3D | | | | **R** | |
+| Fidélité | | | **R** | R (écran) | |
+| Alertes intelligentes | C | | | R (affichage) | **R** |
+| Rapports automatiques | **R** | | | R (écran) | C (données) |
+
+---
+
+## 3. Les jalons (J0 à J6)
+
+Les durées sont **indicatives** (à ajuster selon votre calendrier). Un jalon est terminé uniquement quand **tous ses critères de validation sont cochés** et que `main` compile et passe les tests. Créez un *Milestone* GitHub par jalon (voir §4.6).
+
+```
+J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interface + 3D ──► J4 Dashboard + IA ──► J5 Originalité + Sécurité ──► J6 Release
+ (≈ 1 sem.)       (≈ 2 sem.)    (≈ 2 sem.)         (≈ 2–3 sem.)          (≈ 2 sem.)            (≈ 2 sem.)                    (≈ 1–2 sem.)
+```
+
+### J0 — Fondations *(tout le monde, piloté par M1)*
+
+**But : un dépôt propre où chacun peut travailler en parallèle dès le jalon suivant.**
+
+| Qui | Tâches |
+|---|---|
+| **M1** | Créer la solution et les 3 projets + 3 projets de tests. Ajouter `Directory.Build.props`, `.editorconfig`, `.gitignore` (.NET). Configurer la **protection de `main`**, `ci.yml`, `CODEOWNERS`, modèle de PR, labels et milestones. Écrire le **schéma de base de données** (`docs/schema-bdd.md`) et trancher le scénario de déploiement multi-poste avant de figer SQLite. |
+| **M1 + tous** | **Figer les contrats** (§7) : interfaces dans `Core/Abstractions` + implémentations *factices en mémoire* pour que M4 et M5 ne soient jamais bloqués. |
+| **M2** | Rédiger `docs/securite.md` : modèle de menaces (5 menaces principales) et liste des mesures prévues. |
+| **M3** | Rédiger `docs/regles-metier.md` : règles de tarification, états d'un billet (réservé, payé, embarqué, annulé), règles d'annulation. |
+| **M4** | Maquettes papier/Figma de l'écran de connexion, de la coque, du plan des sièges et du billet 80 mm. Choix du thème (couleurs, polices). |
+| **M5** | Tester Ollama en local (`ollama run`), choisir le modèle, écrire `docs/ia-ollama.md`. |
+
+✅ **Critères de validation**
+- [ ] Après création de la solution, `git clone` + `dotnet build` fonctionnent sur la machine de chacun.
+- [ ] La CI est verte sur `main`.
+- [ ] Les interfaces de contrat sont publiées et les implémentations factices existent.
+- [ ] Chaque membre a fait une première PR (même un simple ajout dans `docs/`) pour tester le circuit complet.
+
+---
+
+### J1 — Socle : données, métier, sécurité de base
+
+**But : le cœur fonctionnel sans interface. Tout est testé par des tests unitaires.**
+
+| Qui | Tâches |
+|---|---|
+| **M1** | Entités et `DbContext` EF Core : `Bus`, `PlanSieges`, `Siege`, `ClasseVoyage`, `Trajet`, `Depart`. **Première migration**. **Données d'exemple** (seed : 5 bus, 3 classes, 6 trajets, départs sur 7 jours). Services de gestion de la flotte (CRUD + état/maintenance), des classes et des départs avec **validations** (bus indisponible, chevauchement d'horaires). |
+| **M2** | Hachage des mots de passe (**PBKDF2-SHA512 avec sel aléatoire**, ≥ 220 000 itérations, ou Argon2), **verrouillage progressif** après échecs (délais croissants), rôles `Administrateur` / `Caissier` / `Contrôleur`, politique de **moindre privilège** (attributs/politiques d'autorisation), service de session avec expiration. Création du premier administrateur au premier lancement. |
+| **M3** | `ServiceTarification` (prix par classe, majorations, remises) en code pur et **testé**. Début de `ServiceAttributionPlaces` : modèle de verrouillage des places (algorithme + tests sur SQLite en mémoire, pas sur le fournisseur EF Core InMemory). |
+| **M4** | Projet WPF : `Host` + injection de dépendances, thème, navigation entre vues, **écran de chargement animé (splash)**, écran de connexion branché sur `IAuthService` (factice puis réel). |
+| **M5** | `ClientOllama` (HTTP, délai d'attente, **dégradation propre** si Ollama absent, URL restreinte à `localhost`). Service d'indicateurs (`IDashboardService`) sur données factices. |
+
+✅ **Critères de validation**
+- [ ] `dotnet ef database update` crée la base et charge les données d'exemple.
+- [ ] Connexion fonctionnelle (mauvais mot de passe → verrouillage progressif, messages sans fuite d'information).
+- [ ] Tests unitaires verts : tarification, hachage, verrouillage, validation des horaires.
+- [ ] Le splash s'affiche, la connexion s'ouvre, et l'application reste fluide.
+
+---
+
+### J2 — Réservation et billets *(cœur métier)*
+
+**But : vendre un billet de bout en bout, sans doublon possible.**
+
+| Qui | Tâches |
+|---|---|
+| **M3** | **Attribution des places** : transaction + **index unique** `(DepartId, NumeroSiege)` sur les billets actifs ; en cas de conflit, message clair « Ce siège vient d'être pris ». **Test de concurrence** (plusieurs tâches réservent le même siège : une seule réussit). Génération du **billet thermique 80 mm** (nom de l'agence, trajet, date/heure, bus, siège, classe, prix, QR). Aperçu et impression (`FlowDocument` ou `PrintDocument`, largeur ≈ 80 mm, **jamais A4**). **Validation à l'embarquement** (billet inconnu, déjà utilisé, falsifié, mauvais départ). |
+| **M2** | **Signature des billets** (HMAC-SHA256 ou Ed25519) intégrée dans le QR, vérification côté contrôleur, rejet des doublons de scan. **Journal d'audit à altération détectable** (chaîne de hachage : chaque entrée contient le hash de la précédente). Chiffrement des données sensibles au repos (ex. identité du passager) via `AesGcm`, clés protégées par DPAPI. |
+| **M1** | Migration pour `Billet`, `Reservation`, `JournalAudit`. Données d'exemple de billets. Revue d'intégration : cohérence entre les migrations de M2 et M3. |
+| **M4** | Écran de **vente de billets** (choix du départ → choix de la classe → choix du siège sur un plan 2D provisoire → paiement → aperçu du billet). Écran de **contrôle d'embarquement** (saisie/scan du code). |
+| **M5** | Brancher les indicateurs sur de vraies données (remplissage, revenus, départs du jour, classes les plus vendues) via requêtes paramétrées. |
+
+✅ **Critères de validation**
+- [ ] Impossible de vendre deux fois le même siège, **même avec plusieurs threads sur la base de données retenue** (test automatisé). Le multi-poste est couvert seulement si l'architecture centralisée prévue au J0 est mise en place.
+- [ ] Un billet imprimé a une largeur ≈ 80 mm et un QR lisible ; un billet modifié à la main est **rejeté** à la validation.
+- [ ] Un deuxième scan du même billet est refusé avec message explicite.
+- [ ] Chaque vente, annulation, validation et connexion crée une entrée d'audit ; toute altération du journal est détectée par un test.
+
+---
+
+### J3 — Interface moderne et 3D
+
+**But : l'application devient belle, fluide et agréable. La logique ne change pas.**
+
+| Qui | Tâches |
+|---|---|
+| **M4** | **Visualisation 3D du bus** (`Viewport3D`/Helix) : carrosserie simple, sièges 3D colorés selon l'état (libre, occupé, sélectionné), rotation/zoom à la souris, **sélection d'un siège en cliquant dessus** (liaison au ViewModel). Plans de sièges adaptés par classe (VIP : 2+1, Simple : 2+2). Transitions entre vues, animations d'interface, **chargement asynchrone pour ne jamais figer l'UI**. Écrans de gestion : flotte, classes, trajets, départs, utilisateurs. |
+| **M3** | Corriger/ajouter ce qui manque côté logique pour l'UI (annulation, remplacement de siège, re-impression d'un billet). Tests des ViewModels de vente. |
+| **M1** | Écrans-exemples de gestion (avec M4), gestion des erreurs globales (`DispatcherUnhandledException`, `TaskScheduler.UnobservedTaskException`) avec messages clairs. Revue de performance (requêtes lentes, `AsNoTracking`, index). |
+| **M2** | Application des rôles dans l'interface (menus masqués, mais **toujours contrôlés côté service**). Revue sécurité de l'UI (aucune logique d'autorisation uniquement dans la vue). |
+| **M5** | Maquette du panneau dashboard (cartes d'indicateurs, graphiques interactifs). |
+
+✅ **Critères de validation**
+- [ ] Le bus 3D tourne à fluidité acceptable sur une machine standard (pas de saccades notables, UI jamais gelée).
+- [ ] Cliquer un siège 3D le sélectionne ; un siège occupé n'est pas sélectionnable.
+- [ ] Un caissier ne voit pas l'administration ; un contrôleur n'accède qu'à l'embarquement (et le service refuse même si on contourne l'UI).
+- [ ] Toute l'interface est en français.
+
+---
+
+### J4 — Dashboard et IA locale
+
+**But : piloter l'agence avec des chiffres et une IA qui explique.**
+
+| Qui | Tâches |
+|---|---|
+| **M5** | **Dashboard** : taux de remplissage, revenus, départs du jour, classes les plus vendues ; graphiques interactifs (survol, filtre par période/trajet). **IA Ollama** : analyse des ventes et de l'occupation en langage naturel, suggestions d'optimisation (horaires, tarifs), **détection d'anomalies** (règles statistiques + explication par l'IA). Prompts structurés, données **agrégées** (pas d'identités passagers) envoyées au modèle. Mode dégradé : bandeau « IA indisponible » + dashboard 100 % fonctionnel. |
+| **M2** | Protection de l'appel à Ollama : URL forcée sur `localhost`/`127.0.0.1`, **limitation de débit**, taille maximale des requêtes/réponses, délai d'attente et audit des appels IA. Considérer les questions et réponses du modèle comme non fiables : elles ne déclenchent jamais d'action ni ne remplacent les contrôles d'accès. |
+| **M4** | Intégration visuelle du dashboard (animations, transitions) et du panneau « Assistant IA ». |
+| **M1** | Données d'exemple plus riches pour que les graphiques soient parlants (≈ 3 mois d'historique généré). |
+| **M3** | Tests de cohérence des indicateurs (un revenu affiché = somme des billets réels). |
+
+✅ **Critères de validation**
+- [ ] Ollama arrêté : l'application démarre, fonctionne, et affiche un message clair ; relancer Ollama rétablit l'IA sans redémarrer l'appli.
+- [ ] Les indicateurs correspondent aux données réelles (vérifié par test).
+- [ ] Une question en langage naturel renvoie une analyse en français basée sur les chiffres de l'agence.
+- [ ] Une URL Ollama non locale est refusée ; la réponse du modèle ne peut déclencher aucune action métier ni contourner les autorisations.
+
+---
+
+### J5 — Fonctionnalités originales et durcissement sécurité
+
+| Qui | Tâches |
+|---|---|
+| **M3** | **Programme de fidélité** (points par billet, paliers, remise automatique, écran client). |
+| **M5** | **Alertes intelligentes** : départ sous-rempli à J-1, bus dont la maintenance approche, anomalie de revenus. |
+| **M1** | **Rapports automatiques** : rapport journalier/hebdomadaire généré en fichier (PDF ou HTML) au dossier des rapports de l'appli. |
+| **M2** | **Audit de sécurité complet** de l'application (checklist ci-dessous), correction des failles trouvées, test d'entrées hostiles. |
+| **M4** | Finition UI de ces trois fonctionnalités, accessibilité (contrastes, navigation clavier), raccourcis clavier. |
+
+✅ **Critères de validation**
+- [ ] Les 3 fonctionnalités sont utilisables de bout en bout et testées.
+- [ ] Checklist sécurité cochée (voir §5.4).
+- [ ] Aucune alerte non justifiée des analyseurs `dotnet build`.
+
+---
+
+### J6 — Stabilisation et livraison
+
+| Qui | Tâches |
+|---|---|
+| **M1** | Gel des fonctionnalités, `release/1.0`, publication (`dotnet publish -c Release -r win-x64`), tag `v1.0.0`, notes de version. |
+| **Tous** | Test de recette croisé : chacun teste le module d'un autre avec un scénario écrit. Correction des bugs. |
+| **M2** | Revue finale de sécurité de la version publiée (secrets absents du dépôt, configuration hors du code). |
+| **M3** | Manuel utilisateur (caissier, contrôleur, administrateur) dans `docs/`. |
+| **M4** | Captures d'écran, démonstration vidéo, relecture de tous les textes français. |
+| **M5** | Documentation d'installation d'Ollama + modèle recommandé, jeu de questions de démonstration. |
+
+✅ **Critères de validation**
+- [ ] Installation « depuis zéro » testée sur une machine vierge en suivant uniquement le README.
+- [ ] Tous les tests verts ; aucun TODO restant dans le code ; aucune fonctionnalité simulée.
+- [ ] Version `v1.0.0` publiée sur GitHub (Releases).
+
+---
+
+## 4. Comment travailler sur GitHub
+
+### 4.1 Mise en place (une seule fois par membre)
+
+```bash
+# 1. Installer : Git, le SDK .NET 10 et, sur Windows, Visual Studio avec prise en charge de .NET 10 ou Rider
+# 2. Se présenter à Git
+git config --global user.name  "Prénom Nom"
+git config --global user.email "ton-email@exemple.com"
+git config --global pull.rebase true         # historique linéaire, moins de commits de fusion inutiles
+git config --global core.autocrlf true       # Windows : évite les conflits de fins de ligne
+
+# 3. Cloner le dépôt (M1 vous aura ajouté comme collaborateur)
+git clone https://github.com/Rin-svg/isshin_ashina.git
+cd isshin_ashina
+# La compilation devient possible après la fusion du squelette J0.
+dotnet build
+```
+
+> **M1 :** *Settings → Collaborators* pour inviter les 4 autres membres. Activez aussi l'authentification à deux facteurs (2FA) sur vos comptes GitHub.
+
+### 4.2 Les branches
+
+| Branche | Rôle | Qui peut y écrire |
+|---|---|---|
+| `main` | Toujours **compilable et testée**. Représente l'état « livrable ». | **Personne directement** : uniquement via Pull Request. |
+| `feature/<jalon>-<module>-<sujet>` | Une tâche = une branche courte (idéalement ≤ 3 jours). | Son auteur. |
+| `fix/<sujet>` | Correction de bug. | Son auteur. |
+| `release/x.y` | Stabilisation avant livraison (J6). | M1. |
+
+**Exemples de noms :**
+`feature/j2-billets-impression-80mm`, `feature/j1-securite-hachage-mdp`, `fix/siege-double-reservation`.
+
+> On n'utilise **pas** de branche `develop` : avec 5 personnes, la complexité n'apporte rien. On intègre souvent et en petit dans `main`.
+
+### 4.3 Le cycle de travail d'une tâche (à suivre à chaque fois)
+
+```bash
+# 1. Partir d'un main à jour
+git switch main
+git pull
+
+# 2. Créer sa branche
+git switch -c feature/j1-securite-hachage-mdp
+
+# 3. Travailler, committer souvent et en petit
+git add src/IsshinAsshina.Infrastructure/Security/MotDePasseHasher.cs
+git commit -m "feat(securite): hachage PBKDF2 avec sel aléatoire"
+
+# 4. Rester à jour avec main (au moins une fois par jour)
+git fetch origin
+git rebase origin/main            # en cas de conflit : voir §4.7
+
+# 5. Vérifier AVANT de pousser
+dotnet build -warnaserror
+dotnet test
+
+# 6. Pousser et ouvrir la Pull Request
+git push -u origin feature/j1-securite-hachage-mdp
+#    → sur GitHub : « Compare & pull request », remplir le modèle, assigner un relecteur
+```
+
+### 4.4 Messages de commit
+
+Format : `type(périmètre): description courte à l'impératif`, en français.
+
+| Type | Usage |
+|---|---|
+| `feat` | Nouvelle fonctionnalité |
+| `fix` | Correction de bug |
+| `test` | Ajout/modification de tests |
+| `refactor` | Réorganisation sans changement de comportement |
+| `docs` | Documentation |
+| `chore` | Outillage, CI, dépendances |
+| `sec` | Correctif ou renforcement de sécurité |
+
+Exemples : `feat(billets): génération du ticket 80 mm`, `fix(places): refuser le siège déjà vendu`, `sec(auth): verrouillage progressif après 5 échecs`.
+
+### 4.5 Pull Requests et relecture
+
+**Une PR = une tâche, petite (idéalement < 400 lignes modifiées).** Les grosses PR ne sont pas relues sérieusement.
+
+Règles (à activer dans *Settings → Branches → Branch protection rules* sur `main`) :
+- ✅ *Require a pull request before merging*, **1 approbation minimum**
+- ✅ *Require status checks to pass* (la CI `build-and-test`)
+- ✅ *Require branches to be up to date before merging*
+- ✅ *Require conversation resolution before merging*
+- ✅ *Do not allow bypassing the above settings* (y compris pour M1)
+- Méthode de fusion : **Squash and merge** (un commit propre par PR), supprimer la branche après fusion.
+
+**Pour l'auteur :** relire sa propre PR avant de demander une relecture, remplir le modèle, lier l'issue (`Closes #12`), vérifier que la CI est verte.
+**Pour le relecteur :** répondre sous **24 h ouvrées**. Vérifier : logique, tests présents, sécurité (entrées validées ? secrets ?), lisibilité, respect du périmètre. Commenter avec bienveillance, proposer une solution plutôt que critiquer.
+
+**`.github/pull_request_template.md`**
+
+```markdown
+## Ce que fait cette PR
+<!-- 2-3 lignes -->
+
+## Lié à
+Closes #
+
+## Jalon / périmètre
+- [ ] J_ — module : ______
+
+## Vérifications
+- [ ] `dotnet build -warnaserror` passe
+- [ ] `dotnet test` passe
+- [ ] Tests ajoutés ou mis à jour (chemin normal + cas limites + entrée hostile si pertinent)
+- [ ] Aucune logique métier dans le code-behind
+- [ ] Toutes les entrées externes sont validées ; requêtes SQL paramétrées
+- [ ] Aucun secret, mot de passe ou chemin personnel dans le code
+- [ ] Textes de l'interface en français
+- [ ] Migration EF Core ajoutée (si le schéma change) et testée
+
+## Captures d'écran (si UI)
+```
+
+**`.github/CODEOWNERS`** *(demande automatiquement la relecture du propriétaire du dossier)*
+
+```
+# Remplacer par les vrais pseudos GitHub
+/src/IsshinAsshina.Core/Domain/                 @pseudo1
+/src/IsshinAsshina.Infrastructure/Persistence/  @pseudo1
+/.github/                                       @pseudo1
+/docs/                                          @pseudo1
+
+/src/IsshinAsshina.Infrastructure/Security/     @pseudo2
+
+/src/IsshinAsshina.Core/Services/               @pseudo3
+/src/IsshinAsshina.Infrastructure/Tickets/      @pseudo3
+
+/src/IsshinAsshina.App/                         @pseudo4
+
+/src/IsshinAsshina.Infrastructure/Ai/           @pseudo5
+```
+
+**`.github/workflows/ci.yml`** *(créé par M1 au jalon J0)*
+
+```yaml
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest        # WPF exige Windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release -warnaserror
+      - run: dotnet test --no-build -c Release --verbosity normal
+```
+
+### 4.6 Issues, Milestones et tableau de suivi
+
+1. **Un Milestone GitHub par jalon** : `J0 Fondations`, `J1 Socle`, … `J6 Release`.
+2. **Une Issue par tâche** (créée à partir des tableaux du §3), avec : titre clair, description, critères de validation, **assignée à un membre**, rattachée à son milestone.
+3. **Labels** : `module:flotte`, `module:securite`, `module:billets`, `module:ui`, `module:ia`, `type:bug`, `type:feature`, `priorité:haute`, `bloqué`, `bonne-première-tâche`.
+4. **GitHub Projects** : tableau Kanban avec les colonnes `À faire` → `En cours` → `En relecture` → `Terminé`. Une issue passe en `En cours` quand on crée la branche, en `En relecture` quand la PR est ouverte.
+5. Chaque matin ou avant de coder : consulter le tableau, prendre **une** tâche, s'y assigner.
+
+**Modèle d'issue :**
+
+```markdown
+**Contexte** : pourquoi cette tâche existe
+**À faire** : liste à cocher
+**Critères de validation** : comment on saura que c'est fini
+**Dépend de** : #numéro (si bloquée par une autre issue)
+```
+
+### 4.7 Résoudre un conflit (sans paniquer)
+
+```bash
+git fetch origin
+git rebase origin/main
+# Git signale un conflit dans un fichier → l'ouvrir, chercher <<<<<<< ======= >>>>>>>
+# Garder la bonne version (ou fusionner les deux), supprimer les marqueurs, puis :
+git add <fichier>
+git rebase --continue
+dotnet build && dotnet test      # TOUJOURS revérifier après un conflit
+git push --force-with-lease      # uniquement sur SA branche, jamais sur main
+```
+
+- **Ne jamais** `git push --force` sur `main`.
+- Si vous n'êtes pas sûr du conflit, **appelez l'auteur de l'autre modification** avant de choisir.
+
+### 4.8 Cas particuliers à connaître
+
+| Situation | Règle |
+|---|---|
+| **Migrations EF Core** (source de conflits n°1) | Toute modification du schéma est annoncée dans le canal d'équipe et passe par une issue. **Une migration par PR**, nom explicite (`AjoutTableBillets`). Si deux migrations se croisent : le deuxième à fusionner **supprime sa migration, rebase, puis la régénère**. M1 arbitre. |
+| **Fichiers XAML** | Fichiers possédés par M4 : les autres membres ne les modifient pas sans prévenir. Éviter de reformater des fichiers entiers (diff illisible). |
+| **Secrets et configuration** | **Jamais dans Git** : pas de mot de passe, clé de signature, clé de chiffrement. Voir §5.3. |
+| **Fichiers binaires** (images, modèles 3D) | Garder petits (< 5 Mo), dans `Assets/`. Au-delà, utiliser Git LFS. |
+| **Une erreur de commit (secret poussé)** | Prévenir immédiatement M2 : le secret est considéré comme **compromis** et doit être changé, même après suppression de l'historique. |
+| **Bug trouvé chez un autre** | Ouvrir une issue avec le label `type:bug`, étapes pour reproduire, comportement attendu. Ne pas corriger dans son propre périmètre sans en parler. |
+| **Tâche bloquée** | Label `bloqué`, mention de l'issue bloquante, message dans le canal d'équipe. Ne pas attendre en silence. |
+
+---
+
+## 5. Règles de code et définition de « terminé »
+
+### 5.1 Conventions
+
+- **C# moderne**, nullabilité activée, `async/await` (jamais `.Result` ni `.Wait()` sur le thread UI, jamais `async void` hors gestionnaire d'événement).
+- **Noms de classes/méthodes métier en français ou anglais, mais cohérents dans tout le projet** : décision d'équipe à prendre au J0 (recommandé : **code en anglais, textes d'interface en français**).
+- Commentaires qui expliquent le **pourquoi**, pas le quoi. Aucune valeur « magique » : constantes nommées.
+- Un fichier = une responsabilité. Pas de logique dans le code-behind.
+- Toute action déclenchable par clic est protégée contre le **double clic** (commande asynchrone non ré-entrante).
+- Exceptions : jamais de `catch {}` vide ; message clair pour l'utilisateur, détail technique dans le journal.
+- Interface : tous les textes en français, centralisés dans un fichier de ressources.
+
+### 5.2 Définition de « terminé » (une tâche)
+
+- [ ] Le code compile sans avertissement (`-warnaserror`).
+- [ ] Les tests couvrent : chemin normal, limites, entrée invalide/hostile.
+- [ ] Les tests passent en local **et** en CI.
+- [ ] La PR a été relue et approuvée.
+- [ ] Aucun `TODO`, code mort ou fonctionnalité simulée.
+- [ ] La documentation (`docs/`) est à jour si le comportement a changé.
+
+### 5.3 Secrets et configuration
+
+- Aucun secret dans le dépôt. Les clés (signature des billets, chiffrement) sont **générées au premier lancement** et protégées par **DPAPI** (`ProtectedData`) dans le dossier de données utilisateur (`%LOCALAPPDATA%\IsshinAsshina\`), **hors du dépôt**.
+- `appsettings.json` ne contient que des valeurs non sensibles (URL d'Ollama `http://localhost:11434`, nom du modèle, délais).
+- `.gitignore` doit exclure : `bin/`, `obj/`, `.vs/`, `*.user`, `*.db`, `*.db-shm`, `*.db-wal`, `secrets.*`, `appsettings.*.local.json`, `Reports/`.
+
+### 5.4 Checklist de sécurité (utilisée par M2 au J5 et J6)
+
+- [ ] Mots de passe hachés avec sel (PBKDF2/Argon2) ; comparaison en temps constant ; aucun mot de passe dans les logs.
+- [ ] Verrouillage progressif après échecs ; messages d'erreur identiques pour « utilisateur inconnu » et « mot de passe incorrect ».
+- [ ] Rôles vérifiés **dans les services** (pas seulement dans l'interface).
+- [ ] 100 % des accès base via EF Core / requêtes paramétrées ; aucune concaténation SQL.
+- [ ] Toute entrée utilisateur validée (type, longueur, plage, format) côté ViewModel/Core.
+- [ ] Données sensibles chiffrées au repos (AES-GCM) ; clés hors du code source.
+- [ ] Journal d'audit chaîné ; test de détection d'altération.
+- [ ] Billets signés ; billet modifié ou dupliqué rejeté.
+- [ ] Appel à Ollama limité à `localhost`, avec limitation de débit, taille maximale et délai d'attente.
+- [ ] Gestionnaires globaux d'exceptions : l'utilisateur ne voit jamais de trace d'exécution.
+- [ ] Aucun `BinaryFormatter`, aucune désérialisation de types arbitraires.
+- [ ] Aucune dépendance NuGet vulnérable (`dotnet list package --vulnerable`).
+
+---
+
+## 6. Installation et commandes
+
+**Prérequis :** Windows 10/11, SDK .NET 10, Git, Visual Studio 2026 ou Rider pour l'interface WPF, [Ollama](https://ollama.com) (facultatif : l'application fonctionne sans).
+
+```bash
+# Récupérer le projet
+git clone https://github.com/Rin-svg/isshin_ashina.git
+cd isshin_ashina
+
+# Restaurer, compiler, tester
+dotnet restore
+dotnet build -c Release
+dotnet test
+
+# Base de données (migrations EF Core)
+dotnet tool install --global dotnet-ef        # une seule fois
+dotnet ef migrations add <NomMigration> -p src/IsshinAsshina.Infrastructure -s src/IsshinAsshina.App
+dotnet ef database update -p src/IsshinAsshina.Infrastructure -s src/IsshinAsshina.App
+
+# Lancer l'application
+dotnet run --project src/IsshinAsshina.App
+
+# Vérifier les dépendances vulnérables
+dotnet list package --vulnerable --include-transitive
+
+# Publier une version
+dotnet publish src/IsshinAsshina.App -c Release -r win-x64 --self-contained false -o publish/
+```
+
+**IA locale (facultatif) :**
+
+```bash
+ollama pull llama3.2          # modèle léger recommandé pour démarrer (à confirmer par M5 en J0 selon les machines)
+ollama serve                  # écoute sur http://localhost:11434
+```
+
+Alternative plus précise mais plus lourde : `qwen2.5:7b`. M5 tranche au J0 après essais et documente le choix dans `docs/ia-ollama.md`.
+
+---
+
+## 7. Contrats entre modules (pour travailler en parallèle)
+
+Pour que personne ne soit bloqué, les interfaces suivantes sont **définies et figées au J0** dans `Core/Abstractions`, avec une implémentation factice en mémoire. Chaque propriétaire remplace ensuite l'implémentation factice par la vraie, **sans changer la signature**. Tout changement de signature passe par une issue + accord des consommateurs.
+
+| Interface | Rôle | Propriétaire | Consommateurs |
+|---|---|---|---|
+| `IFlotteService` | Bus, plans de sièges, état/maintenance | M1 | M4, M5 |
+| `IClasseVoyageService` | Classes (VIP, Simple…) et leurs tarifs de base | M1 | M3, M4 |
+| `IDepartService` | Trajets, horaires, départs, affectation d'un bus | M1 | M3, M4, M5 |
+| `IAuthService` | Connexion, verrouillage, session, rôles | M2 | M4 (tous les écrans) |
+| `IAuditService` | Écriture/vérification du journal d'audit | M2 | Tous les services critiques |
+| `ISignataireBillet` | Signature et vérification des billets | M2 | M3 |
+| `ITarificationService` | Calcul du prix d'un billet | M3 | M4, M5 |
+| `IAttributionPlacesService` | Réservation atomique d'un siège, annulation | M3 | M4 |
+| `IBilletService` | Création, impression, validation d'un billet | M3 | M4 |
+| `IFideliteService` | Points, paliers, remises | M3 | M4 |
+| `IDashboardService` | Indicateurs agrégés (remplissage, revenus…) | M5 | M4 |
+| `IAssistantIa` | Question en langage naturel → analyse ; état « disponible / indisponible » | M5 | M4 |
+| `IAlerteService` | Alertes intelligentes | M5 | M4 |
+| `IRapportService` | Génération des rapports automatiques | M1 | M4 |
+
+**Règle :** `App` ne parle **jamais** à la base de données directement, uniquement via ces interfaces.
+
+---
+
+## 8. Fonctionnalités originales retenues
+
+| # | Fonctionnalité | Responsable | Pourquoi (une phrase) |
+|---|---|---|---|
+| 1 | **Programme de fidélité** (points, paliers, remise automatique) | M3 | Fidéliser les voyageurs réguliers rapporte plus qu'en acquérir de nouveaux, et c'est un levier direct sur le taux de remplissage. |
+| 2 | **Alertes intelligentes** (départ sous-rempli, maintenance proche, anomalie de revenus) | M5 | L'agence agit avant le problème (promotion de dernière minute, bus immobilisé) au lieu de le découvrir après coup. |
+| 3 | **Rapports automatiques** journaliers/hebdomadaires | M1 | La direction obtient ses chiffres sans manipulation manuelle, ce qui économise du temps et réduit les erreurs de saisie. |
+
+---
+
+## 9. Communication et réunions
+
+- **Canal d'équipe** (Discord/WhatsApp/Teams, au choix) : questions rapides, annonces de changement de schéma ou de contrat.
+- **GitHub (Issues/PR)** : tout ce qui concerne le code et les décisions. **Ce qui n'est pas écrit dans une issue ou une PR n'a pas été décidé.**
+- **Point rapide (15 min, 2 fois par semaine)** : chacun répond à *« Qu'ai-je fini ? Que vais-je faire ? Qu'est-ce qui me bloque ? »*
+- **Revue de jalon (30–45 min, à la fin de chaque jalon)** : démonstration du résultat, vérification des critères de validation, décision de passer au jalon suivant, rétrospective (ce qui marche, ce qu'on change).
+- **Décisions d'architecture importantes** : courte note dans `docs/adr/NNNN-titre.md` (contexte, décision, alternatives écartées).
+
+### Si quelqu'un est absent ou en retard
+
+La tâche est **réassignée** dans l'issue par M1 après discussion, jamais reprise silencieusement. Le but est de ne pas bloquer le jalon : un membre qui prend du retard le dit **tôt** et l'équipe ajuste.
+
+---
+
+*Bon travail à toute l'équipe. En cas de doute : petite PR, tests, relecture, et on avance.*
