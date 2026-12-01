@@ -23,6 +23,9 @@ Le service de flotte permet actuellement de consulter la flotte, les trajets et 
 - Une réservation réservée ou payée peut être annulée ; une réservation embarquée ou déjà annulée ne peut pas l'être.
 - Une place reste indisponible dans tous les états, sauf `Cancelled`.
 - L'index unique SQLite sur le départ et le siège protège contre deux écritures concurrentes sur une même base.
+- Une réservation exige une session administrateur ou caissier.
+- La validation à l'embarquement exige une session administrateur ou contrôleur.
+- Les sièges disponibles sont calculés à partir de la capacité du bus affecté et des réservations actives du départ.
 
 ## Tarification
 
