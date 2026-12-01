@@ -1,206 +1,453 @@
 <Window x:Class="IsshinAsshina.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:IsshinAsshina.App"
         Title="Isshin Asshina — Gestion de transport"
-        Width="900"
-        Height="620"
-        MinWidth="720"
-        MinHeight="520"
+        Width="1280"
+        Height="820"
+        MinWidth="1024"
+        MinHeight="700"
         WindowStartupLocation="CenterScreen"
-        Background="#F3F5F8"
+        Background="#F4F6F8"
         PreviewMouseDown="OnUserActivity"
         PreviewKeyDown="OnUserActivity">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <SolidColorBrush x:Key="InkBrush" Color="#172B3A" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#778693" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#1C9B83" />
+        <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+
         <Style x:Key="ActionButton" TargetType="Button">
-            <Setter Property="Height" Value="44" />
-            <Setter Property="Padding" Value="18,0" />
-            <Setter Property="Background" Value="#176B5B" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="Background" Value="#1C9B83" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}" CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="ButtonSurface"
+                                                            Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                            To="#147965" Duration="0:0:0.14" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="ButtonSurface"
+                                                            Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                            To="#1C9B83" Duration="0:0:0.18" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
+
+        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="Background" Value="#EAF3F1" />
+            <Setter Property="Foreground" Value="#176B5B" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}" CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="#D8EBE6" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="InputBox" TargetType="TextBox">
             <Setter Property="Height" Value="42" />
             <Setter Property="Padding" Value="12,8" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="BorderBrush" Value="#CBD3DC" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="#172B3A" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#DFE6EA" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+
         <Style x:Key="PasswordInputBox" TargetType="PasswordBox">
             <Setter Property="Height" Value="42" />
             <Setter Property="Padding" Value="12,8" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="BorderBrush" Value="#CBD3DC" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="#172B3A" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#DFE6EA" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#536471" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBrush}" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="20" />
+            <Setter Property="BorderBrush" Value="#E9EEF0" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <Style TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="10,8" />
+                        <Setter Property="Margin" Value="0,2" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="ItemSurface" Background="{TemplateBinding Background}" CornerRadius="7">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="#F1F6F5" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="#E6F3F0" />
+                                            <Setter Property="Foreground" Value="#176B5B" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="24">
-        <Border Background="White"
-                CornerRadius="16"
-                Padding="32"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                MaxWidth="1040"
-                Width="1040"
-                MaxHeight="900">
-            <Grid>
-                <StackPanel Visibility="{Binding RequiresSetup, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="Isshin Asshina"
-                               FontSize="30"
-                               FontWeight="Bold"
-                               Foreground="#17352F" />
-                    <TextBlock Text="Première configuration"
-                               Margin="0,8,0,24"
-                               FontSize="19"
-                               FontWeight="SemiBold"
-                               Foreground="#34423F" />
-                    <TextBlock Text="Créez le compte administrateur. Choisissez un mot de passe d'au moins 12 caractères ; aucun compte ni mot de passe par défaut n'est créé."
-                               TextWrapping="Wrap"
-                               Foreground="#56615F"
-                               Margin="0,0,0,20" />
-                    <TextBlock Text="Nom d'utilisateur" Margin="0,0,0,6" />
-                    <TextBox x:Name="SetupUsername"
-                             Style="{StaticResource InputBox}"
-                             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Text="Mot de passe" Margin="0,16,0,6" />
-                    <PasswordBox x:Name="SetupPassword" Style="{StaticResource PasswordInputBox}" />
-                    <TextBlock Text="Confirmer le mot de passe" Margin="0,16,0,6" />
-                    <PasswordBox x:Name="SetupPasswordConfirmation" Style="{StaticResource PasswordInputBox}" />
-                    <Button Content="Créer le compte administrateur"
-                            Style="{StaticResource ActionButton}"
-                            Margin="0,22,0,0"
-                            IsEnabled="{Binding IsNotBusy}"
-                            Click="OnCreateAdministrator" />
-                    <TextBlock Text="{Binding StatusMessage}"
-                               Margin="0,16,0,0"
-                               Foreground="#176B5B"
-                               TextWrapping="Wrap" />
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="228" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="#172B3A">
+            <Grid Margin="22,28">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="38" Height="38" CornerRadius="12" Background="#1C9B83">
+                            <TextBlock Text="I" Foreground="White" FontSize="21" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="ISSHIN" Foreground="White" FontSize="15" FontWeight="Bold" />
+                            <TextBlock Text="ASSHINA" Foreground="#A8BBC4" FontSize="10" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Background="#213B4B" CornerRadius="7" Padding="10,7" Margin="0,32,0,12">
+                        <TextBlock Text="ESPACE ADMINISTRATEUR" Foreground="#BBD0D6" FontSize="9"
+                                   FontWeight="SemiBold" />
+                    </Border>
                 </StackPanel>
 
-                <StackPanel Visibility="{Binding IsLoginVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="Isshin Asshina"
-                               FontSize="30"
-                               FontWeight="Bold"
-                               Foreground="#17352F" />
-                    <TextBlock Text="Connectez-vous à votre espace de travail."
-                               Margin="0,8,0,24"
-                               FontSize="15"
-                               Foreground="#56615F" />
-                    <TextBlock Text="Nom d'utilisateur" Margin="0,0,0,6" />
-                    <TextBox x:Name="LoginUsername"
-                             Style="{StaticResource InputBox}"
-                             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Text="Mot de passe" Margin="0,16,0,6" />
-                    <PasswordBox x:Name="LoginPassword" Style="{StaticResource PasswordInputBox}" />
-                    <Button Content="Se connecter"
-                            Style="{StaticResource ActionButton}"
-                            Margin="0,22,0,0"
-                            IsEnabled="{Binding IsNotBusy}"
-                            Click="OnLogin" />
-                    <TextBlock Text="{Binding StatusMessage}"
-                               Margin="0,16,0,0"
-                               Foreground="#9C3D35"
-                               TextWrapping="Wrap" />
+                <StackPanel Grid.Row="1" Margin="0,18,0,0">
+                    <TextBlock Text="VOTRE AGENCE" Foreground="#8198A5" FontSize="10"
+                               FontWeight="SemiBold" Margin="10,0,0,12" />
+                    <Border Background="#24483F" CornerRadius="9" Padding="12,11">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="●" Foreground="#52D0B0" FontSize="12" Margin="0,0,10,0" />
+                            <TextBlock Text="Flotte &amp; horaires" Foreground="White" FontSize="13"
+                                       FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto"
-                              Visibility="{Binding IsAuthenticated, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Grid.Row="2" Margin="0,0,0,2">
+                    <Border Height="1" Background="#314754" Margin="0,0,0,16" />
+                    <TextBlock Text="ESPACE SÉCURISÉ" Foreground="#8198A5" FontSize="9"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding CurrentUserDisplay}" Foreground="#D7E1E5"
+                               FontSize="12" TextWrapping="Wrap" Margin="0,7,0,12" />
+                    <Button Content="Fermer la session" Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Stretch" Click="OnLogout" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" Margin="34,28,34,26">
+            <StackPanel x:Name="SetupPanel" Visibility="{Binding RequiresSetup, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Style="{StaticResource Card}" Padding="30">
                     <StackPanel>
-                        <TextBlock Text="Isshin Asshina"
-                                   FontSize="30"
-                                   FontWeight="Bold"
-                                   Foreground="#17352F" />
-                        <TextBlock Text="{Binding CurrentUserDisplay}"
-                                   Margin="0,8,0,16"
-                                   Foreground="#56615F"
-                                   FontSize="15" />
-                        <TextBlock Text="{Binding StatusMessage}"
-                                   Margin="0,0,0,16"
-                                   Foreground="#9C3D35"
-                                   TextWrapping="Wrap" />
-                        <StackPanel Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="Gestion de la flotte"
-                                       FontSize="21"
-                                       FontWeight="SemiBold"
-                                       Foreground="#17352F"
-                                       Margin="0,0,0,16" />
+                        <TextBlock Text="Bienvenue chez Isshin" FontSize="25" FontWeight="Bold"
+                                   Foreground="{StaticResource InkBrush}" />
+                        <TextBlock Text="Première configuration" FontSize="14" Foreground="{StaticResource MutedBrush}"
+                                   Margin="0,7,0,22" />
+                        <TextBlock Text="Créez le compte administrateur. Choisissez un mot de passe d'au moins 12 caractères ; aucun mot de passe par défaut n'est créé."
+                                   TextWrapping="Wrap" Foreground="#536471" FontSize="13" Margin="0,0,0,20" />
+                        <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="SetupUsername" Style="{StaticResource InputBox}"
+                                 Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Mot de passe" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                        <PasswordBox x:Name="SetupPassword" Style="{StaticResource PasswordInputBox}" />
+                        <TextBlock Text="Confirmer le mot de passe" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                        <PasswordBox x:Name="SetupPasswordConfirmation" Style="{StaticResource PasswordInputBox}" />
+                        <Button Content="Créer le compte administrateur" Style="{StaticResource ActionButton}"
+                                Margin="0,22,0,0" IsEnabled="{Binding IsNotBusy}" Click="OnCreateAdministrator" />
+                        <TextBlock Text="{Binding StatusMessage}" Margin="0,14,0,0" Foreground="#176B5B"
+                                   TextWrapping="Wrap" FontSize="12" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
 
-                            <Border Background="#F3F5F8" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+            <StackPanel x:Name="LoginPanel" Visibility="{Binding IsLoginVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Style="{StaticResource Card}" Padding="30">
+                    <StackPanel>
+                        <TextBlock Text="Ravi de vous revoir" FontSize="25" FontWeight="Bold"
+                                   Foreground="{StaticResource InkBrush}" />
+                        <TextBlock Text="Connectez-vous à votre espace de travail." FontSize="14"
+                                   Foreground="{StaticResource MutedBrush}" Margin="0,7,0,24" />
+                        <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="LoginUsername" Style="{StaticResource InputBox}"
+                                 Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Mot de passe" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                        <PasswordBox x:Name="LoginPassword" Style="{StaticResource PasswordInputBox}" />
+                        <Button Content="Se connecter" Style="{StaticResource ActionButton}"
+                                Margin="0,22,0,0" IsEnabled="{Binding IsNotBusy}" Click="OnLogin" />
+                        <TextBlock Text="{Binding StatusMessage}" Margin="0,14,0,0" Foreground="#B34D48"
+                                   TextWrapping="Wrap" FontSize="12" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <ScrollViewer x:Name="AuthenticatedPanel" VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding IsAuthenticated, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,24">
+                        <StackPanel>
+                            <TextBlock Text="Tableau de bord" Foreground="{StaticResource MutedBrush}"
+                                       FontSize="12" FontWeight="SemiBold" />
+                            <TextBlock Text="Votre réseau, en mouvement." Foreground="{StaticResource InkBrush}"
+                                       FontSize="27" FontWeight="Bold" Margin="0,5,0,0" />
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#E5F4F0"
+                                CornerRadius="20" Padding="12,8">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="●" Foreground="#1C9B83" FontSize="10" Margin="0,0,7,0" />
+                                <TextBlock Text="Session active" Foreground="#176B5B" FontSize="11"
+                                           FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border x:Name="StatusBanner" Background="#FFF4E5" CornerRadius="8" Padding="13,10"
+                            Margin="0,0,0,18" Visibility="{Binding HasStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="{Binding StatusMessage}" Foreground="#835B22" FontSize="12"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <UniformGrid Columns="3" Margin="0,0,0,20">
+                            <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="BUS DANS LA FLOTTE" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                        <TextBlock Text="{Binding Buses.Count}" FontSize="29" FontWeight="Bold"
+                                                   Foreground="{StaticResource InkBrush}" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                    <Border Width="38" Height="38" CornerRadius="11" Background="#E5F4F0"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top">
+                                        <TextBlock Text="▰" FontSize="18" Foreground="#1C9B83"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="6,0">
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="TRAJETS CONFIGURÉS" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                        <TextBlock Text="{Binding Routes.Count}" FontSize="29" FontWeight="Bold"
+                                                   Foreground="{StaticResource InkBrush}" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                    <Border Width="38" Height="38" CornerRadius="11" Background="#F0ECFA"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top">
+                                        <TextBlock Text="↗" FontSize="19" Foreground="#8265C7"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="12,0,0,0">
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="DÉPARTS PLANIFIÉS" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                        <TextBlock Text="{Binding Departures.Count}" FontSize="29" FontWeight="Bold"
+                                                   Foreground="{StaticResource InkBrush}" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                    <Border Width="38" Height="38" CornerRadius="11" Background="#FFF1E8"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top">
+                                        <TextBlock Text="◷" FontSize="19" Foreground="#E58A55"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </UniformGrid>
+
+                        <Grid Margin="0,0,0,20">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="0.9*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Bus" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
-                                    <WrapPanel>
-                                        <TextBox Style="{StaticResource InputBox}" Width="200" Margin="0,0,10,8"
-                                                 ToolTip="Immatriculation" Text="{Binding BusRegistrationInput, UpdateSourceTrigger=PropertyChanged}" />
-                                        <TextBox Style="{StaticResource InputBox}" Width="120" Margin="0,0,10,8"
-                                                 ToolTip="Nombre de places" Text="{Binding BusCapacityInput, UpdateSourceTrigger=PropertyChanged}" />
-                                        <Button Content="Ajouter un bus" Style="{StaticResource ActionButton}" Margin="0,0,10,8"
+                                    <TextBlock Text="Parc de véhicules" FontSize="16" FontWeight="Bold"
+                                               Foreground="{StaticResource InkBrush}" />
+                                    <TextBlock Text="État et capacité de vos bus" FontSize="11"
+                                               Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16" />
+                                    <WrapPanel Margin="0,0,0,8">
+                                        <StackPanel Width="145" Margin="0,0,12,8">
+                                            <TextBlock Text="IMMATRICULATION" Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding BusRegistrationInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Width="100" Margin="0,0,12,8">
+                                            <TextBlock Text="PLACES" Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding BusCapacityInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <Button Content="Ajouter un bus" Style="{StaticResource ActionButton}"
+                                                VerticalAlignment="Bottom" Margin="0,0,0,8"
                                                 IsEnabled="{Binding IsNotBusy}" Click="OnAddBus" />
                                     </WrapPanel>
                                     <ListBox ItemsSource="{Binding Buses}" SelectedItem="{Binding SelectedBus}"
-                                             DisplayMemberPath="DisplayName" Height="100" />
-                                    <WrapPanel Margin="0,8,0,0">
-                                        <Button Content="Disponible" Style="{StaticResource ActionButton}" Margin="0,0,8,8"
+                                             DisplayMemberPath="DisplayName" Height="115" />
+                                    <WrapPanel Margin="0,12,0,0">
+                                        <Button Content="Disponible" Style="{StaticResource SecondaryButton}" Margin="0,0,7,7"
                                                 IsEnabled="{Binding IsNotBusy}" Click="OnSetBusAvailable" />
-                                        <Button Content="En maintenance" Style="{StaticResource ActionButton}" Margin="0,0,8,8"
+                                        <Button Content="Maintenance" Style="{StaticResource SecondaryButton}" Margin="0,0,7,7"
                                                 IsEnabled="{Binding IsNotBusy}" Click="OnSetBusMaintenance" />
-                                        <Button Content="Hors service" Style="{StaticResource ActionButton}" Margin="0,0,8,8"
+                                        <Button Content="Hors service" Style="{StaticResource SecondaryButton}" Margin="0,0,0,7"
                                                 IsEnabled="{Binding IsNotBusy}" Click="OnSetBusOutOfService" />
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
 
-                            <Border Background="#F3F5F8" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+                            <Border Grid.Column="2" Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Trajets" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <TextBlock Text="Trajets" FontSize="16" FontWeight="Bold"
+                                               Foreground="{StaticResource InkBrush}" />
+                                    <TextBlock Text="Reliez vos villes de desserte" FontSize="11"
+                                               Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16" />
                                     <WrapPanel>
-                                        <TextBox Style="{StaticResource InputBox}" Width="180" Margin="0,0,10,8"
-                                                 ToolTip="Ville de départ" Text="{Binding RouteOriginInput, UpdateSourceTrigger=PropertyChanged}" />
-                                        <TextBox Style="{StaticResource InputBox}" Width="180" Margin="0,0,10,8"
-                                                 ToolTip="Ville d'arrivée" Text="{Binding RouteDestinationInput, UpdateSourceTrigger=PropertyChanged}" />
-                                        <TextBox Style="{StaticResource InputBox}" Width="130" Margin="0,0,10,8"
-                                                 ToolTip="Durée en minutes" Text="{Binding RouteDurationInput, UpdateSourceTrigger=PropertyChanged}" />
-                                        <Button Content="Ajouter un trajet" Style="{StaticResource ActionButton}" Margin="0,0,10,8"
-                                                IsEnabled="{Binding IsNotBusy}" Click="OnAddRoute" />
+                                        <StackPanel Width="125" Margin="0,0,8,8">
+                                            <TextBlock Text="DÉPART" Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding RouteOriginInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Width="125" Margin="0,0,8,8">
+                                            <TextBlock Text="ARRIVÉE" Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding RouteDestinationInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Width="86" Margin="0,0,8,8">
+                                            <TextBlock Text="MINUTES" Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding RouteDurationInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
                                     </WrapPanel>
-                                    <ItemsControl ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" />
+                                    <Button Content="Ajouter un trajet" Style="{StaticResource ActionButton}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,12"
+                                            IsEnabled="{Binding IsNotBusy}" Click="OnAddRoute" />
+                                    <ListBox ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" Height="150" />
                                 </StackPanel>
                             </Border>
+                        </Grid>
 
-                            <Border Background="#F3F5F8" CornerRadius="10" Padding="18" Margin="0,0,0,14">
-                                <StackPanel>
-                                    <TextBlock Text="Planifier un départ" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
-                                    <WrapPanel>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <TextBlock Text="Prochains départs" FontSize="16" FontWeight="Bold"
+                                                   Foreground="{StaticResource InkBrush}" />
+                                        <TextBlock Text="Planifiez les horaires et consultez les départs" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="HEURE LOCALE" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"
+                                               />
+                                </Grid>
+                                <WrapPanel>
+                                    <StackPanel Width="250" Margin="0,0,10,8">
+                                        <TextBlock Text="TRAJET" Style="{StaticResource FieldLabel}" />
                                         <ComboBox ItemsSource="{Binding Routes}" SelectedItem="{Binding SelectedRoute}"
-                                                  DisplayMemberPath="DisplayName" Width="250" Height="42" Margin="0,0,10,8"
-                                                  ToolTip="Trajet" />
+                                                  DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
+                                                  BorderBrush="#DFE6EA" />
+                                    </StackPanel>
+                                    <StackPanel Width="220" Margin="0,0,10,8">
+                                        <TextBlock Text="BUS" Style="{StaticResource FieldLabel}" />
                                         <ComboBox ItemsSource="{Binding Buses}" SelectedItem="{Binding SelectedBus}"
-                                                  DisplayMemberPath="DisplayName" Width="200" Height="42" Margin="0,0,10,8"
-                                                  ToolTip="Bus" />
-                                        <TextBox Style="{StaticResource InputBox}" Width="220" Margin="0,0,10,8"
-                                                 ToolTip="Date et heure locale : AAAA-MM-JJ HH:mm"
+                                                  DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
+                                                  BorderBrush="#DFE6EA" />
+                                    </StackPanel>
+                                    <StackPanel Width="180" Margin="0,0,10,8">
+                                        <TextBlock Text="DATE &amp; HEURE (AAAA-MM-JJ HH:mm)" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Style="{StaticResource InputBox}"
                                                  Text="{Binding DepartureAtInput, UpdateSourceTrigger=PropertyChanged}" />
-                                        <Button Content="Planifier" Style="{StaticResource ActionButton}" Margin="0,0,10,8"
-                                                IsEnabled="{Binding IsNotBusy}" Click="OnScheduleDeparture" />
-                                    </WrapPanel>
-                                    <ItemsControl ItemsSource="{Binding Departures}" DisplayMemberPath="DisplayName" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                        <Button Content="Fermer la session"
-                                Style="{StaticResource ActionButton}"
-                                HorizontalAlignment="Left"
-                                Margin="0,8,0,0"
-                                Click="OnLogout" />
+                                    </StackPanel>
+                                    <Button Content="Planifier le départ" Style="{StaticResource ActionButton}"
+                                            VerticalAlignment="Bottom" Margin="0,0,0,8"
+                                            IsEnabled="{Binding IsNotBusy}" Click="OnScheduleDeparture" />
+                                </WrapPanel>
+                                <ListBox ItemsSource="{Binding Departures}" DisplayMemberPath="DisplayName" Height="135" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
-                </ScrollViewer>
-            </Grid>
-        </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </Window>

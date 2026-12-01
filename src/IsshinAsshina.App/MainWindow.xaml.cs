@@ -1,5 +1,8 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using IsshinAsshina.App.ViewModels;
 using IsshinAsshina.Core.Domain;
@@ -19,8 +22,17 @@ public partial class MainWindow : Window
             Interval = TimeSpan.FromSeconds(15)
         };
         _sessionTimer.Tick += (_, _) => viewModel.RefreshSession();
-        Loaded += (_, _) => _sessionTimer.Start();
-        Closed += (_, _) => _sessionTimer.Stop();
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        Loaded += (_, _) =>
+        {
+            _sessionTimer.Start();
+            AnimateActivePanel();
+        };
+        Closed += (_, _) =>
+        {
+            _sessionTimer.Stop();
+            viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        };
     }
 
     public Task InitializeAsync() => ((MainWindowViewModel)DataContext).InitializeAsync();
@@ -66,6 +78,37 @@ public partial class MainWindow : Window
 
     private async void OnSetBusOutOfService(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).SetSelectedBusStatusAsync(BusStatus.OutOfService);
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainWindowViewModel.IsAuthenticated)
+            or nameof(MainWindowViewModel.RequiresSetup))
+        {
+            Dispatcher.BeginInvoke(AnimateActivePanel, DispatcherPriority.Render);
+        }
+    }
+
+    private void AnimateActivePanel()
+    {
+        FrameworkElement panel = SetupPanel.Visibility == Visibility.Visible
+            ? SetupPanel
+            : LoginPanel.Visibility == Visibility.Visible
+                ? LoginPanel
+                : AuthenticatedPanel;
+
+        panel.Opacity = 0;
+        panel.RenderTransform = new TranslateTransform(0, 10);
+        panel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        panel.RenderTransform.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(0, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+    }
 
     private void OnUserActivity(object sender, InputEventArgs e) =>
         ((MainWindowViewModel)DataContext).RecordActivity();
