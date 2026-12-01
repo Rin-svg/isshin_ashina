@@ -4,6 +4,8 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
+> **État actuel :** projet en construction. Le socle J1 inclut le domaine, les premières règles métier, la migration SQLite, des données d'exemple et les briques de hachage/authentification testées. La fenêtre WPF, la création sécurisée du premier administrateur, l'expiration de session et les opérations CRUD ne sont pas encore reliées à ces services ; cette version n'est pas prête pour un usage en agence.
+
 ---
 
 ## Sommaire
@@ -72,6 +74,8 @@ IsshinAsshina.sln
 ```
 
 **Règle d'or : la logique ne vit jamais dans une fenêtre.** Le code-behind ne contient que du code de vue (focus, animation). Tout le reste est dans `Core` ou un ViewModel, parce que seul ce code est testable automatiquement.
+
+Les décisions et règles métier détaillées sont documentées dans [`docs/schema-bdd.md`](docs/schema-bdd.md), [`docs/regles-metier.md`](docs/regles-metier.md) et [`docs/securite.md`](docs/securite.md).
 
 ---
 
@@ -153,7 +157,7 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 | **M5** | `ClientOllama` (HTTP, délai d'attente, **dégradation propre** si Ollama absent, URL restreinte à `localhost`). Service d'indicateurs (`IDashboardService`) sur données factices. |
 
 ✅ **Critères de validation**
-- [ ] `dotnet ef database update` crée la base et charge les données d'exemple.
+- [ ] `dotnet ef database update` applique les migrations ; l'initialiseur idempotent ajoute les exemples, sans compte utilisateur par défaut.
 - [ ] Connexion fonctionnelle (mauvais mot de passe → verrouillage progressif, messages sans fuite d'information).
 - [ ] Tests unitaires verts : tarification, hachage, verrouillage, validation des horaires.
 - [ ] Le splash s'affiche, la connexion s'ouvre, et l'application reste fluide.
@@ -520,9 +524,9 @@ dotnet build -c Release
 dotnet test
 
 # Base de données (migrations EF Core)
-dotnet tool install --global dotnet-ef        # une seule fois
-dotnet ef migrations add <NomMigration> -p src/IsshinAsshina.Infrastructure -s src/IsshinAsshina.App
-dotnet ef database update -p src/IsshinAsshina.Infrastructure -s src/IsshinAsshina.App
+dotnet tool restore
+dotnet ef migrations add <NomMigration> --project src/IsshinAsshina.Infrastructure
+dotnet ef database update --project src/IsshinAsshina.Infrastructure
 
 # Lancer l'application
 dotnet run --project src/IsshinAsshina.App
