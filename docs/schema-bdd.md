@@ -13,7 +13,7 @@ Le moteur actuel est SQLite, destiné à une installation locale sur un seul pos
 | `Routes` | Villes de départ et d'arrivée, durée | Couple origine-destination unique sans distinction de casse ; villes différentes ; durée de 1 à 2 880 minutes |
 | `Departures` | Route, bus et horaires UTC | Clés étrangères restrictives ; arrivée après départ ; index bus/heure |
 | `Reservations` | Place, passager, date et état | Clé étrangère restrictive ; siège unique par départ tant que la réservation n'est pas annulée |
-| `Users` | Nom de connexion, empreinte du mot de passe, rôle | Nom d'utilisateur unique sans distinction de casse ; aucun mot de passe en clair |
+| `Users` | Nom de connexion, empreinte du mot de passe, rôle, activation et compteurs de verrouillage | Nom d'utilisateur unique sans distinction de casse ; aucun mot de passe en clair ; rôle et compteur bornés |
 
 L'index unique partiel `IX_Reservations_DepartureId_SeatNumber` exclut uniquement l'état `Cancelled`. Il est la protection finale contre la double attribution d'un siège : une vérification préalable dans l'interface ne la remplace pas.
 
@@ -21,4 +21,4 @@ L'index unique partiel `IX_Reservations_DepartureId_SeatNumber` exclut uniquemen
 
 Les migrations EF Core sont dans `src/IsshinAsshina.Infrastructure/Persistence/Migrations`. `DatabaseInitializer` applique les migrations et insère des exemples si les tables correspondantes sont vides : 5 bus, 3 classes, 6 trajets et des départs sur 7 jours. Aucun compte de connexion par défaut n'est créé.
 
-Les données d'exemple ne sont pas un mécanisme de création du premier administrateur. Cette procédure doit être réalisée par un parcours de configuration sécurisé avant la mise en service.
+Les données d'exemple ne contiennent aucun utilisateur. Au premier lancement interactif, l'écran de configuration demande la création d'un compte administrateur avec un mot de passe choisi par l'utilisateur ; aucun mot de passe par défaut n'est créé.

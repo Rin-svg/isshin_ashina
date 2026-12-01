@@ -1,11 +1,139 @@
-﻿<Window x:Class="IsshinAsshina.App.MainWindow"
+<Window x:Class="IsshinAsshina.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
-        Title="Isshin Asshina — Gestion de transport" Height="450" Width="800">
-    <Grid>
+        xmlns:local="clr-namespace:IsshinAsshina.App"
+        Title="Isshin Asshina — Gestion de transport"
+        Width="900"
+        Height="620"
+        MinWidth="720"
+        MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="#F3F5F8"
+        PreviewMouseDown="OnUserActivity"
+        PreviewKeyDown="OnUserActivity">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="Background" Value="#176B5B" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style x:Key="InputBox" TargetType="TextBox">
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="BorderBrush" Value="#CBD3DC" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="PasswordInputBox" TargetType="PasswordBox">
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="BorderBrush" Value="#CBD3DC" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
 
+    <Grid Margin="36">
+        <Border Background="White"
+                CornerRadius="16"
+                Padding="42"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MaxWidth="540"
+                Width="540">
+            <Grid>
+                <StackPanel Visibility="{Binding RequiresSetup, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock Text="Isshin Asshina"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               Foreground="#17352F" />
+                    <TextBlock Text="Première configuration"
+                               Margin="0,8,0,24"
+                               FontSize="19"
+                               FontWeight="SemiBold"
+                               Foreground="#34423F" />
+                    <TextBlock Text="Créez le compte administrateur. Choisissez un mot de passe d'au moins 12 caractères ; aucun compte ni mot de passe par défaut n'est créé."
+                               TextWrapping="Wrap"
+                               Foreground="#56615F"
+                               Margin="0,0,0,20" />
+                    <TextBlock Text="Nom d'utilisateur" Margin="0,0,0,6" />
+                    <TextBox x:Name="SetupUsername"
+                             Style="{StaticResource InputBox}"
+                             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Mot de passe" Margin="0,16,0,6" />
+                    <PasswordBox x:Name="SetupPassword" Style="{StaticResource PasswordInputBox}" />
+                    <TextBlock Text="Confirmer le mot de passe" Margin="0,16,0,6" />
+                    <PasswordBox x:Name="SetupPasswordConfirmation" Style="{StaticResource PasswordInputBox}" />
+                    <Button Content="Créer le compte administrateur"
+                            Style="{StaticResource ActionButton}"
+                            Margin="0,22,0,0"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Click="OnCreateAdministrator" />
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Margin="0,16,0,0"
+                               Foreground="#176B5B"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding IsLoginVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock Text="Isshin Asshina"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               Foreground="#17352F" />
+                    <TextBlock Text="Connectez-vous à votre espace de travail."
+                               Margin="0,8,0,24"
+                               FontSize="15"
+                               Foreground="#56615F" />
+                    <TextBlock Text="Nom d'utilisateur" Margin="0,0,0,6" />
+                    <TextBox x:Name="LoginUsername"
+                             Style="{StaticResource InputBox}"
+                             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Mot de passe" Margin="0,16,0,6" />
+                    <PasswordBox x:Name="LoginPassword" Style="{StaticResource PasswordInputBox}" />
+                    <Button Content="Se connecter"
+                            Style="{StaticResource ActionButton}"
+                            Margin="0,22,0,0"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Click="OnLogin" />
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Margin="0,16,0,0"
+                               Foreground="#9C3D35"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding IsAuthenticated, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock Text="Isshin Asshina"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               Foreground="#17352F" />
+                    <TextBlock Text="Bienvenue"
+                               Margin="0,8,0,4"
+                               FontSize="19"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding CurrentUserDisplay}"
+                               Foreground="#56615F"
+                               FontSize="15" />
+                    <Border Background="#EEF5F2" CornerRadius="10" Padding="18" Margin="0,24,0,0">
+                        <TextBlock Text="Le socle est en cours de construction. Les écrans de gestion seront activés après livraison et validation de leurs modules."
+                                   Foreground="#31574E"
+                                   TextWrapping="Wrap"
+                                   FontSize="14" />
+                    </Border>
+                    <Button Content="Fermer la session"
+                            Style="{StaticResource ActionButton}"
+                            HorizontalAlignment="Left"
+                            Margin="0,24,0,0"
+                            Click="OnLogout" />
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

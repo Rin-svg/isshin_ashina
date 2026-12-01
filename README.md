@@ -4,7 +4,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
-> **État actuel :** projet en construction. Le socle J1 inclut le domaine, les premières règles métier, la migration SQLite, des données d'exemple et les briques de hachage/authentification testées. La fenêtre WPF, la création sécurisée du premier administrateur, l'expiration de session et les opérations CRUD ne sont pas encore reliées à ces services ; cette version n'est pas prête pour un usage en agence.
+> **État actuel :** projet en construction. Le socle J1 inclut le domaine, les règles métier initiales, SQLite et ses données d'exemple, le premier démarrage avec création d'un administrateur, la connexion et les sessions à expiration. Les écrans CRUD, les autorisations par rôle sur les opérations métier, la réservation et les billets restent à réaliser ; cette version n'est pas prête pour un usage en agence.
 
 ---
 
@@ -73,7 +73,7 @@ IsshinAsshina.sln
 └── README.md
 ```
 
-**Règle d'or : la logique ne vit jamais dans une fenêtre.** Le code-behind ne contient que du code de vue (focus, animation). Tout le reste est dans `Core` ou un ViewModel, parce que seul ce code est testable automatiquement.
+**Règle d'or : la logique ne vit jamais dans une fenêtre.** Le code-behind ne contient que le transfert d'événements et de saisies sensibles (comme les contrôles `PasswordBox`) vers un ViewModel. Tout le reste est dans `Core` ou un ViewModel, parce que seul ce code est testable automatiquement.
 
 Les décisions et règles métier détaillées sont documentées dans [`docs/schema-bdd.md`](docs/schema-bdd.md), [`docs/regles-metier.md`](docs/regles-metier.md) et [`docs/securite.md`](docs/securite.md).
 
@@ -159,6 +159,8 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 ✅ **Critères de validation**
 - [ ] `dotnet ef database update` applique les migrations ; l'initialiseur idempotent ajoute les exemples, sans compte utilisateur par défaut.
 - [ ] Connexion fonctionnelle (mauvais mot de passe → verrouillage progressif, messages sans fuite d'information).
+- [ ] Au premier démarrage, l'administrateur choisit ses propres identifiants ; aucun compte par défaut n'existe.
+- [ ] Une session inactive expire et peut être fermée explicitement.
 - [ ] Tests unitaires verts : tarification, hachage, verrouillage, validation des horaires.
 - [ ] Le splash s'affiche, la connexion s'ouvre, et l'application reste fluide.
 
@@ -530,6 +532,7 @@ dotnet ef database update --project src/IsshinAsshina.Infrastructure
 
 # Lancer l'application
 dotnet run --project src/IsshinAsshina.App
+# Au premier démarrage, un assistant crée le compte administrateur ; les migrations et exemples sont initialisés automatiquement.
 
 # Vérifier les dépendances vulnérables
 dotnet list package --vulnerable --include-transitive
