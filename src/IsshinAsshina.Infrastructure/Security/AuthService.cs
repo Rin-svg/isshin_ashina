@@ -11,6 +11,8 @@ public sealed class AuthService : IAuthService
 {
     private const int MaximumUsernameLength = 100;
     private const int MaximumPasswordBytes = 1024;
+    private static readonly Lazy<string> DummyPasswordHash = new(
+        () => new Pbkdf2PasswordHasher().Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
     private readonly IsshinDbContext _context;
     private readonly string _dummyPasswordHash;
     private readonly IUserPasswordHasher _passwordHasher;
@@ -24,9 +26,7 @@ public sealed class AuthService : IAuthService
         _context = context;
         _passwordHasher = passwordHasher;
         _timeProvider = timeProvider;
-
-        var dummyPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        _dummyPasswordHash = _passwordHasher.Hash(dummyPassword);
+        _dummyPasswordHash = DummyPasswordHash.Value;
     }
 
     public async Task<AuthenticationResult> AuthenticateAsync(
