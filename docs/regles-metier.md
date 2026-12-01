@@ -1,4 +1,4 @@
-# Règles métier initiales
+# Règles métier
 
 ## Départs et flotte
 
@@ -6,7 +6,12 @@
 - Les villes d'un trajet sont distinctes et sa durée est comprise entre 1 minute et 48 heures.
 - Les horaires sont stockés en UTC et l'arrivée doit suivre le départ.
 - Un bus ne peut effectuer deux départs dont les intervalles se chevauchent ; des départs qui se suivent exactement sont acceptés.
-- Les bus en maintenance ou hors service ne doivent pas être affectés à un nouveau départ. La validation au service de gestion des départs reste à implémenter.
+- Les bus en maintenance ou hors service ne peuvent pas être affectés à un nouveau départ.
+- Un bus ayant un départ futur ne peut pas être placé en maintenance ou hors service tant que ce départ n'est pas terminé.
+- La gestion des bus, trajets et départs, y compris les changements d'état, exige une session administrateur. Les contrôles sont appliqués par le service métier, pas seulement par l'interface.
+- L'interface accepte les horaires dans le fuseau local de la machine au format `AAAA-MM-JJ HH:mm`, puis les convertit en UTC pour le stockage.
+
+Le service de flotte permet actuellement de consulter la flotte, les trajets et les départs, d'ajouter un bus ou un trajet, de modifier l'état d'un bus et de planifier un départ. La modification et la suppression d'entités restent à réaliser.
 
 ## Réservations
 

@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
@@ -17,6 +19,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _statusMessage = string.Empty;
     private UserSession? _session;
     private bool _isBusy;
+    private string _busRegistrationInput = string.Empty;
+    private string _busCapacityInput = "40";
+    private string _routeOriginInput = string.Empty;
+    private string _routeDestinationInput = string.Empty;
+    private string _routeDurationInput = "120";
+    private string _departureAtInput = string.Empty;
+    private BusListItem? _selectedBus;
+    private RouteListItem? _selectedRoute;
 
     public MainWindowViewModel(
         IServiceScopeFactory scopeFactory,
@@ -38,6 +48,59 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public bool IsLoginVisible => !RequiresSetup && !IsAuthenticated;
     public bool IsAuthenticated => _session is not null;
+    public bool CanManageFleet => _session?.Role == UserRole.Administrator;
+    public ObservableCollection<BusListItem> Buses { get; } = [];
+    public ObservableCollection<RouteListItem> Routes { get; } = [];
+    public ObservableCollection<DepartureListItem> Departures { get; } = [];
+
+    public BusListItem? SelectedBus
+    {
+        get => _selectedBus;
+        set => SetProperty(ref _selectedBus, value);
+    }
+
+    public RouteListItem? SelectedRoute
+    {
+        get => _selectedRoute;
+        set => SetProperty(ref _selectedRoute, value);
+    }
+
+    public string BusRegistrationInput
+    {
+        get => _busRegistrationInput;
+        set => SetProperty(ref _busRegistrationInput, value);
+    }
+
+    public string BusCapacityInput
+    {
+        get => _busCapacityInput;
+        set => SetProperty(ref _busCapacityInput, value);
+    }
+
+    public string RouteOriginInput
+    {
+        get => _routeOriginInput;
+        set => SetProperty(ref _routeOriginInput, value);
+    }
+
+    public string RouteDestinationInput
+    {
+        get => _routeDestinationInput;
+        set => SetProperty(ref _routeDestinationInput, value);
+    }
+
+    public string RouteDurationInput
+    {
+        get => _routeDurationInput;
+        set => SetProperty(ref _routeDurationInput, value);
+    }
+
+    public string DepartureAtInput
+    {
+        get => _departureAtInput;
+        set => SetProperty(ref _departureAtInput, value);
+    }
+
     public string Username
     {
         get => _username;
@@ -160,8 +223,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             _session = _sessionService.Current;
             OnPropertyChanged(nameof(IsAuthenticated));
             OnPropertyChanged(nameof(IsLoginVisible));
+            OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = string.Empty;
+            await LoadFleetAsync(cancellationToken);
         }
         catch (Exception exception)
         {
@@ -180,8 +245,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         _session = null;
         OnPropertyChanged(nameof(IsAuthenticated));
         OnPropertyChanged(nameof(IsLoginVisible));
+        OnPropertyChanged(nameof(CanManageFleet));
         OnPropertyChanged(nameof(CurrentUserDisplay));
         StatusMessage = "Session fermée.";
+        Buses.Clear();
+        Routes.Clear();
+        Departures.Clear();
     }
 
     public void RecordActivity() => _sessionService.RecordActivity();
@@ -194,8 +263,152 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             _session = null;
             OnPropertyChanged(nameof(IsAuthenticated));
             OnPropertyChanged(nameof(IsLoginVisible));
+            OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = "Votre session a expiré. Veuillez vous reconnecter.";
+            Buses.Clear();
+            Routes.Clear();
+            Departures.Clear();
+        }
+    }
+
+    public async Task AddBusAsync(CancellationToken cancellationToken = default)
+    {
+        if (!int.TryParse(BusCapacityInput, NumberStyles.None, CultureInfo.InvariantCulture, out var capacity))
+        {
+            StatusMessage = "La capacité doit être un nombre entier entre 4 et 100.";
+            return;
+        }
+
+        await RunFleetActionAsync(async service =>
+        {
+            await service.AddBusAsync(BusRegistrationInput, capacity, cancellationToken);
+            BusRegistrationInput = string.Empty;
+            StatusMessage = "Bus ajouté.";
+        }, cancellationToken);
+    }
+
+    public async Task AddRouteAsync(CancellationToken cancellationToken = default)
+    {
+        if (!int.TryParse(RouteDurationInput, NumberStyles.None, CultureInfo.InvariantCulture, out var duration))
+        {
+            StatusMessage = "La durée doit être un nombre entier de minutes.";
+            return;
+        }
+
+        await RunFleetActionAsync(async service =>
+        {
+            await service.AddRouteAsync(RouteOriginInput, RouteDestinationInput, duration, cancellationToken);
+            RouteOriginInput = string.Empty;
+            RouteDestinationInput = string.Empty;
+            StatusMessage = "Trajet ajouté.";
+        }, cancellationToken);
+    }
+
+    public async Task SetSelectedBusStatusAsync(BusStatus status, CancellationToken cancellationToken = default)
+    {
+        if (SelectedBus is not { } bus)
+        {
+            StatusMessage = "Sélectionnez un bus.";
+            return;
+        }
+
+        await RunFleetActionAsync(async service =>
+        {
+            await service.SetBusStatusAsync(bus.Id, status, cancellationToken);
+            StatusMessage = "État du bus mis à jour.";
+        }, cancellationToken);
+    }
+
+    public async Task ScheduleDepartureAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedBus is not { } bus || SelectedRoute is not { } route)
+        {
+            StatusMessage = "Sélectionnez un bus et un trajet.";
+            return;
+        }
+
+        if (!DateTime.TryParseExact(
+                DepartureAtInput,
+                "yyyy-MM-dd HH:mm",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var localDepartureAt))
+        {
+            StatusMessage = "Saisissez la date et l'heure locale au format AAAA-MM-JJ HH:mm.";
+            return;
+        }
+
+        var departureAt = new DateTimeOffset(DateTime.SpecifyKind(localDepartureAt, DateTimeKind.Local))
+            .ToUniversalTime();
+        await RunFleetActionAsync(async service =>
+        {
+            await service.ScheduleDepartureAsync(route.Id, bus.Id, departureAt, cancellationToken);
+            StatusMessage = "Départ planifié.";
+        }, cancellationToken);
+    }
+
+    private async Task LoadFleetAsync(CancellationToken cancellationToken)
+    {
+        if (!CanManageFleet)
+        {
+            return;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IFleetManagementService>();
+        ReplaceItems(Buses, await service.GetBusesAsync(cancellationToken));
+        ReplaceItems(Routes, await service.GetRoutesAsync(cancellationToken));
+        ReplaceItems(Departures, await service.GetDeparturesAsync(cancellationToken));
+    }
+
+    private async Task RunFleetActionAsync(
+        Func<IFleetManagementService, Task> action,
+        CancellationToken cancellationToken)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IFleetManagementService>();
+            await action(service);
+            await LoadFleetAsync(cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            StatusMessage = "Vérifiez les valeurs saisies.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session ne permet pas cette opération. Connectez-vous avec un compte administrateur.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Une opération de gestion de la flotte a échoué.");
+            StatusMessage = "L'opération a échoué. Vérifiez les données et réessayez.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private static void ReplaceItems<T>(ObservableCollection<T> collection, IEnumerable<T> items)
+    {
+        collection.Clear();
+        foreach (var item in items)
+        {
+            collection.Add(item);
         }
     }
 

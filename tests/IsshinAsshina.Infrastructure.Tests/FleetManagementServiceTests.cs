@@ -1,0 +1,142 @@
+using IsshinAsshina.Core.Domain;
+using IsshinAsshina.Infrastructure.Persistence;
+using IsshinAsshina.Infrastructure.Security;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace IsshinAsshina.Infrastructure.Tests;
+
+public sealed class FleetManagementServiceTests
+{
+    [Fact]
+    public async Task FleetOperations_RequireAdministratorSession()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.GetBusesAsync());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.AddBusAsync("AA-100-AA", 40));
+    }
+
+    [Fact]
+    public async Task AddBusAsync_NormalizesRegistrationAndRejectsDuplicate()
+    {
+        await using var fixture = await CreateFixtureAsync();
+
+        var busId = await fixture.Service.AddBusAsync(" aa-100-aa ", 40);
+
+        var bus = await fixture.Context.Buses.SingleAsync();
+        Assert.Equal(busId, bus.Id);
+        Assert.Equal("AA-100-AA", bus.Registration);
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => fixture.Service.AddBusAsync("AA-100-AA", 45));
+    }
+
+    [Fact]
+    public async Task ScheduleDepartureAsync_RejectsOverlapAndAllowsAdjacentDeparture()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var bus = new Bus("AA-100-AA", 40);
+        var route = new Route("Abidjan", "Bouaké", 120);
+        var firstDepartureAt = fixture.Clock.GetUtcNow().AddHours(1);
+        fixture.Context.AddRange(
+            bus,
+            route,
+            new Departure(route.Id, bus.Id, firstDepartureAt, firstDepartureAt.AddHours(2)));
+        await fixture.Context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Service.ScheduleDepartureAsync(route.Id, bus.Id, firstDepartureAt.AddMinutes(30)));
+
+        var nextDepartureId = await fixture.Service.ScheduleDepartureAsync(
+            route.Id,
+            bus.Id,
+            firstDepartureAt.AddHours(2));
+
+        Assert.NotEqual(Guid.Empty, nextDepartureId);
+        Assert.Equal(2, await fixture.Context.Departures.CountAsync());
+    }
+
+    [Fact]
+    public async Task ScheduleDepartureAsync_RejectsUnavailableBusAndPastDeparture()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var bus = new Bus("AA-100-AA", 40);
+        bus.SetStatus(BusStatus.InMaintenance);
+        var route = new Route("Abidjan", "Bouaké", 120);
+        fixture.Context.AddRange(bus, route);
+        await fixture.Context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Service.ScheduleDepartureAsync(route.Id, bus.Id, fixture.Clock.GetUtcNow().AddHours(1)));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => fixture.Service.ScheduleDepartureAsync(route.Id, bus.Id, fixture.Clock.GetUtcNow().AddMinutes(-1)));
+    }
+
+    [Fact]
+    public async Task SetBusStatusAsync_PreventsTakingBusOutOfServiceWithFutureDeparture()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var bus = new Bus("AA-100-AA", 40);
+        var route = new Route("Abidjan", "Bouaké", 120);
+        var departureAt = fixture.Clock.GetUtcNow().AddHours(1);
+        fixture.Context.AddRange(bus, route, new Departure(
+            route.Id,
+            bus.Id,
+            departureAt,
+            departureAt.AddMinutes(route.DurationMinutes)));
+        await fixture.Context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Service.SetBusStatusAsync(bus.Id, BusStatus.InMaintenance));
+
+        for (var interval = 0; interval < 13; interval++)
+        {
+            fixture.Clock.Advance(TimeSpan.FromMinutes(19));
+            fixture.Session.RecordActivity();
+        }
+
+        await fixture.Service.SetBusStatusAsync(bus.Id, BusStatus.OutOfService);
+        Assert.Equal(BusStatus.OutOfService, (await fixture.Context.Buses.SingleAsync()).Status);
+    }
+
+    private static async Task<ServiceFixture> CreateFixtureAsync(UserRole role = UserRole.Administrator)
+    {
+        var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var context = new IsshinDbContext(
+            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options);
+        await context.Database.MigrateAsync();
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var session = new UserSessionService(clock);
+        session.Start(new AuthenticationResult(true, Guid.NewGuid(), "admin", role));
+        return new ServiceFixture(connection, context, clock, session, new FleetManagementService(context, session, clock));
+    }
+
+    private sealed class ServiceFixture(
+        SqliteConnection connection,
+        IsshinDbContext context,
+        FixedTimeProvider clock,
+        UserSessionService session,
+        FleetManagementService service) : IAsyncDisposable
+    {
+        public IsshinDbContext Context { get; } = context;
+        public FixedTimeProvider Clock { get; } = clock;
+        public UserSessionService Session { get; } = session;
+        public FleetManagementService Service { get; } = service;
+
+        public async ValueTask DisposeAsync()
+        {
+            await Context.DisposeAsync();
+            await connection.DisposeAsync();
+        }
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset _now = now;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan duration) => _now = _now.Add(duration);
+    }
+}

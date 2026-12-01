@@ -41,14 +41,15 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="36">
+    <Grid Margin="24">
         <Border Background="White"
                 CornerRadius="16"
-                Padding="42"
+                Padding="32"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                MaxWidth="540"
-                Width="540">
+                MaxWidth="1040"
+                Width="1040"
+                MaxHeight="900">
             <Grid>
                 <StackPanel Visibility="{Binding RequiresSetup, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <TextBlock Text="Isshin Asshina"
@@ -109,30 +110,96 @@
                                TextWrapping="Wrap" />
                 </StackPanel>
 
-                <StackPanel Visibility="{Binding IsAuthenticated, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="Isshin Asshina"
-                               FontSize="30"
-                               FontWeight="Bold"
-                               Foreground="#17352F" />
-                    <TextBlock Text="Bienvenue"
-                               Margin="0,8,0,4"
-                               FontSize="19"
-                               FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding CurrentUserDisplay}"
-                               Foreground="#56615F"
-                               FontSize="15" />
-                    <Border Background="#EEF5F2" CornerRadius="10" Padding="18" Margin="0,24,0,0">
-                        <TextBlock Text="Le socle est en cours de construction. Les écrans de gestion seront activés après livraison et validation de leurs modules."
-                                   Foreground="#31574E"
-                                   TextWrapping="Wrap"
-                                   FontSize="14" />
-                    </Border>
-                    <Button Content="Fermer la session"
-                            Style="{StaticResource ActionButton}"
-                            HorizontalAlignment="Left"
-                            Margin="0,24,0,0"
-                            Click="OnLogout" />
-                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsAuthenticated, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel>
+                        <TextBlock Text="Isshin Asshina"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   Foreground="#17352F" />
+                        <TextBlock Text="{Binding CurrentUserDisplay}"
+                                   Margin="0,8,0,16"
+                                   Foreground="#56615F"
+                                   FontSize="15" />
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Margin="0,0,0,16"
+                                   Foreground="#9C3D35"
+                                   TextWrapping="Wrap" />
+                        <StackPanel Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="Gestion de la flotte"
+                                       FontSize="21"
+                                       FontWeight="SemiBold"
+                                       Foreground="#17352F"
+                                       Margin="0,0,0,16" />
+
+                            <Border Background="#F3F5F8" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Bus" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <WrapPanel>
+                                        <TextBox Style="{StaticResource InputBox}" Width="200" Margin="0,0,10,8"
+                                                 ToolTip="Immatriculation" Text="{Binding BusRegistrationInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Style="{StaticResource InputBox}" Width="120" Margin="0,0,10,8"
+                                                 ToolTip="Nombre de places" Text="{Binding BusCapacityInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button Content="Ajouter un bus" Style="{StaticResource ActionButton}" Margin="0,0,10,8"
+                                                IsEnabled="{Binding IsNotBusy}" Click="OnAddBus" />
+                                    </WrapPanel>
+                                    <ListBox ItemsSource="{Binding Buses}" SelectedItem="{Binding SelectedBus}"
+                                             DisplayMemberPath="DisplayName" Height="100" />
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Content="Disponible" Style="{StaticResource ActionButton}" Margin="0,0,8,8"
+                                                IsEnabled="{Binding IsNotBusy}" Click="OnSetBusAvailable" />
+                                        <Button Content="En maintenance" Style="{StaticResource ActionButton}" Margin="0,0,8,8"
+                                                IsEnabled="{Binding IsNotBusy}" Click="OnSetBusMaintenance" />
+                                        <Button Content="Hors service" Style="{StaticResource ActionButton}" Margin="0,0,8,8"
+                                                IsEnabled="{Binding IsNotBusy}" Click="OnSetBusOutOfService" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="#F3F5F8" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Trajets" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <WrapPanel>
+                                        <TextBox Style="{StaticResource InputBox}" Width="180" Margin="0,0,10,8"
+                                                 ToolTip="Ville de départ" Text="{Binding RouteOriginInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Style="{StaticResource InputBox}" Width="180" Margin="0,0,10,8"
+                                                 ToolTip="Ville d'arrivée" Text="{Binding RouteDestinationInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Style="{StaticResource InputBox}" Width="130" Margin="0,0,10,8"
+                                                 ToolTip="Durée en minutes" Text="{Binding RouteDurationInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button Content="Ajouter un trajet" Style="{StaticResource ActionButton}" Margin="0,0,10,8"
+                                                IsEnabled="{Binding IsNotBusy}" Click="OnAddRoute" />
+                                    </WrapPanel>
+                                    <ItemsControl ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="#F3F5F8" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Planifier un départ" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <WrapPanel>
+                                        <ComboBox ItemsSource="{Binding Routes}" SelectedItem="{Binding SelectedRoute}"
+                                                  DisplayMemberPath="DisplayName" Width="250" Height="42" Margin="0,0,10,8"
+                                                  ToolTip="Trajet" />
+                                        <ComboBox ItemsSource="{Binding Buses}" SelectedItem="{Binding SelectedBus}"
+                                                  DisplayMemberPath="DisplayName" Width="200" Height="42" Margin="0,0,10,8"
+                                                  ToolTip="Bus" />
+                                        <TextBox Style="{StaticResource InputBox}" Width="220" Margin="0,0,10,8"
+                                                 ToolTip="Date et heure locale : AAAA-MM-JJ HH:mm"
+                                                 Text="{Binding DepartureAtInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button Content="Planifier" Style="{StaticResource ActionButton}" Margin="0,0,10,8"
+                                                IsEnabled="{Binding IsNotBusy}" Click="OnScheduleDeparture" />
+                                    </WrapPanel>
+                                    <ItemsControl ItemsSource="{Binding Departures}" DisplayMemberPath="DisplayName" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <Button Content="Fermer la session"
+                                Style="{StaticResource ActionButton}"
+                                HorizontalAlignment="Left"
+                                Margin="0,8,0,0"
+                                Click="OnLogout" />
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </Border>
     </Grid>

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using IsshinAsshina.App.ViewModels;
+using IsshinAsshina.Core.Domain;
 
 namespace IsshinAsshina.App;
 
@@ -47,6 +48,24 @@ public partial class MainWindow : Window
         ((MainWindowViewModel)DataContext).Logout();
         LoginPassword.Clear();
     }
+
+    private async void OnAddBus(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).AddBusAsync();
+
+    private async void OnAddRoute(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).AddRouteAsync();
+
+    private async void OnScheduleDeparture(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).ScheduleDepartureAsync();
+
+    private async void OnSetBusAvailable(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).SetSelectedBusStatusAsync(BusStatus.Available);
+
+    private async void OnSetBusMaintenance(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).SetSelectedBusStatusAsync(BusStatus.InMaintenance);
+
+    private async void OnSetBusOutOfService(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).SetSelectedBusStatusAsync(BusStatus.OutOfService);
 
     private void OnUserActivity(object sender, InputEventArgs e) =>
         ((MainWindowViewModel)DataContext).RecordActivity();
