@@ -286,7 +286,7 @@ dotnet build
 
 | Branche | Rôle | Qui peut y écrire |
 |---|---|---|
-| `main` | Toujours **compilable et testée**. Représente l'état « livrable ». | **Personne directement** : uniquement via Pull Request. |
+| `main` | Toujours **compilable et testée**. Représente l'état « livrable ». | **Seul le propriétaire `@Rin-svg` peut pousser directement** (exception de contournement). Tous les autres membres passent par une Pull Request. |
 | `feature/<jalon>-<module>-<sujet>` | Une tâche = une branche courte (idéalement ≤ 3 jours). | Son auteur. |
 | `fix/<sujet>` | Correction de bug. | Son auteur. |
 | `release/x.y` | Stabilisation avant livraison (J6). | M1. |
@@ -343,13 +343,14 @@ Exemples : `feat(billets): génération du ticket 80 mm`, `fix(places): refuser 
 
 **Une PR = une tâche, petite (idéalement < 400 lignes modifiées).** Les grosses PR ne sont pas relues sérieusement.
 
-Règles (à activer dans *Settings → Branches → Branch protection rules* sur `main`) :
-- ✅ *Require a pull request before merging*, **1 approbation minimum**
-- ✅ *Require status checks to pass* (la CI `build-and-test`)
-- ✅ *Require branches to be up to date before merging*
-- ✅ *Require conversation resolution before merging*
-- ✅ *Do not allow bypassing the above settings* (y compris pour M1)
-- Méthode de fusion : **Squash and merge** (un commit propre par PR), supprimer la branche après fusion.
+Protection configurée par un **ruleset GitHub actif** ciblant `refs/heads/main` :
+- ✅ Toutes les modifications des collaborateurs doivent passer par une Pull Request ; les poussées directes sont refusées.
+- ✅ Seul `@Rin-svg` est autorisé à contourner les règles pour pousser directement sur `main`. Aucun rôle d'équipe ni groupe d'administrateurs n'est ajouté à la liste de contournement.
+- ✅ Les PR nécessitent **1 approbation**, la CI `build-and-test` verte et la résolution des conversations.
+- ✅ Les suppressions de `main` et les poussées forcées sont interdites.
+- ✅ Fusion recommandée : **Squash and merge** (un commit propre par PR), puis supprimer la branche.
+
+**Important :** ne sélectionnez pas « Include administrators » / « Do not allow bypassing » si vous voulez garder votre exception de propriétaire. Si de nouveaux collaborateurs sont ajoutés, ils ne doivent pas être ajoutés aux exceptions de contournement.
 
 **Pour l'auteur :** relire sa propre PR avant de demander une relecture, remplir le modèle, lier l'issue (`Closes #12`), vérifier que la CI est verte.
 **Pour le relecteur :** répondre sous **24 h ouvrées**. Vérifier : logique, tests présents, sécurité (entrées validées ? secrets ?), lisibilité, respect du périmètre. Commenter avec bienveillance, proposer une solution plutôt que critiquer.
