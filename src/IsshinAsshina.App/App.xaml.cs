@@ -5,6 +5,8 @@ using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Services;
 using IsshinAsshina.Infrastructure.Persistence;
 using IsshinAsshina.Infrastructure.Security;
+using IsshinAsshina.Infrastructure;
+using IsshinAsshina.Infrastructure.Tickets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +47,9 @@ public partial class App : Application
                     services.AddScoped<IFirstRunSetupService, FirstRunSetupService>();
                     services.AddScoped<IAuthService, AuthService>();
                     services.AddScoped<IUserPasswordHasher, Pbkdf2PasswordHasher>();
+                    services.AddScoped<IFleetManagementService, FleetManagementService>();
+                    services.AddScoped<IReservationService, ReservationService>();
+                    services.AddScoped<IBilletPdfService, BilletPdfService>();
                     services.AddSingleton<ITarificationService, TarificationService>();
                     services.AddTransient<MainWindowViewModel>();
                     services.AddTransient<MainWindow>();
