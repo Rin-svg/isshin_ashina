@@ -59,6 +59,9 @@ public partial class App : Application
             await _host.StartAsync();
             _logger = _host.Services.GetRequiredService<ILogger<App>>();
 
+            var splash = new SplashWindow();
+            splash.Show();
+
             using (var scope = _host.Services.CreateScope())
             {
                 var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
@@ -67,6 +70,8 @@ public partial class App : Application
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             await window.InitializeAsync();
+            await Task.Delay(2300);
+            splash.Close();
             MainWindow = window;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             window.Show();
