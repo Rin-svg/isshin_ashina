@@ -91,6 +91,12 @@ public partial class MainWindow : Window
     private async void OnMarkReservationBoarded(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).MarkSelectedReservationBoardedAsync();
 
+    private async void OnGenerateTicketPdf(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).GenerateSelectedTicketPdfAsync();
+
+    private async void OnAskAssistant(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).AskAssistantAsync();
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainWindowViewModel.IsAuthenticated)

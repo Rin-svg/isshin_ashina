@@ -2,6 +2,9 @@ using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using System.Net.Http;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +34,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private ReservationListItem? _selectedReservation;
     private string _passengerNameInput = string.Empty;
     private string? _selectedSeatNumber;
+    private string _assistantQuestion = string.Empty;
+    private string _assistantResponse = "Demandez à l'assistant des informations agrégées sur les départs, le remplissage ou les revenus.";
+    private bool _isAssistantThinking;
 
     public MainWindowViewModel(
         IServiceScopeFactory scopeFactory,
@@ -102,6 +108,32 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         get => _selectedSeatNumber;
         set => SetProperty(ref _selectedSeatNumber, value);
     }
+
+    public string AssistantQuestion
+    {
+        get => _assistantQuestion;
+        set => SetProperty(ref _assistantQuestion, value);
+    }
+
+    public string AssistantResponse
+    {
+        get => _assistantResponse;
+        private set => SetProperty(ref _assistantResponse, value);
+    }
+
+    public bool IsAssistantThinking
+    {
+        get => _isAssistantThinking;
+        private set
+        {
+            if (SetProperty(ref _isAssistantThinking, value))
+            {
+                OnPropertyChanged(nameof(IsNotAssistantThinking));
+            }
+        }
+    }
+
+    public bool IsNotAssistantThinking => !IsAssistantThinking;
 
     public string BusRegistrationInput
     {
@@ -448,6 +480,106 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             (service, reservationId) => service.MarkBoardedAsync(reservationId, cancellationToken),
             "Voyageur embarqué.",
             cancellationToken);
+
+    public async Task GenerateSelectedTicketPdfAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedReservation is not { } reservation)
+        {
+            StatusMessage = "Sélectionnez une réservation.";
+            return;
+        }
+
+        if (SelectedSaleDeparture is not { } departure)
+        {
+            StatusMessage = "Sélectionnez un départ.";
+            return;
+        }
+
+        await RunReservationActionAsync(async service =>
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var pdfService = scope.ServiceProvider.GetRequiredService<IBilletPdfService>();
+            var ticketNumber = $"ISS-{reservation.Id.ToString("N")[..12].ToUpperInvariant()}";
+            var ticket = new TicketPdfRequest(
+                reservation.Id,
+                reservation.PassengerName,
+                departure.Origin,
+                departure.Destination,
+                departure.BusRegistration,
+                reservation.SeatNumber,
+                departure.DepartureAt,
+                departure.ArrivalAt,
+                0,
+                ticketNumber);
+            var path = await pdfService.GenerateAsync(ticket, cancellationToken);
+            StatusMessage = $"Billet recto-verso généré : {path}";
+        }, cancellationToken);
+    }
+
+    public async Task AskAssistantAsync(CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(AssistantQuestion))
+        {
+            AssistantResponse = "Posez une question sur les départs, la flotte ou les réservations.";
+            return;
+        }
+
+        IsAssistantThinking = true;
+        try
+        {
+            var aggregatePrompt =
+                $"Contexte agrégé de l'agence: " +
+                $"{Buses.Count} bus, {Routes.Count} trajets, {Departures.Count} départs et " +
+                $"{Reservations.Count} réservations sur le départ sélectionné. " +
+                $"Question: {AssistantQuestion.Trim()}";
+
+            using var http = new HttpClient
+            {
+                Timeout = TimeSpan.FromSeconds(12)
+            };
+            using var content = new StringContent(
+                JsonSerializer.Serialize(new
+                {
+                    model = "llama3.2:3b",
+                    prompt = "Répondez brièvement en français. " + aggregatePrompt,
+                    stream = false
+                }),
+                Encoding.UTF8,
+                "application/json");
+
+            using var response = await http.PostAsync(
+                "http://127.0.0.1:11434/api/generate",
+                content,
+                cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                AssistantResponse = "Ollama est inaccessible. Les informations locales restent disponibles.";
+                return;
+            }
+
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            AssistantResponse = document.RootElement.TryGetProperty("response", out var answer)
+                ? answer.GetString()?.Trim() ?? "Ollama n'a fourni aucune réponse."
+                : "Ollama n'a fourni aucune réponse exploitable.";
+        }
+        catch (TaskCanceledException)
+        {
+            AssistantResponse = "Ollama ne répond pas assez vite. Mode dégradé activé.";
+        }
+        catch (HttpRequestException)
+        {
+            AssistantResponse = "Ollama est indisponible sur localhost:11434.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Le service IA local a échoué.");
+            AssistantResponse = "Le service IA est momentanément indisponible.";
+        }
+        finally
+        {
+            IsAssistantThinking = false;
+        }
+    }
 
     private async Task UpdateSelectedReservationAsync(
         Func<IReservationService, Guid, Task> action,

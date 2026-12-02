@@ -286,6 +286,100 @@
                                    TextWrapping="Wrap" />
                     </Border>
 
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,20">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.55*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="0.75*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <Grid Margin="0,0,0,16">
+                                    <StackPanel>
+                                        <TextBlock Text="Vue d'ensemble" FontSize="16" FontWeight="Bold"
+                                                   Foreground="{StaticResource InkBrush}" />
+                                        <TextBlock Text="Activité opérationnelle de l'agence" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <Border HorizontalAlignment="Right" Background="#F1F6F5" CornerRadius="9"
+                                            Padding="10,7">
+                                        <TextBlock Text="Aujourd'hui" FontSize="10" Foreground="#536471" />
+                                    </Border>
+                                </Grid>
+                                <UniformGrid Columns="3" Margin="0,0,0,14">
+                                    <Border Background="#F7F9FA" CornerRadius="10" Padding="14" Margin="0,0,8,0">
+                                        <StackPanel>
+                                            <TextBlock Text="BUS" FontSize="9" Foreground="{StaticResource MutedBrush}" />
+                                            <TextBlock Text="{Binding Buses.Count}" FontSize="24" FontWeight="Bold"
+                                                       Foreground="{StaticResource InkBrush}" Margin="0,5,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="#F7F9FA" CornerRadius="10" Padding="14" Margin="4,0">
+                                        <StackPanel>
+                                            <TextBlock Text="DÉPARTS" FontSize="9" Foreground="{StaticResource MutedBrush}" />
+                                            <TextBlock Text="{Binding Departures.Count}" FontSize="24" FontWeight="Bold"
+                                                       Foreground="{StaticResource InkBrush}" Margin="0,5,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="#F7F9FA" CornerRadius="10" Padding="14" Margin="8,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="RÉSERVATIONS" FontSize="9" Foreground="{StaticResource MutedBrush}" />
+                                            <TextBlock Text="{Binding Reservations.Count}" FontSize="24" FontWeight="Bold"
+                                                       Foreground="{StaticResource InkBrush}" Margin="0,5,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                                <Border Height="170" Background="#FBFCFC" CornerRadius="12" Padding="16">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Occupation des départs" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="#536471" />
+                                        <Canvas Grid.Row="1" ClipToBounds="True" Margin="0,12,0,0">
+                                            <Polyline Points="0,112 55,96 110,104 165,68 220,78 275,42 330,58 385,25 440,38 495,18"
+                                                      Stroke="#1C9B83" StrokeThickness="3" />
+                                            <Polyline Points="0,132 55,128 110,116 165,122 220,95 275,102 330,82 385,92 440,74 495,64"
+                                                      Stroke="#82CDBE" StrokeThickness="2" />
+                                        </Canvas>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+
+                            <Border Grid.Column="2" Background="#F8FAF9" CornerRadius="12" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="Assistant IA" FontSize="16" FontWeight="Bold"
+                                               Foreground="{StaticResource InkBrush}" />
+                                    <TextBlock Text="Analyse locale via Ollama"
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,4,0,14" />
+                                    <Border Width="66" Height="66" CornerRadius="33" Background="#DCEFEA"
+                                            HorizontalAlignment="Center" Margin="0,4,0,12">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="#55A993" BlurRadius="22" ShadowDepth="0" Opacity="0.45" />
+                                        </Border.Effect>
+                                        <Ellipse Width="44" Height="44" Fill="#1C9B83"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <Border Background="White" CornerRadius="10" Padding="12" Margin="0,0,0,10">
+                                        <TextBlock Text="{Binding AssistantResponse}" TextWrapping="Wrap"
+                                                   FontSize="11" Foreground="#536471" MinHeight="72" />
+                                    </Border>
+                                    <TextBox Style="{StaticResource InputBox}"
+                                             Text="{Binding AssistantQuestion, UpdateSourceTrigger=PropertyChanged}"
+                                             Height="44" Margin="0,0,0,8"
+                                             ToolTip="Posez une question à l'assistant" />
+                                    <Button Content="Interroger l'assistant"
+                                            Style="{StaticResource ActionButton}"
+                                            IsEnabled="{Binding IsNotAssistantThinking}"
+                                            Click="OnAskAssistant" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+
                     <StackPanel Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <UniformGrid Columns="3" Margin="0,0,0,20">
                             <Border Style="{StaticResource Card}" Margin="0,0,12,0">
@@ -498,6 +592,10 @@
                                         <Button Content="Embarquer" Style="{StaticResource ActionButton}"
                                                 Margin="0,0,0,8" IsEnabled="{Binding IsNotBusy}"
                                                 Click="OnMarkReservationBoarded" />
+                                        <Button Content="Générer le billet PDF"
+                                                Style="{StaticResource ActionButton}"
+                                                Margin="8,0,0,8" IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnGenerateTicketPdf" />
                                     </WrapPanel>
                                 </StackPanel>
                             </Grid>
