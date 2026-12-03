@@ -2,6 +2,7 @@ using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure;
 
@@ -131,7 +132,7 @@ public sealed class ReservationService : IReservationService
             throw new InvalidOperationException("Ce siège vient d'être réservé.");
         }
 
-        var reservation = new Reservation(
+        var reservation = new ReservationEntity(
             departureId,
             normalizedSeatNumber,
             passengerName,
@@ -199,7 +200,7 @@ public sealed class ReservationService : IReservationService
             ?? throw new KeyNotFoundException("Le départ demandé n'existe pas.");
     }
 
-    private async Task<Reservation> GetReservationAsync(
+    private async Task<ReservationEntity> GetReservationAsync(
         Guid reservationId,
         CancellationToken cancellationToken)
     {

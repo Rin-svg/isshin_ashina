@@ -1,5 +1,6 @@
 using IsshinAsshina.Core.Domain;
 using Microsoft.EntityFrameworkCore;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure.Persistence;
 
@@ -9,7 +10,7 @@ public sealed class IsshinDbContext(DbContextOptions<IsshinDbContext> options) :
     public DbSet<TravelClass> TravelClasses => Set<TravelClass>();
     public DbSet<Route> Routes => Set<Route>();
     public DbSet<Departure> Departures => Set<Departure>();
-    public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<ReservationEntity> Reservations => Set<ReservationEntity>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -73,7 +74,7 @@ public sealed class IsshinDbContext(DbContextOptions<IsshinDbContext> options) :
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<Reservation>(entity =>
+        modelBuilder.Entity<ReservationEntity>(entity =>
         {
             entity.HasKey(reservation => reservation.Id);
             entity.Property(reservation => reservation.SeatNumber).HasMaxLength(10).IsRequired();
