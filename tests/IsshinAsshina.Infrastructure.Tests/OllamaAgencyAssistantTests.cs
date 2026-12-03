@@ -1,0 +1,110 @@
+using System.Net;
+using System.Text;
+using IsshinAsshina.Core.Abstractions;
+using IsshinAsshina.Core.Domain;
+using IsshinAsshina.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace IsshinAsshina.Infrastructure.Tests;
+
+public sealed class OllamaAgencyAssistantTests
+{
+    [Fact]
+    public async Task AskAsync_SendsOnlyAggregatedMetricsToTheFixedLocalEndpoint()
+    {
+        var handler = new RecordingHandler();
+        using var assistant = new OllamaAgencyAssistant(
+            NullLogger<OllamaAgencyAssistant>.Instance,
+            TimeProvider.System,
+            handler);
+
+        var result = await assistant.AskAsync("Comment évolue le remplissage ?", CreateSnapshot());
+
+        Assert.True(result.IsAvailable);
+        Assert.Equal("Le taux d'occupation est de 25 %.", result.Message);
+        Assert.Equal(new Uri("http://127.0.0.1:11434/api/generate"), handler.RequestUri);
+        Assert.Contains("25", handler.RequestBody);
+        Assert.DoesNotContain("Nom de passager", handler.RequestBody);
+    }
+
+    [Fact]
+    public async Task AskAsync_RejectsOversizedQuestionsAndRateLimitsRequests()
+    {
+        var handler = new RecordingHandler();
+        using var assistant = new OllamaAgencyAssistant(
+            NullLogger<OllamaAgencyAssistant>.Instance,
+            TimeProvider.System,
+            handler);
+
+        var tooLong = await assistant.AskAsync(new string('x', 1001), CreateSnapshot());
+        var accepted = await assistant.AskAsync("Résumé ?", CreateSnapshot());
+        var rateLimited = await assistant.AskAsync("Encore ?", CreateSnapshot());
+
+        Assert.Null(tooLong.IsAvailable);
+        Assert.True(accepted.IsAvailable);
+        Assert.Null(rateLimited.IsAvailable);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task IsAvailableAsync_ReportsAnUnavailableLocalServerWithoutThrowing()
+    {
+        using var assistant = new OllamaAgencyAssistant(
+            NullLogger<OllamaAgencyAssistant>.Instance,
+            TimeProvider.System,
+            new RecordingHandler(HttpStatusCode.ServiceUnavailable));
+
+        Assert.False(await assistant.IsAvailableAsync());
+    }
+
+    [Fact]
+    public void Assistant_CanBeResolvedFromTheApplicationServiceProvider()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<OllamaAgencyAssistant>(provider.GetRequiredService<IAgencyAssistant>());
+    }
+
+    private static DashboardSnapshot CreateSnapshot() => new(
+        50000m,
+        3,
+        12,
+        30,
+        25m,
+        [],
+        [new DashboardTravelClassSales("Confort", 4)],
+        [],
+        []);
+
+    private sealed class RecordingHandler(HttpStatusCode statusCode = HttpStatusCode.OK) : HttpMessageHandler
+    {
+        public Uri? RequestUri { get; private set; }
+        public string RequestBody { get; private set; } = string.Empty;
+        public int RequestCount { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            RequestUri = request.RequestUri;
+            if (request.Content is not null)
+            {
+                RequestBody = await request.Content.ReadAsStringAsync(cancellationToken);
+            }
+
+            var body = request.RequestUri?.AbsolutePath == "/api/tags"
+                ? "{}"
+                : """{"response":"Le taux d'occupation est de 25 %."}""";
+            return new HttpResponseMessage(statusCode)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json")
+            };
+        }
+    }
+}
