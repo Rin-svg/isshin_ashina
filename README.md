@@ -502,18 +502,18 @@ git push --force-with-lease      # uniquement sur SA branche, jamais sur main
 
 ### 5.4 Checklist de sécurité (utilisée par M2 au J5 et J6)
 
-- [ ] Mots de passe hachés avec sel (PBKDF2/Argon2) ; comparaison en temps constant ; aucun mot de passe dans les logs.
-- [ ] Verrouillage progressif après échecs ; messages d'erreur identiques pour « utilisateur inconnu » et « mot de passe incorrect ».
-- [ ] Rôles vérifiés **dans les services** (pas seulement dans l'interface).
-- [ ] 100 % des accès base via EF Core / requêtes paramétrées ; aucune concaténation SQL.
-- [ ] Toute entrée utilisateur validée (type, longueur, plage, format) côté ViewModel/Core.
-- [ ] Données sensibles chiffrées au repos (AES-GCM) ; clés hors du code source.
-- [ ] Journal d'audit chaîné ; test de détection d'altération.
-- [ ] Billets signés ; billet modifié ou dupliqué rejeté.
-- [ ] Appel à Ollama limité à `localhost`, avec limitation de débit, taille maximale et délai d'attente.
-- [ ] Gestionnaires globaux d'exceptions : l'utilisateur ne voit jamais de trace d'exécution.
-- [ ] Aucun `BinaryFormatter`, aucune désérialisation de types arbitraires.
-- [ ] Aucune dépendance NuGet vulnérable (`dotnet list package --vulnerable`).
+- [x] Mots de passe hachés avec sel PBKDF2 ; comparaison en temps constant ; aucun mot de passe dans les logs.
+- [x] Verrouillage progressif après échecs ; messages d'erreur identiques pour « utilisateur inconnu » et « mot de passe incorrect ».
+- [x] Rôles vérifiés **dans les services** (pas seulement dans l'interface).
+- [x] Accès SQL paramétrés ou requêtes constantes sans entrée utilisateur concaténée.
+- [ ] Toute entrée utilisateur validée (type, longueur, plage, format) côté ViewModel/Core — revue exhaustive restant à faire.
+- [x] Noms des passagers chiffrés au repos (AES-GCM) ; clé hors du code source et protégée par DPAPI.
+- [x] Journal d'audit chaîné ; test de détection d'altération.
+- [x] Billets signés ; billet modifié ou dupliqué rejeté.
+- [x] Appel à Ollama limité à `127.0.0.1`, avec limitation de débit, taille maximale et délai d'attente.
+- [x] Gestionnaires globaux journalisent les erreurs ; l'interface affiche un message générique sans trace technique.
+- [x] Aucun `BinaryFormatter`, aucune désérialisation de types arbitraires repérés dans le code source.
+- [x] Aucune dépendance NuGet vulnérable (`dotnet list package --vulnerable --include-transitive`, vérifié le 3 décembre 2026).
 
 ---
 

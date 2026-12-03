@@ -20,6 +20,13 @@ public partial class App : Application
     private IHost? _host;
     private ILogger<App>? _logger;
 
+    public App()
+    {
+        DispatcherUnhandledException += HandleDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += HandleUnhandledException;
+        TaskScheduler.UnobservedTaskException += HandleUnobservedTaskException;
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -103,6 +110,45 @@ public partial class App : Application
                 MessageBoxImage.Error);
             Shutdown(-1);
         }
+    }
+
+    private void HandleDispatcherUnhandledException(
+        object sender,
+        System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+    {
+        _logger?.LogCritical(e.Exception, "Une erreur non gérée a interrompu l'interface.");
+        e.Handled = true;
+        MessageBox.Show(
+            "Une erreur inattendue s'est produite. L'application va se fermer ; les détails techniques ont été enregistrés.",
+            "Erreur inattendue",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+        Shutdown(-1);
+    }
+
+    private void HandleUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception exception)
+        {
+            _logger?.LogCritical(
+                exception,
+                "Une erreur non gérée va terminer le processus. IsTerminating={IsTerminating}",
+                e.IsTerminating);
+        }
+        else
+        {
+            _logger?.LogCritical(
+                "Une erreur non gérée de type inconnu va terminer le processus. IsTerminating={IsTerminating}",
+                e.IsTerminating);
+        }
+    }
+
+    private void HandleUnobservedTaskException(
+        object? sender,
+        UnobservedTaskExceptionEventArgs e)
+    {
+        _logger?.LogError(e.Exception, "Une tâche asynchrone a échoué sans que son erreur soit observée.");
+        e.SetObserved();
     }
 
     protected override async void OnExit(ExitEventArgs e)
