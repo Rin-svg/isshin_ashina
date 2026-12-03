@@ -28,4 +28,9 @@ public static class PageTransition
         slide.BeginAnimation(TranslateTransform.XProperty,
             new DoubleAnimation(24, 0, duration) { EasingFunction = ease });
     }
+
+    internal static void Show(object pageHost, FrameworkElement page)
+    {
+        throw new NotImplementedException();
+    }
 }
