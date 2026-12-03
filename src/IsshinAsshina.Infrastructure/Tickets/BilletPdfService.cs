@@ -11,6 +11,13 @@ namespace IsshinAsshina.Infrastructure.Tickets;
 
 public sealed class BilletPdfService : IBilletPdfService
 {
+    private const float TicketWidthMm = 200;
+    private const float TicketHeightMm = 82;
+    private const string BrandBlue = "#3B82F6";
+    private const string BrandDark = "#0B1730";
+    private const string TicketPaper = "#F5F7FC";
+    private const string Ink = "#0F172A";
+    private const string MutedInk = "#64748B";
     private static readonly object LicenseLock = new();
 
     public BilletPdfService()
@@ -40,92 +47,193 @@ public sealed class BilletPdfService : IBilletPdfService
             invalidCharacters.Contains(character) ? '-' : character).ToArray());
         var outputPath = Path.Combine(outputDirectory, safeName);
 
-        var verificationPayload = $"{request.ReservationId}|{request.TicketNumber}|{request.SeatNumber}|{request.DepartureAt:O}";
+        var verificationPayload =
+            $"{request.ReservationId}|{request.TicketNumber}|{request.SeatNumber}|{request.DepartureAt:O}";
         var verificationFingerprint = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(verificationPayload)))[..16];
-
-        var qrPayload = $"ISSIN|{request.ReservationId:N}|{request.TicketNumber}|{verificationFingerprint}";
+        var qrPayload =
+            $"ISSIN|{request.ReservationId:N}|{request.TicketNumber}|{verificationFingerprint}";
         var qrBytes = CreateQrPng(qrPayload);
 
-        Document.Create(container =>
+        Document.Create(document =>
         {
-            container.Page(page =>
+            document.Page(page =>
             {
-                page.Size(new PageSize(80, 180, Unit.Millimetre));
-                page.Margin(5, Unit.Millimetre);
-                page.DefaultTextStyle(style => style.FontSize(8).FontFamily("Lato"));
+                page.Size(new PageSize(TicketWidthMm, TicketHeightMm, Unit.Millimetre));
+                page.Margin(0);
+                page.DefaultTextStyle(style => style.FontSize(7).FontFamily("Lato").FontColor(Ink));
                 page.Content().Column(column =>
                 {
-                    column.Item().Element(container => RenderTicketHeader(container, "BILLET ISSHIN ASSHINA"));
-                    column.Item().Height(4, Unit.Millimetre);
-                    column.Item().Row(row =>
-                    {
-                        row.RelativeItem(2).Column(left =>
+                    column.Item().Height(15, Unit.Millimetre).Background(BrandDark)
+                        .PaddingHorizontal(5).Row(header =>
                         {
-                            left.Item().Text("PASSAGER").SemiBold();
-                            left.Item().Text(request.PassengerName).FontSize(11).SemiBold();
-                            left.Item().Height(3, Unit.Millimetre);
-                            left.Item().Text("TRAJET").SemiBold();
-                            left.Item().Text($"{request.Origin} → {request.Destination}").FontSize(10).SemiBold();
-                            left.Item().Height(3, Unit.Millimetre);
-                            left.Item().Text($"Départ : {request.DepartureAt.ToLocalTime():dd/MM/yyyy HH:mm}");
-                            left.Item().Text($"Arrivée : {request.ArrivalAt.ToLocalTime():dd/MM/yyyy HH:mm}");
+                            header.AutoItem().Width(10, Unit.Millimetre).Height(10, Unit.Millimetre)
+                                .Background(BrandBlue).AlignCenter().AlignMiddle()
+                                .Text("I").FontSize(15).Bold().FontColor(Colors.White);
+                            header.RelativeItem().PaddingLeft(3, Unit.Millimetre).AlignMiddle()
+                                .Column(brand =>
+                                {
+                                    brand.Item().Text("ISSHIN ASSHINA")
+                                        .FontSize(10).Bold().FontColor(Colors.White);
+                                    brand.Item().Text("TRANSPORT ROUTIER")
+                                        .FontSize(5).FontColor("#BFDBFE");
+                                });
+                            header.AutoItem().AlignRight().AlignMiddle().Column(title =>
+                            {
+                                title.Item().AlignRight().Text("BILLET D'EMBARQUEMENT")
+                                    .FontSize(9).Bold().FontColor(Colors.White);
+                                title.Item().AlignRight().Text("VOYAGEUR")
+                                    .FontSize(6).FontColor("#BFDBFE");
+                            });
                         });
-                        row.RelativeItem(1).AlignRight().Column(right =>
-                        {
-                            right.Item().Image(qrBytes).FitArea();
-                            right.Item().AlignCenter().Text(request.SeatNumber).FontSize(11).SemiBold();
-                        });
-                    });
-                    column.Item().Height(4, Unit.Millimetre);
-                    column.Item().Row(row =>
-                    {
-                        row.RelativeItem().Text(text =>
-                        {
-                            text.Span("BUS").SemiBold();
-                            text.Span($"  {request.BusRegistration}");
-                        });
-                        row.RelativeItem().AlignRight().Text(text =>
-                        {
-                            text.Span("SIÈGE").SemiBold();
-                            text.Span($"  {request.SeatNumber}");
-                        });
-                    });
-                    column.Item().Height(3, Unit.Millimetre);
-                    column.Item().AlignRight().Text($"{request.Fare:N0} FCFA").FontSize(16).SemiBold();
-                    column.Item().Height(3, Unit.Millimetre);
-                    column.Item().Element(container => RenderBarcode(container, request.TicketNumber));
-                    column.Item().AlignCenter().Text(request.TicketNumber).FontSize(7).SemiBold();
-                    column.Item().Height(2, Unit.Millimetre);
-                    column.Item().AlignCenter().Text("PRESENTEZ CE TICKET À L'EMBARQUEMENT").FontSize(6).SemiBold();
-                });
-            });
 
-            container.Page(page =>
-            {
-                page.Size(new PageSize(80, 180, Unit.Millimetre));
-                page.Margin(5, Unit.Millimetre);
-                page.DefaultTextStyle(style => style.FontSize(8).FontFamily("Lato"));
-                page.Content().Column(column =>
-                {
-                    column.Item().Element(container => RenderTicketHeader(container, "VERSO — ISSHIN ASSHINA"));
-                    column.Item().Height(5, Unit.Millimetre);
-                    column.Item().Text("Informations du voyage").FontSize(11).SemiBold();
-                    column.Item().Height(3, Unit.Millimetre);
-                    column.Item().Text($"N° billet : {request.TicketNumber}");
-                    column.Item().Text($"Passager : {request.PassengerName}");
-                    column.Item().Text($"Bus : {request.BusRegistration}");
-                    column.Item().Text($"Siège : {request.SeatNumber}");
-                    column.Item().Text($"Trajet : {request.Origin} → {request.Destination}");
-                    column.Item().Text($"Départ : {request.DepartureAt.ToLocalTime():dd/MM/yyyy HH:mm}");
-                    column.Item().Text($"Arrivée : {request.ArrivalAt.ToLocalTime():dd/MM/yyyy HH:mm}");
-                    column.Item().Height(5, Unit.Millimetre);
-                    column.Item().Text("Conditions").FontSize(10).SemiBold();
-                    column.Item().Text("Présentez-vous avant le départ. Toute modification ou duplication du billet peut entraîner son rejet.");
-                    column.Item().Height(4, Unit.Millimetre);
-                    column.Item().AlignCenter().Text("ÉLECTRONIQUE TICKET").SemiBold();
-                    column.Item().Element(container => RenderBarcode(container, request.TicketNumber));
-                    column.Item().AlignCenter().Text(request.TicketNumber).FontSize(7).SemiBold();
+                    column.Item().Height(54, Unit.Millimetre).Background(TicketPaper)
+                        .Row(content =>
+                        {
+                            content.RelativeItem().PaddingHorizontal(5, Unit.Millimetre)
+                                .PaddingVertical(3, Unit.Millimetre).Row(main =>
+                                {
+                                    main.AutoItem().Width(23, Unit.Millimetre).Column(qr =>
+                                    {
+                                        qr.Item().Height(23, Unit.Millimetre)
+                                            .Image(qrBytes).FitArea();
+                                        qr.Item().PaddingTop(1).AlignCenter().Text("BILLET")
+                                            .FontSize(5).Bold().FontColor(MutedInk);
+                                    });
+                                    main.RelativeItem().PaddingLeft(4, Unit.Millimetre).Column(details =>
+                                    {
+                                        details.Item().Row(passenger =>
+                                        {
+                                            passenger.RelativeItem().Column(name =>
+                                            {
+                                                name.Item().Text("NOM DU PASSAGER")
+                                                    .FontSize(5).Bold().FontColor(MutedInk);
+                                                name.Item().Text(request.PassengerName)
+                                                    .FontSize(10).Bold();
+                                            });
+                                            passenger.AutoItem().AlignRight().Column(ticket =>
+                                            {
+                                                ticket.Item().AlignRight().Text("N° DE BILLET")
+                                                    .FontSize(5).Bold().FontColor(MutedInk);
+                                                ticket.Item().AlignRight().Text(request.TicketNumber)
+                                                    .FontSize(7).Bold().FontColor(BrandBlue);
+                                            });
+                                        });
+
+                                        details.Item().PaddingTop(2, Unit.Millimetre).Row(route =>
+                                        {
+                                            route.RelativeItem().Column(origin =>
+                                            {
+                                                origin.Item().Text("DÉPART DE")
+                                                    .FontSize(5).Bold().FontColor(MutedInk);
+                                                origin.Item().Text(request.Origin)
+                                                    .FontSize(12).Bold().FontColor(BrandDark);
+                                            });
+                                            route.AutoItem().AlignMiddle().PaddingHorizontal(3, Unit.Millimetre)
+                                                .Text("→").FontSize(12).Bold().FontColor(BrandBlue);
+                                            route.RelativeItem().Column(destination =>
+                                            {
+                                                destination.Item().Text("ARRIVÉE À")
+                                                    .FontSize(5).Bold().FontColor(MutedInk);
+                                                destination.Item().Text(request.Destination)
+                                                    .FontSize(12).Bold().FontColor(BrandDark);
+                                            });
+                                        });
+
+                                        details.Item().PaddingTop(2, Unit.Millimetre).Row(travel =>
+                                        {
+                                            travel.RelativeItem().Column(date =>
+                                            {
+                                                date.Item().Text("DATE & HEURE")
+                                                    .FontSize(5).Bold().FontColor(MutedInk);
+                                                date.Item().Text(request.DepartureAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
+                                                    .FontSize(8).Bold();
+                                            });
+                                            travel.RelativeItem().Column(bus =>
+                                            {
+                                                bus.Item().Text("BUS")
+                                                    .FontSize(5).Bold().FontColor(MutedInk);
+                                                bus.Item().Text(request.BusRegistration).FontSize(8).Bold();
+                                            });
+                                            travel.RelativeItem().Column(seat =>
+                                            {
+                                                seat.Item().Text("SIÈGE")
+                                                    .FontSize(5).Bold().FontColor(MutedInk);
+                                                seat.Item().Text(request.SeatNumber)
+                                                    .FontSize(10).Bold().FontColor(BrandBlue);
+                                            });
+                                            travel.RelativeItem().AlignRight().Column(fare =>
+                                            {
+                                                fare.Item().AlignRight().Text("TARIF")
+                                                    .FontSize(5).Bold().FontColor(MutedInk);
+                                                fare.Item().AlignRight().Text($"{request.Fare:N0} FCFA")
+                                                    .FontSize(8).Bold();
+                                            });
+                                        });
+                                    });
+                                });
+
+                            content.AutoItem().Width(3, Unit.Millimetre)
+                                .Height(49, Unit.Millimetre)
+                                .Svg(SvgImage.FromText(
+                                    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4\" height=\"100\" viewBox=\"0 0 4 100\">" +
+                                    "<path d=\"M2 0V100\" stroke=\"#94A3B8\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/>" +
+                                    "</svg>"))
+                                .FitArea();
+
+                            content.AutoItem().Width(40, Unit.Millimetre).Height(54, Unit.Millimetre)
+                                .Background("#E8EEF9").Padding(3, Unit.Millimetre).Column(stub =>
+                                {
+                                    stub.Item().Text("ISSHIN ASSHINA")
+                                        .FontSize(6).Bold().FontColor(BrandBlue);
+                                    stub.Item().PaddingTop(2).Text("PASSAGER")
+                                        .FontSize(5).Bold().FontColor(MutedInk);
+                                    stub.Item().Text(request.PassengerName)
+                                        .FontSize(7).Bold();
+                                    stub.Item().PaddingTop(2).Row(route =>
+                                    {
+                                        route.RelativeItem().Column(origin =>
+                                        {
+                                            origin.Item().Text("DE").FontSize(4).FontColor(MutedInk);
+                                            origin.Item().Text(request.Origin).FontSize(6).Bold();
+                                        });
+                                        route.RelativeItem().Column(destination =>
+                                        {
+                                            destination.Item().Text("À").FontSize(4).FontColor(MutedInk);
+                                            destination.Item().Text(request.Destination).FontSize(6).Bold();
+                                        });
+                                    });
+                                    stub.Item().PaddingTop(2).Row(travel =>
+                                    {
+                                        travel.RelativeItem().Column(date =>
+                                        {
+                                            date.Item().Text("DÉPART").FontSize(4).FontColor(MutedInk);
+                                            date.Item().Text(request.DepartureAt.ToLocalTime().ToString("dd/MM HH:mm"))
+                                                .FontSize(6).Bold();
+                                        });
+                                        travel.RelativeItem().Column(seat =>
+                                        {
+                                            seat.Item().Text("SIÈGE").FontSize(4).FontColor(MutedInk);
+                                            seat.Item().Text(request.SeatNumber).FontSize(7).Bold();
+                                        });
+                                    });
+                                    stub.Item().PaddingTop(2).Height(8, Unit.Millimetre)
+                                        .Svg(SvgImage.FromText(CreateBarcodeSvg(request.TicketNumber)))
+                                        .FitArea();
+                                    stub.Item().AlignCenter().Text(request.TicketNumber)
+                                        .FontSize(4).FontColor(MutedInk);
+                                });
+                        });
+
+                    column.Item().Height(13, Unit.Millimetre).Background(BrandBlue)
+                        .PaddingHorizontal(5, Unit.Millimetre).Row(footer =>
+                        {
+                            footer.RelativeItem().AlignMiddle().Text("ISSHIN ASSHINA")
+                                .FontSize(8).Bold().FontColor(Colors.White);
+                            footer.RelativeItem().AlignRight().AlignMiddle()
+                                .Text("Présentez-vous 30 minutes avant le départ")
+                                .FontSize(6).FontColor(Colors.White);
+                        });
                 });
             });
         }).GeneratePdf(outputPath);
@@ -133,20 +241,24 @@ public sealed class BilletPdfService : IBilletPdfService
         return Task.FromResult(outputPath);
     }
 
-    private static void RenderTicketHeader(IContainer container, string title)
+    private static string CreateBarcodeSvg(string ticketNumber)
     {
-        container.Background(Colors.Red.Medium).Padding(3).Row(row =>
+        var bars = GetStableBars(ticketNumber);
+        var rectangles = new StringBuilder();
+        for (var index = 0; index < bars.Length; index++)
         {
-            row.RelativeItem().Text(title).FontColor(Colors.White).FontSize(10).SemiBold();
-            row.AutoItem().Text("ISS").FontColor(Colors.Yellow.Medium).FontSize(12).SemiBold();
-        });
-    }
+            if (bars[index])
+            {
+                rectangles.Append(
+                    $"<rect x=\"{index * 3}\" y=\"0\" width=\"2\" height=\"70\" fill=\"#0B1730\"/>");
+            }
+        }
 
-    private static void RenderBarcode(IContainer container, string ticketNumber)
-    {
-        container.Height(14, Unit.Millimetre)
-            .Svg(SvgImage.FromText(CreateBarcodeSvg(ticketNumber)))
-            .FitArea();
+        return
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"288\" height=\"70\" viewBox=\"0 0 288 70\">" +
+            "<rect width=\"288\" height=\"70\" fill=\"#E8EEF9\"/>" +
+            rectangles +
+            "</svg>";
     }
 
     private static bool[] GetStableBars(string value)
@@ -161,26 +273,6 @@ public sealed class BilletPdfService : IBilletPdfService
         return bars;
     }
 
-    private static string CreateBarcodeSvg(string ticketNumber)
-    {
-        var bars = GetStableBars(ticketNumber);
-        var rectangles = new StringBuilder();
-        for (var index = 0; index < bars.Length; index++)
-        {
-            if (bars[index])
-            {
-                rectangles.Append(
-                    $"<rect x=\"{index * 3}\" y=\"0\" width=\"3\" height=\"70\" fill=\"#000\"/>");
-            }
-        }
-
-        return
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"288\" height=\"70\" viewBox=\"0 0 288 70\">" +
-            "<rect width=\"288\" height=\"70\" fill=\"#fff\"/>" +
-            rectangles +
-            "</svg>";
-    }
-
     private static byte[] CreateQrPng(string payload)
     {
         using var generator = new QRCodeGenerator();
@@ -188,8 +280,8 @@ public sealed class BilletPdfService : IBilletPdfService
         var qrCode = new PngByteQRCode(qrCodeData);
         return qrCode.GetGraphic(
             20,
-            [0, 0, 0, 255],
-            [255, 255, 255, 255],
+            [11, 23, 48, 255],
+            [245, 247, 252, 255],
             true);
     }
 }

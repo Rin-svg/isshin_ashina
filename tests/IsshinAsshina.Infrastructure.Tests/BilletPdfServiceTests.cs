@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Globalization;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Tickets;
 
@@ -8,7 +9,7 @@ namespace IsshinAsshina.Infrastructure.Tests;
 public sealed class BilletPdfServiceTests
 {
     [Fact]
-    public async Task GenerateAsync_CreatesTwoSidedThermalPdf()
+    public async Task GenerateAsync_CreatesSinglePageBoardingPassAtTicketDimensions()
     {
         var service = new BilletPdfService();
         var request = new TicketPdfRequest(
@@ -30,7 +31,15 @@ public sealed class BilletPdfServiceTests
         Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(pdf, 0, 5));
         Assert.True(pdf.Length > 1000);
         var pdfText = Encoding.Latin1.GetString(pdf);
-        Assert.True(Regex.Matches(pdfText, "/Type /Page\\b").Count == 2);
+        Assert.Single(Regex.Matches(pdfText, "/Type /Page\\b"));
+        var mediaBox = Regex.Match(
+            pdfText,
+            @"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]");
+        Assert.True(mediaBox.Success, "The PDF page size should be explicitly defined.");
+        var widthPoints = double.Parse(mediaBox.Groups[1].Value, CultureInfo.InvariantCulture);
+        var heightPoints = double.Parse(mediaBox.Groups[2].Value, CultureInfo.InvariantCulture);
+        Assert.InRange(widthPoints, 200 * 72 / 25.4 - 0.1, 200 * 72 / 25.4 + 0.1);
+        Assert.InRange(heightPoints, 82 * 72 / 25.4 - 0.1, 82 * 72 / 25.4 + 0.1);
         File.Delete(path);
     }
 }
