@@ -23,6 +23,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         try
         {
@@ -76,10 +77,10 @@ public partial class App : Application
             var window = _host.Services.GetRequiredService<MainWindow>();
             await window.InitializeAsync();
             await Task.Delay(2300);
-            splash.Close();
             MainWindow = window;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             window.Show();
+            splash.Close();
         }
         catch (Exception exception)
         {

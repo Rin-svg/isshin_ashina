@@ -8,20 +8,20 @@
         MinWidth="1024"
         MinHeight="700"
         WindowStartupLocation="CenterScreen"
-        Background="#F4F6F8"
+        Background="#0B0F19"
         PreviewMouseDown="OnUserActivity"
         PreviewKeyDown="OnUserActivity">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-        <SolidColorBrush x:Key="InkBrush" Color="#172B3A" />
-        <SolidColorBrush x:Key="MutedBrush" Color="#778693" />
-        <SolidColorBrush x:Key="AccentBrush" Color="#1C9B83" />
-        <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="InkBrush" Color="#F1F5F9" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#94A3B8" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#3B82F6" />
+        <SolidColorBrush x:Key="CardBrush" Color="#141B2D" />
 
         <Style x:Key="ActionButton" TargetType="Button">
             <Setter Property="Height" Value="42" />
             <Setter Property="Padding" Value="16,0" />
-            <Setter Property="Background" Value="#1C9B83" />
+            <Setter Property="Background" Value="#3B82F6" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="13" />
@@ -41,7 +41,7 @@
                                         <Storyboard>
                                             <ColorAnimation Storyboard.TargetName="ButtonSurface"
                                                             Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
-                                                            To="#147965" Duration="0:0:0.14" />
+                                                            To="#2563EB" Duration="0:0:0.14" />
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
@@ -50,7 +50,7 @@
                                         <Storyboard>
                                             <ColorAnimation Storyboard.TargetName="ButtonSurface"
                                                             Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
-                                                            To="#1C9B83" Duration="0:0:0.18" />
+                                                            To="#3B82F6" Duration="0:0:0.18" />
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -65,8 +65,8 @@
         </Style>
 
         <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
-            <Setter Property="Background" Value="#EAF3F1" />
-            <Setter Property="Foreground" Value="#176B5B" />
+            <Setter Property="Background" Value="#1C2538" />
+            <Setter Property="Foreground" Value="#93C5FD" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -76,7 +76,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="Background" Value="#D8EBE6" />
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="#27334A" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.5" />
@@ -91,9 +91,10 @@
             <Setter Property="Height" Value="42" />
             <Setter Property="Padding" Value="12,8" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="#172B3A" />
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="#DFE6EA" />
+            <Setter Property="Foreground" Value="#F1F5F9" />
+            <Setter Property="CaretBrush" Value="#F1F5F9" />
+            <Setter Property="Background" Value="#0B0F19" />
+            <Setter Property="BorderBrush" Value="#334155" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
@@ -102,9 +103,9 @@
             <Setter Property="Height" Value="42" />
             <Setter Property="Padding" Value="12,8" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="#172B3A" />
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="#DFE6EA" />
+            <Setter Property="Foreground" Value="#F1F5F9" />
+            <Setter Property="Background" Value="#0B0F19" />
+            <Setter Property="BorderBrush" Value="#334155" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
@@ -112,7 +113,7 @@
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#536471" />
+            <Setter Property="Foreground" Value="#94A3B8" />
             <Setter Property="Margin" Value="0,0,0,6" />
         </Style>
 
@@ -120,7 +121,7 @@
             <Setter Property="Background" Value="{StaticResource CardBrush}" />
             <Setter Property="CornerRadius" Value="14" />
             <Setter Property="Padding" Value="20" />
-            <Setter Property="BorderBrush" Value="#E9EEF0" />
+            <Setter Property="BorderBrush" Value="#253246" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
             <Setter Property="RenderTransform">
@@ -130,7 +131,7 @@
             </Setter>
             <Setter Property="Effect">
                 <Setter.Value>
-                    <DropShadowEffect Color="#1A172B3A" BlurRadius="18" ShadowDepth="4" Opacity="0.09" />
+                    <DropShadowEffect Color="#99000000" BlurRadius="18" ShadowDepth="4" Opacity="0.32" />
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
@@ -178,11 +179,11 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#F1F6F5" />
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="#1C2538" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#E6F3F0" />
-                                            <Setter Property="Foreground" Value="#176B5B" />
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="#26334A" />
+                                            <Setter Property="Foreground" Value="#93C5FD" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -192,6 +193,25 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="#0B0F19" />
+            <Setter Property="Foreground" Value="#F1F5F9" />
+            <Setter Property="BorderBrush" Value="#334155" />
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Background" Value="#141B2D" />
+            <Setter Property="Foreground" Value="#F1F5F9" />
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="#26334A" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#1E3A5F" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -200,7 +220,7 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Background="#172B3A">
+        <Border Grid.Column="0" Background="#0F172A">
             <Grid Margin="22,28">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -210,23 +230,23 @@
 
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="38" Height="38" CornerRadius="12" Background="#1C9B83">
+                        <Border Width="38" Height="38" CornerRadius="12" Background="#3B82F6">
                             <TextBlock Text="I" Foreground="White" FontSize="21" FontWeight="Bold"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="ISSHIN" Foreground="White" FontSize="15" FontWeight="Bold" />
-                            <TextBlock Text="ASSHINA" Foreground="#A8BBC4" FontSize="10" />
+                            <TextBlock Text="ASSHINA" Foreground="#CBD5E1" FontSize="10" />
                         </StackPanel>
                     </StackPanel>
-                    <Border Background="#213B4B" CornerRadius="7" Padding="10,7" Margin="0,32,0,12">
-                        <TextBlock Text="AGENCE DE TRANSPORT" Foreground="#BBD0D6" FontSize="9"
+                    <Border Background="#1C2538" CornerRadius="7" Padding="10,7" Margin="0,32,0,12">
+                        <TextBlock Text="AGENCE DE TRANSPORT" Foreground="#CBD5E1" FontSize="9"
                                    FontWeight="SemiBold" />
                     </Border>
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Margin="0,18,0,0">
-                    <TextBlock Text="VOTRE AGENCE" Foreground="#8198A5" FontSize="10"
+                    <TextBlock Text="VOTRE AGENCE" Foreground="#94A3B8" FontSize="10"
                                FontWeight="SemiBold" Margin="10,0,0,12" />
                     <Button x:Name="OverviewNav" Style="{StaticResource SecondaryButton}"
                             HorizontalAlignment="Stretch" Margin="0,0,0,7"
@@ -282,10 +302,10 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Margin="0,0,0,2">
-                    <Border Height="1" Background="#314754" Margin="0,0,0,16" />
-                    <TextBlock Text="ESPACE SÉCURISÉ" Foreground="#8198A5" FontSize="9"
+                    <Border Height="1" Background="#334155" Margin="0,0,0,16" />
+                    <TextBlock Text="ESPACE SÉCURISÉ" Foreground="#94A3B8" FontSize="9"
                                FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding CurrentUserDisplay}" Foreground="#D7E1E5"
+                    <TextBlock Text="{Binding CurrentUserDisplay}" Foreground="#CBD5E1"
                                FontSize="12" TextWrapping="Wrap" Margin="0,7,0,12" />
                     <Button Content="Fermer la session" Style="{StaticResource SecondaryButton}"
                             HorizontalAlignment="Stretch" Click="OnLogout" />
@@ -303,7 +323,7 @@
                         <TextBlock Text="Première configuration" FontSize="14" Foreground="{StaticResource MutedBrush}"
                                    Margin="0,7,0,22" />
                         <TextBlock Text="Créez le compte administrateur. Choisissez un mot de passe d'au moins 12 caractères ; aucun mot de passe par défaut n'est créé."
-                                   TextWrapping="Wrap" Foreground="#536471" FontSize="13" Margin="0,0,0,20" />
+                                   TextWrapping="Wrap" Foreground="#94A3B8" FontSize="13" Margin="0,0,0,20" />
                         <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
                         <TextBox x:Name="SetupUsername" Style="{StaticResource InputBox}"
                                  Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
@@ -313,7 +333,7 @@
                         <PasswordBox x:Name="SetupPasswordConfirmation" Style="{StaticResource PasswordInputBox}" />
                         <Button Content="Créer le compte administrateur" Style="{StaticResource ActionButton}"
                                 Margin="0,22,0,0" IsEnabled="{Binding IsNotBusy}" Click="OnCreateAdministrator" />
-                        <TextBlock Text="{Binding StatusMessage}" Margin="0,14,0,0" Foreground="#176B5B"
+                        <TextBlock Text="{Binding StatusMessage}" Margin="0,14,0,0" Foreground="#60A5FA"
                                    TextWrapping="Wrap" FontSize="12" />
                     </StackPanel>
                 </Border>
@@ -334,7 +354,7 @@
                         <PasswordBox x:Name="LoginPassword" Style="{StaticResource PasswordInputBox}" />
                         <Button Content="Se connecter" Style="{StaticResource ActionButton}"
                                 Margin="0,22,0,0" IsEnabled="{Binding IsNotBusy}" Click="OnLogin" />
-                        <TextBlock Text="{Binding StatusMessage}" Margin="0,14,0,0" Foreground="#B34D48"
+                        <TextBlock Text="{Binding StatusMessage}" Margin="0,14,0,0" Foreground="#FCA5A5"
                                    TextWrapping="Wrap" FontSize="12" />
                     </StackPanel>
                 </Border>
@@ -350,19 +370,19 @@
                             <TextBlock Text="Votre réseau, en mouvement." Foreground="{StaticResource InkBrush}"
                                        FontSize="27" FontWeight="Bold" Margin="0,5,0,0" />
                         </StackPanel>
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#E5F4F0"
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#1C2538"
                                 CornerRadius="20" Padding="12,8">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="●" Foreground="#1C9B83" FontSize="10" Margin="0,0,7,0" />
-                                <TextBlock Text="Session active" Foreground="#176B5B" FontSize="11"
+                                <TextBlock Text="●" Foreground="#60A5FA" FontSize="10" Margin="0,0,7,0" />
+                                <TextBlock Text="Session active" Foreground="#93C5FD" FontSize="11"
                                            FontWeight="SemiBold" />
                             </StackPanel>
                         </Border>
                     </Grid>
 
-                    <Border x:Name="StatusBanner" Background="#FFF4E5" CornerRadius="8" Padding="13,10"
+                    <Border x:Name="StatusBanner" Background="#332A18" CornerRadius="8" Padding="13,10"
                             Margin="0,0,0,18" Visibility="{Binding HasStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <TextBlock Text="{Binding StatusMessage}" Foreground="#835B22" FontSize="12"
+                        <TextBlock Text="{Binding StatusMessage}" Foreground="#FCD34D" FontSize="12"
                                    TextWrapping="Wrap" />
                     </Border>
 
@@ -376,8 +396,8 @@
                             <Border Grid.Column="0">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#F1F8F6" Offset="0" />
-                                        <GradientStop Color="#DDEEEA" Offset="1" />
+                                        <GradientStop Color="#111827" Offset="0" />
+                                        <GradientStop Color="#0F1A2E" Offset="1" />
                                     </LinearGradientBrush>
                                 </Border.Background>
                                 <Viewport3D x:Name="BusViewport" Margin="12">
@@ -394,9 +414,9 @@
                             </Border>
 
                             <StackPanel Grid.Column="1" Margin="26,24,26,20" VerticalAlignment="Center">
-                                <Border Width="46" Height="46" CornerRadius="23" Background="#172B3A"
+                                <Border Width="46" Height="46" CornerRadius="23" Background="#0F172A"
                                         HorizontalAlignment="Left" Margin="0,0,0,14">
-                                    <TextBlock Text="3D" Foreground="#65D0BA" FontWeight="Bold"
+                                    <TextBlock Text="3D" Foreground="#60A5FA" FontWeight="Bold"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <TextBlock Text="Flotte immersive" FontSize="20" FontWeight="Bold"
@@ -405,13 +425,13 @@
                                            Foreground="{StaticResource MutedBrush}" FontSize="12"
                                            TextWrapping="Wrap" Margin="0,8,0,16" />
                                 <WrapPanel>
-                                    <Border Background="#E5F4F0" CornerRadius="12" Padding="12,8" Margin="0,0,8,8">
+                                    <Border Background="#1C2538" CornerRadius="12" Padding="12,8" Margin="0,0,8,8">
                                         <TextBlock Text="{Binding Buses.Count, StringFormat={}{0} bus}"
-                                                   Foreground="#176B5B" FontWeight="SemiBold" />
+                                                   Foreground="#93C5FD" FontWeight="SemiBold" />
                                     </Border>
-                                    <Border Background="#FFF1E8" CornerRadius="12" Padding="12,8" Margin="0,0,0,8">
+                                    <Border Background="#2D241D" CornerRadius="12" Padding="12,8" Margin="0,0,0,8">
                                         <TextBlock Text="{Binding Departures.Count, StringFormat={}{0} départs}"
-                                                   Foreground="#A85D32" FontWeight="SemiBold" />
+                                                   Foreground="#FDBA74" FontWeight="SemiBold" />
                                     </Border>
                                 </WrapPanel>
                             </StackPanel>
@@ -450,28 +470,28 @@
                                     </StackPanel>
                                 </Grid>
                                 <UniformGrid Columns="4" Margin="0,0,0,14">
-                                    <Border Background="#F7F9FA" CornerRadius="10" Padding="14" Margin="0,0,6,0">
+                                    <Border Background="#0F172A" CornerRadius="10" Padding="14" Margin="0,0,6,0">
                                         <StackPanel>
                                             <TextBlock Text="REVENUS ENCAISSÉS" FontSize="9" Foreground="{StaticResource MutedBrush}" />
                                             <TextBlock Text="{Binding DashboardRevenueDisplay}" FontSize="19" FontWeight="Bold"
                                                        Foreground="{StaticResource InkBrush}" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
-                                    <Border Background="#F7F9FA" CornerRadius="10" Padding="14" Margin="2,0">
+                                    <Border Background="#0F172A" CornerRadius="10" Padding="14" Margin="2,0">
                                         <StackPanel>
                                             <TextBlock Text="DÉPARTS AUJOURD'HUI" FontSize="9" Foreground="{StaticResource MutedBrush}" />
                                             <TextBlock Text="{Binding DeparturesTodayDisplay}" FontSize="24" FontWeight="Bold"
                                                        Foreground="{StaticResource InkBrush}" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
-                                    <Border Background="#F7F9FA" CornerRadius="10" Padding="14" Margin="2,0">
+                                    <Border Background="#0F172A" CornerRadius="10" Padding="14" Margin="2,0">
                                         <StackPanel>
                                             <TextBlock Text="PLACES OCCUPÉES" FontSize="9" Foreground="{StaticResource MutedBrush}" />
                                             <TextBlock Text="{Binding OccupancyDisplay}" FontSize="24" FontWeight="Bold"
                                                        Foreground="{StaticResource InkBrush}" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
-                                    <Border Background="#F7F9FA" CornerRadius="10" Padding="14" Margin="6,0,0,0">
+                                    <Border Background="#0F172A" CornerRadius="10" Padding="14" Margin="6,0,0,0">
                                         <StackPanel>
                                             <TextBlock Text="RÉSERVATIONS ACTIVES" FontSize="9" Foreground="{StaticResource MutedBrush}" />
                                             <TextBlock Text="{Binding ActiveReservationCountDisplay}" FontSize="24" FontWeight="Bold"
@@ -485,7 +505,7 @@
                                         <ColumnDefinition Width="12" />
                                         <ColumnDefinition Width="0.8*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0" Height="190" Background="#FBFCFC"
+                                    <Border Grid.Column="0" Height="190" Background="#111827"
                                             CornerRadius="12" Padding="14">
                                     <Grid>
                                         <Grid.RowDefinitions>
@@ -493,7 +513,7 @@
                                             <RowDefinition Height="*" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Text="Revenus encaissés par jour (FCFA)" FontSize="11" FontWeight="SemiBold"
-                                                   Foreground="#536471" />
+                                                   Foreground="#94A3B8" />
                                         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"
                                                       VerticalScrollBarVisibility="Disabled" Margin="0,8,0,0">
                                             <ItemsControl ItemsSource="{Binding RevenueHistory}">
@@ -510,7 +530,7 @@
                                                             <ProgressBar Orientation="Vertical" Minimum="0" Maximum="1"
                                                                          Value="{Binding RelativeHeight}" Height="96"
                                                                          Width="14" HorizontalAlignment="Center"
-                                                                         Foreground="#1C9B83" Background="#E5EFED"
+                                                                         Foreground="#3B82F6" Background="#27334A"
                                                                          BorderThickness="0" />
                                                             <TextBlock Text="{Binding Label}" FontSize="8"
                                                                        Foreground="{StaticResource MutedBrush}"
@@ -522,11 +542,11 @@
                                         </ScrollViewer>
                                     </Grid>
                                 </Border>
-                                    <Border Grid.Column="2" Height="190" Background="#FBFCFC"
+                                    <Border Grid.Column="2" Height="190" Background="#111827"
                                             CornerRadius="12" Padding="14">
                                         <StackPanel>
                                             <TextBlock Text="Classes les plus vendues" FontSize="11"
-                                                       FontWeight="SemiBold" Foreground="#536471"
+                                                       FontWeight="SemiBold" Foreground="#94A3B8"
                                                        Margin="0,0,0,8" />
                                             <ItemsControl ItemsSource="{Binding TopTravelClasses}">
                                                 <ItemsControl.ItemTemplate>
@@ -541,22 +561,22 @@
                                                                        TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Grid.Column="1" Text="{Binding TicketsSold}"
                                                                        FontSize="11" FontWeight="SemiBold"
-                                                                       Foreground="#176B5B" Margin="8,0,0,0" />
+                                                                       Foreground="#93C5FD" Margin="8,0,0,0" />
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                             <TextBlock Text="{Binding DashboardStatusMessage}" FontSize="10"
-                                                       Foreground="#A85D32" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                                       Foreground="#FDBA74" TextWrapping="Wrap" Margin="0,6,0,0" />
                                         </StackPanel>
                                     </Border>
                                 </Grid>
                                 <ItemsControl ItemsSource="{Binding DashboardAnomalies}" Margin="0,10,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="#FFF4E5" CornerRadius="8" Padding="10,8"
+                                            <Border Background="#332A18" CornerRadius="8" Padding="10,8"
                                                     Margin="0,0,0,6">
-                                                <TextBlock Text="{Binding Message}" Foreground="#835B22"
+                                                <TextBlock Text="{Binding Message}" Foreground="#FCD34D"
                                                            FontSize="11" TextWrapping="Wrap" />
                                             </Border>
                                         </DataTemplate>
@@ -564,7 +584,7 @@
                                 </ItemsControl>
                             </StackPanel>
 
-                            <Border Grid.Column="2" Background="#F8FAF9" CornerRadius="12" Padding="16">
+                            <Border Grid.Column="2" Background="#111827" CornerRadius="12" Padding="16">
                                 <StackPanel>
                                     <TextBlock Text="Assistant IA" FontSize="16" FontWeight="Bold"
                                                Foreground="{StaticResource InkBrush}" />
@@ -574,17 +594,17 @@
                                     <TextBlock Text="{Binding AssistantAvailabilityMessage}" FontSize="10"
                                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                                Margin="0,0,0,8" />
-                                    <Border Width="66" Height="66" CornerRadius="33" Background="#DCEFEA"
+                                    <Border Width="66" Height="66" CornerRadius="33" Background="#1C2538"
                                             HorizontalAlignment="Center" Margin="0,4,0,12">
                                         <Border.Effect>
-                                            <DropShadowEffect Color="#55A993" BlurRadius="22" ShadowDepth="0" Opacity="0.45" />
+                                            <DropShadowEffect Color="#553B82F6" BlurRadius="22" ShadowDepth="0" Opacity="0.45" />
                                         </Border.Effect>
-                                        <Ellipse Width="44" Height="44" Fill="#1C9B83"
+                                        <Ellipse Width="44" Height="44" Fill="#3B82F6"
                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <Border Background="White" CornerRadius="10" Padding="12" Margin="0,0,0,10">
                                         <TextBlock Text="{Binding AssistantResponse}" TextWrapping="Wrap"
-                                                   FontSize="11" Foreground="#536471" MinHeight="72" />
+                                                   FontSize="11" Foreground="#94A3B8" MinHeight="72" />
                                     </Border>
                                     <TextBox Style="{StaticResource InputBox}"
                                              Text="{Binding AssistantQuestion, UpdateSourceTrigger=PropertyChanged}"
@@ -612,9 +632,9 @@
                                         <TextBlock Text="{Binding Buses.Count}" FontSize="29" FontWeight="Bold"
                                                    Foreground="{StaticResource InkBrush}" Margin="0,8,0,0" />
                                     </StackPanel>
-                                    <Border Width="38" Height="38" CornerRadius="11" Background="#E5F4F0"
+                                    <Border Width="38" Height="38" CornerRadius="11" Background="#1C2538"
                                             HorizontalAlignment="Right" VerticalAlignment="Top">
-                                        <TextBlock Text="▰" FontSize="18" Foreground="#1C9B83"
+                                        <TextBlock Text="▰" FontSize="18" Foreground="#60A5FA"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                 </Grid>
@@ -627,9 +647,9 @@
                                         <TextBlock Text="{Binding Routes.Count}" FontSize="29" FontWeight="Bold"
                                                    Foreground="{StaticResource InkBrush}" Margin="0,8,0,0" />
                                     </StackPanel>
-                                    <Border Width="38" Height="38" CornerRadius="11" Background="#F0ECFA"
+                                    <Border Width="38" Height="38" CornerRadius="11" Background="#241D35"
                                             HorizontalAlignment="Right" VerticalAlignment="Top">
-                                        <TextBlock Text="↗" FontSize="19" Foreground="#8265C7"
+                                        <TextBlock Text="↗" FontSize="19" Foreground="#C4B5FD"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                 </Grid>
@@ -642,9 +662,9 @@
                                         <TextBlock Text="{Binding Departures.Count}" FontSize="29" FontWeight="Bold"
                                                    Foreground="{StaticResource InkBrush}" Margin="0,8,0,0" />
                                     </StackPanel>
-                                    <Border Width="38" Height="38" CornerRadius="11" Background="#FFF1E8"
+                                    <Border Width="38" Height="38" CornerRadius="11" Background="#2D241D"
                                             HorizontalAlignment="Right" VerticalAlignment="Top">
-                                        <TextBlock Text="◷" FontSize="19" Foreground="#E58A55"
+                                        <TextBlock Text="◷" FontSize="19" Foreground="#FDBA74"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                 </Grid>
@@ -796,13 +816,13 @@
                                         <TextBlock Text="TRAJET" Style="{StaticResource FieldLabel}" />
                                         <ComboBox ItemsSource="{Binding Routes}" SelectedItem="{Binding SelectedRoute}"
                                                   DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
-                                                  BorderBrush="#DFE6EA" />
+                                                  BorderBrush="#334155" />
                                     </StackPanel>
                                     <StackPanel Width="220" Margin="0,0,10,8">
                                         <TextBlock Text="BUS" Style="{StaticResource FieldLabel}" />
                                         <ComboBox ItemsSource="{Binding Buses}" SelectedItem="{Binding SelectedBus}"
                                                   DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
-                                                  BorderBrush="#DFE6EA" />
+                                                  BorderBrush="#334155" />
                                     </StackPanel>
                                     <StackPanel Width="180" Margin="0,0,10,8">
                                         <TextBlock Text="DATE &amp; HEURE (AAAA-MM-JJ HH:mm)" Style="{StaticResource FieldLabel}" />
@@ -830,7 +850,7 @@
                                 <ComboBox ItemsSource="{Binding SaleDepartures}"
                                           SelectedItem="{Binding SelectedSaleDeparture}"
                                           DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
-                                          BorderBrush="#DFE6EA" Margin="0,0,0,8" />
+                                          BorderBrush="#334155" Margin="0,0,0,8" />
                                 <TextBlock x:Name="SeatMapHint" Foreground="{StaticResource MutedBrush}"
                                            FontSize="11" Margin="0,4,0,0"
                                            Text="Sélectionnez un départ pour afficher le plan." />
@@ -859,13 +879,13 @@
                                               SelectedValuePath="Id"
                                               SelectedValue="{Binding SelectedSaleTravelClassId}"
                                               DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
-                                              BorderBrush="#DFE6EA" Margin="0,0,0,12" />
+                                              BorderBrush="#334155" Margin="0,0,0,12" />
                                     <TextBlock Text="PASSAGER" Style="{StaticResource FieldLabel}" />
                                     <TextBox Style="{StaticResource InputBox}"
                                              Text="{Binding PassengerNameInput, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="0,0,0,12" />
                                     <TextBlock Text="SIÈGE SÉLECTIONNÉ SUR LE PLAN 3D" Style="{StaticResource FieldLabel}" />
-                                    <Border Background="#F1F6F5" CornerRadius="8" Padding="12"
+                                    <Border Background="#1C2538" CornerRadius="8" Padding="12"
                                             Margin="0,0,0,12">
                                         <TextBlock Text="{Binding SelectedSeatNumber, TargetNullValue=Choisissez un siège sur le plan}"
                                                    Foreground="{StaticResource InkBrush}" />
@@ -916,7 +936,7 @@
                                      Margin="0,0,0,12" />
                             <TextBlock Text="Rôle du compte" Style="{StaticResource FieldLabel}" />
                             <ComboBox x:Name="AccountRoleCombo" Height="42" Padding="10,7"
-                                      BorderBrush="#DFE6EA" SelectedIndex="0" Margin="0,0,0,12">
+                                      BorderBrush="#334155" SelectedIndex="0" Margin="0,0,0,12">
                                 <ComboBoxItem Content="Caissier" />
                                 <ComboBoxItem Content="Contrôleur" />
                                 <ComboBoxItem Content="Administrateur" />
@@ -931,7 +951,7 @@
                                     HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
                                     Click="OnCreateAccount" />
                             <TextBlock Text="{Binding StatusMessage}" Margin="0,12,0,0"
-                                       Foreground="#176B5B" TextWrapping="Wrap" FontSize="12" />
+                                       Foreground="#60A5FA" TextWrapping="Wrap" FontSize="12" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
