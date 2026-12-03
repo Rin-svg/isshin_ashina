@@ -1,4 +1,5 @@
 using System;
+using IsshinAsshina.Core.Reservation.Domain;
 
 namespace IsshinAsshina.Core.Reservations.Abstractions;
 
