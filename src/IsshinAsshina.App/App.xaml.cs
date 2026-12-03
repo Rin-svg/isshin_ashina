@@ -50,8 +50,10 @@ public partial class App : Application
                     services.AddScoped<IAuthorizationService, AuthorizationService>();
                     services.AddScoped<IFleetManagementService, FleetManagementService>();
                     services.AddScoped<ITravelClassManagementService, TravelClassManagementService>();
+                    services.AddScoped<IDashboardService, DashboardService>();
                     services.AddScoped<IReservationService, ReservationService>();
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
+                    services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();
                     services.AddSingleton<ITarificationService, TarificationService>();
                     services.AddTransient<MainWindowViewModel>();
                     services.AddTransient<MainWindow>();

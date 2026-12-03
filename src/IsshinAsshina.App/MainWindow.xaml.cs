@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -144,6 +145,15 @@ public partial class MainWindow : Window
 
     private void OnNavigateAssistant(object sender, RoutedEventArgs e) =>
         ScrollToSection(AssistantSection);
+
+    private async void OnDashboardFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var viewModel = (MainWindowViewModel)DataContext;
+        if (viewModel.IsAuthenticated)
+        {
+            await viewModel.ApplyDashboardFiltersAsync();
+        }
+    }
 
     private void ScrollToSection(FrameworkElement section)
     {

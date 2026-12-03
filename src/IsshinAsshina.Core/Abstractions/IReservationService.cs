@@ -15,10 +15,20 @@ public interface IReservationService
         Guid departureId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<TravelClassListItem>> GetTravelClassesForSaleAsync(
+        CancellationToken cancellationToken = default);
+
     Task<Guid> ReserveAsync(
         Guid departureId,
         string seatNumber,
         string passengerName,
+        CancellationToken cancellationToken = default);
+
+    Task<Guid> ReserveAsync(
+        Guid departureId,
+        string seatNumber,
+        string passengerName,
+        Guid travelClassId,
         CancellationToken cancellationToken = default);
 
     Task MarkPaidAsync(
