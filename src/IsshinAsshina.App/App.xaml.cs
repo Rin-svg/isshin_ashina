@@ -47,9 +47,14 @@ public partial class App : Application
                     services.AddScoped<IFirstRunSetupService, FirstRunSetupService>();
                     services.AddScoped<IAuthService, AuthService>();
                     services.AddScoped<IUserPasswordHasher, Pbkdf2PasswordHasher>();
+                    services.AddScoped<IAccountManagementService, AccountManagementService>();
+                    services.AddScoped<IAuthorizationService, AuthorizationService>();
                     services.AddScoped<IFleetManagementService, FleetManagementService>();
+                    services.AddScoped<ITravelClassManagementService, TravelClassManagementService>();
+                    services.AddScoped<IDashboardService, DashboardService>();
                     services.AddScoped<IReservationService, ReservationService>();
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
+                    services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();
                     services.AddSingleton<ITarificationService, TarificationService>();
                     services.AddTransient<MainWindowViewModel>();
                     services.AddTransient<MainWindow>();
@@ -59,6 +64,9 @@ public partial class App : Application
             await _host.StartAsync();
             _logger = _host.Services.GetRequiredService<ILogger<App>>();
 
+            var splash = new SplashWindow();
+            splash.Show();
+
             using (var scope = _host.Services.CreateScope())
             {
                 var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
@@ -67,6 +75,8 @@ public partial class App : Application
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             await window.InitializeAsync();
+            await Task.Delay(2300);
+            splash.Close();
             MainWindow = window;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             window.Show();
@@ -92,21 +102,5 @@ public partial class App : Application
         }
 
         base.OnExit(e);
-    }
-    protected override void OnStartup(StartupEventArgs e)
-    {
-        base.OnStartup(e);
-        ShutdownMode = ShutdownMode.OnExplicitShutdown; // évite la fermeture à la fin du splash
-
-        var splash = new Views.SplashWindow();
-        splash.Finished += () =>
-        {
-            var main = new MainWindow();
-            MainWindow = main;
-            ShutdownMode = ShutdownMode.OnMainWindowClose;
-            main.Show();
-            splash.Close();
-        };
-        splash.Show();
     }
 }

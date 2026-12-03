@@ -23,6 +23,9 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("MaintenanceDueAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Registration")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -89,6 +92,12 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DepartureId")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal>("FareAmount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("PaidAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PassengerName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -101,6 +110,10 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("TravelClassName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 

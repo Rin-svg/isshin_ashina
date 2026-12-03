@@ -2,6 +2,7 @@ using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure.Tests;
 
@@ -49,7 +50,12 @@ public sealed class PersistenceTests
         Assert.Equal(5, await context.Buses.CountAsync());
         Assert.Equal(3, await context.TravelClasses.CountAsync());
         Assert.Equal(6, await context.Routes.CountAsync());
-        Assert.Equal(35, await context.Departures.CountAsync());
+        Assert.Equal(125, await context.Departures.CountAsync());
+        Assert.Equal(
+            90,
+            (await context.Departures.Select(departure => departure.DepartureAt).ToListAsync())
+                .Count(departureAt => departureAt < DateTimeOffset.UtcNow.Date));
+        Assert.Equal(270, await context.Reservations.CountAsync());
         Assert.Empty(await context.Users.ToListAsync());
     }
 
@@ -65,7 +71,7 @@ public sealed class PersistenceTests
         return (bus, route, departure);
     }
 
-    private static Reservation CreateReservation(Guid departureId) => new(
+    private static ReservationEntity CreateReservation(Guid departureId) => new(
         departureId,
         "A01",
         "Voyageur",

@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using IsshinAsshina.App.ViewModels;
 using IsshinAsshina.Core.Domain;
@@ -12,27 +14,43 @@ namespace IsshinAsshina.App;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _sessionTimer;
+    private readonly DispatcherTimer _busTimer;
+    private readonly AxisAngleRotation3D _busRotation = new(new Vector3D(0, 1, 0), -18);
+    private readonly RotateTransform3D _busTransform;
 
     public MainWindow(MainWindowViewModel viewModel)
     {
         InitializeComponent();
         DataContext = viewModel;
+        SidebarColumn.Width = viewModel.IsAuthenticated ? new GridLength(228) : new GridLength(0);
         _sessionTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(15)
+        };
+        _busTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(50)
+        };
+        _busTimer.Tick += (_, _) =>
+        {
+            _busRotation.Angle = (_busRotation.Angle + 0.7) % 360;
         };
         _sessionTimer.Tick += (_, _) => viewModel.RefreshSession();
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Loaded += (_, _) =>
         {
             _sessionTimer.Start();
+            _busTimer.Start();
             AnimateActivePanel();
         };
         Closed += (_, _) =>
         {
             _sessionTimer.Stop();
+            _busTimer.Stop();
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         };
+        _busTransform = new RotateTransform3D(_busRotation);
+        BuildBus3D();
     }
 
     public Task InitializeAsync() => ((MainWindowViewModel)DataContext).InitializeAsync();
@@ -67,6 +85,25 @@ public partial class MainWindow : Window
     private async void OnAddRoute(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).AddRouteAsync();
 
+    private async void OnAddTravelClass(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).AddTravelClassAsync();
+
+    private async void OnUpdateTravelClass(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).UpdateSelectedTravelClassAsync();
+
+    private async void OnDeleteTravelClass(object sender, RoutedEventArgs e)
+    {
+        var confirmation = MessageBox.Show(
+            "Supprimer la classe sélectionnée ? Cette action est définitive.",
+            "Confirmer la suppression",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation == MessageBoxResult.Yes)
+        {
+            await ((MainWindowViewModel)DataContext).DeleteSelectedTravelClassAsync();
+        }
+    }
+
     private async void OnScheduleDeparture(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ScheduleDepartureAsync();
 
@@ -78,6 +115,9 @@ public partial class MainWindow : Window
 
     private async void OnSetBusOutOfService(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).SetSelectedBusStatusAsync(BusStatus.OutOfService);
+
+    private async void OnSetBusMaintenanceDue(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).SetSelectedBusMaintenanceDueAsync();
 
     private async void OnReserveSeat(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ReserveSelectedSeatAsync();
@@ -97,8 +137,192 @@ public partial class MainWindow : Window
     private async void OnAskAssistant(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).AskAssistantAsync();
 
+    private void OnNavigateOverview(object sender, RoutedEventArgs e) =>
+        ScrollToSection(OverviewSection);
+
+    private void OnNavigateFleet(object sender, RoutedEventArgs e) =>
+        ScrollToSection(FleetSection);
+
+    private void OnNavigateReservations(object sender, RoutedEventArgs e) =>
+        ScrollToSection(ReservationSection);
+
+    private void OnNavigateAssistant(object sender, RoutedEventArgs e) =>
+        ScrollToSection(AssistantSection);
+
+    private void OnNavigateAccounts(object sender, RoutedEventArgs e) =>
+        ScrollToSection(AccountSection);
+
+    private async void OnCreateAccount(object sender, RoutedEventArgs e)
+    {
+        var viewModel = (MainWindowViewModel)DataContext;
+        viewModel.NewAccountRole = AccountRoleCombo.SelectedIndex switch
+        {
+            1 => UserRole.Controller,
+            2 => UserRole.Administrator,
+            _ => UserRole.Cashier
+        };
+        viewModel.NewAccountPassword = NewAccountPassword.Password;
+        viewModel.NewAccountConfirmation = NewAccountConfirmation.Password;
+        await viewModel.CreateAccountAsync();
+        NewAccountPassword.Clear();
+        NewAccountConfirmation.Clear();
+    }
+
+    private async void OnDashboardFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var viewModel = (MainWindowViewModel)DataContext;
+        if (viewModel.IsAuthenticated)
+        {
+            await viewModel.ApplyDashboardFiltersAsync();
+        }
+    }
+
+    private void ScrollToSection(FrameworkElement section)
+    {
+        var position = section.TranslatePoint(new Point(0, 0), AuthenticatedPanel);
+        AuthenticatedPanel.ScrollToVerticalOffset(
+            Math.Max(0, AuthenticatedPanel.VerticalOffset + position.Y - 20));
+    }
+
+    private void BuildBus3D()
+    {
+        var bus = new Model3DGroup();
+        bus.Children.Add(CreateBoxModel(
+            new Point3D(-3.8, 0.1, -1.35),
+            new Point3D(3.8, 2.45, 1.35),
+            new SolidColorBrush(Color.FromRgb(0x20, 0x7A, 0x68))));
+        bus.Children.Add(CreateBoxModel(
+            new Point3D(-3.55, 2.45, -1.18),
+            new Point3D(2.8, 3.15, 1.18),
+            new SolidColorBrush(Color.FromRgb(0xD8, 0xEC, 0xE7))));
+
+        var windowBrush = new SolidColorBrush(Color.FromRgb(0xA9, 0xDB, 0xF2));
+        for (var index = 0; index < 5; index++)
+        {
+            var left = -3.2 + index * 1.25;
+            bus.Children.Add(CreateBoxModel(
+                new Point3D(left, 2.58, 1.185),
+                new Point3D(left + 0.82, 3.02, 1.205),
+                windowBrush));
+        }
+
+        bus.Children.Add(CreateBoxModel(
+            new Point3D(-3.82, 0.85, -1.36),
+            new Point3D(-3.55, 1.55, 1.36),
+            new SolidColorBrush(Color.FromRgb(0xF2, 0xB8, 0x64))));
+
+        var wheelBrush = new SolidColorBrush(Color.FromRgb(0x18, 0x21, 0x25));
+        foreach (var position in new[]
+        {
+            new Point3D(-2.5, 0.15, -1.42),
+            new Point3D(2.45, 0.15, -1.42),
+            new Point3D(-2.5, 0.15, 1.42),
+            new Point3D(2.45, 0.15, 1.42)
+        })
+        {
+            bus.Children.Add(CreateSphereModel(position, 0.58, wheelBrush));
+        }
+
+        var bodyTransform = new Transform3DGroup();
+        bodyTransform.Children.Add(_busTransform);
+        bodyTransform.Children.Add(new TranslateTransform3D(0.25, -0.15, 0));
+        bus.Transform = bodyTransform;
+
+        var visual = new ModelVisual3D
+        {
+            Content = bus
+        };
+        BusViewport.Children.Add(visual);
+        BusViewport.Children.Add(new ModelVisual3D
+        {
+            Content = new DirectionalLight(
+                Color.FromRgb(0xFF, 0xF7, 0xD6),
+                new Vector3D(-1, -1, -1))
+        });
+    }
+
+    private static GeometryModel3D CreateBoxModel(Point3D minimum, Point3D maximum, Brush brush)
+    {
+        var mesh = new MeshGeometry3D();
+        mesh.Positions.Add(new Point3D(minimum.X, minimum.Y, minimum.Z));
+        mesh.Positions.Add(new Point3D(maximum.X, minimum.Y, minimum.Z));
+        mesh.Positions.Add(new Point3D(maximum.X, maximum.Y, minimum.Z));
+        mesh.Positions.Add(new Point3D(minimum.X, maximum.Y, minimum.Z));
+        mesh.Positions.Add(new Point3D(minimum.X, minimum.Y, maximum.Z));
+        mesh.Positions.Add(new Point3D(maximum.X, minimum.Y, maximum.Z));
+        mesh.Positions.Add(new Point3D(maximum.X, maximum.Y, maximum.Z));
+        mesh.Positions.Add(new Point3D(minimum.X, maximum.Y, maximum.Z));
+
+        var triangles = new[]
+        {
+            0,2,1, 0,3,2,
+            4,5,6, 4,6,7,
+            0,1,5, 0,5,4,
+            3,7,6, 3,6,2,
+            0,4,7, 0,7,3,
+            1,2,6, 1,6,5
+        };
+        foreach (var index in triangles)
+        {
+            mesh.TriangleIndices.Add(index);
+        }
+
+        return new GeometryModel3D(mesh, new DiffuseMaterial(brush))
+        {
+            BackMaterial = new DiffuseMaterial(brush)
+        };
+    }
+
+    private static GeometryModel3D CreateSphereModel(Point3D center, double radius, Brush brush)
+    {
+        var mesh = new MeshGeometry3D();
+        const int segments = 16;
+        const int stacks = 8;
+        for (var stack = 0; stack <= stacks; stack++)
+        {
+            var phi = Math.PI / 2 - stack * Math.PI / stacks;
+            var y = radius * Math.Sin(phi);
+            var ringRadius = radius * Math.Cos(phi);
+            for (var segment = 0; segment <= segments; segment++)
+            {
+                var theta = segment * 2 * Math.PI / segments;
+                mesh.Positions.Add(new Point3D(
+                    center.X + ringRadius * Math.Cos(theta),
+                    center.Y + y,
+                    center.Z + ringRadius * Math.Sin(theta)));
+            }
+        }
+
+        for (var stack = 0; stack < stacks; stack++)
+        {
+            for (var segment = 0; segment < segments; segment++)
+            {
+                var first = stack * (segments + 1) + segment;
+                var second = first + segments + 1;
+                mesh.TriangleIndices.Add(first);
+                mesh.TriangleIndices.Add(second);
+                mesh.TriangleIndices.Add(first + 1);
+                mesh.TriangleIndices.Add(second);
+                mesh.TriangleIndices.Add(second + 1);
+                mesh.TriangleIndices.Add(first + 1);
+            }
+        }
+
+        return new GeometryModel3D(mesh, new DiffuseMaterial(brush))
+        {
+            BackMaterial = new DiffuseMaterial(brush)
+        };
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainWindowViewModel.IsAuthenticated))
+        {
+            SidebarColumn.Width = ((MainWindowViewModel)DataContext).IsAuthenticated
+                ? new GridLength(228)
+                : new GridLength(0);
+        }
+
         if (e.PropertyName is nameof(MainWindowViewModel.IsAuthenticated)
             or nameof(MainWindowViewModel.RequiresSetup))
         {

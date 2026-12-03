@@ -9,16 +9,16 @@ namespace IsshinAsshina.Infrastructure;
 public sealed class FleetManagementService : IFleetManagementService
 {
     private readonly IsshinDbContext _context;
-    private readonly IUserSessionService _sessionService;
+    private readonly IAuthorizationService _authorizationService;
     private readonly TimeProvider _timeProvider;
 
     public FleetManagementService(
         IsshinDbContext context,
-        IUserSessionService sessionService,
+        IAuthorizationService authorizationService,
         TimeProvider timeProvider)
     {
         _context = context;
-        _sessionService = sessionService;
+        _authorizationService = authorizationService;
         _timeProvider = timeProvider;
     }
 
@@ -27,7 +27,12 @@ public sealed class FleetManagementService : IFleetManagementService
         RequireAdministrator();
         return await _context.Buses.AsNoTracking()
             .OrderBy(bus => bus.Registration)
-            .Select(bus => new BusListItem(bus.Id, bus.Registration, bus.SeatCapacity, bus.Status))
+            .Select(bus => new BusListItem(
+                bus.Id,
+                bus.Registration,
+                bus.SeatCapacity,
+                bus.Status,
+                bus.MaintenanceDueAtUtc))
             .ToListAsync(cancellationToken);
     }
 
@@ -101,6 +106,18 @@ public sealed class FleetManagementService : IFleetManagementService
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task SetBusMaintenanceDueAsync(
+        Guid busId,
+        DateTimeOffset? maintenanceDueAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        RequireAdministrator();
+        var bus = await _context.Buses.SingleOrDefaultAsync(candidate => candidate.Id == busId, cancellationToken)
+            ?? throw new KeyNotFoundException("Le bus demandé n'existe pas.");
+        bus.SetMaintenanceDueAt(maintenanceDueAtUtc);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<Guid> AddRouteAsync(
         string origin,
         string destination,
@@ -161,9 +178,6 @@ public sealed class FleetManagementService : IFleetManagementService
 
     private void RequireAdministrator()
     {
-        if (_sessionService.Current?.Role != UserRole.Administrator)
-        {
-            throw new UnauthorizedAccessException("Cette opération est réservée à un administrateur connecté.");
-        }
+        _authorizationService.RequireRole(UserRole.Administrator);
     }
 }

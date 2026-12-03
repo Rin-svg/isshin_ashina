@@ -6,7 +6,13 @@ public sealed class Reservation
     {
     }
 
-    public Reservation(Guid departureId, string seatNumber, string passengerName, DateTimeOffset createdAt)
+    public Reservation(
+        Guid departureId,
+        string seatNumber,
+        string passengerName,
+        DateTimeOffset createdAt,
+        string travelClassName = "Non renseignée",
+        decimal fareAmount = 0)
     {
         if (departureId == Guid.Empty)
         {
@@ -32,11 +38,19 @@ public sealed class Reservation
             throw new ArgumentException("La date de création doit être fournie en UTC.", nameof(createdAt));
         }
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(travelClassName);
+        if (fareAmount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fareAmount), "Le tarif ne peut pas être négatif.");
+        }
+
         Id = Guid.NewGuid();
         DepartureId = departureId;
         SeatNumber = normalizedSeatNumber;
         PassengerName = normalizedPassengerName;
         CreatedAt = createdAt;
+        TravelClassName = travelClassName.Trim();
+        FareAmount = decimal.Round(fareAmount, 2, MidpointRounding.AwayFromZero);
         Status = ReservationStatus.Reserved;
     }
 
@@ -45,12 +59,23 @@ public sealed class Reservation
     public string SeatNumber { get; private set; } = string.Empty;
     public string PassengerName { get; private set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; private set; }
+    public string TravelClassName { get; private set; } = "Non renseignée";
+    public decimal FareAmount { get; private set; }
+    public DateTimeOffset? PaidAtUtc { get; private set; }
     public ReservationStatus Status { get; private set; }
 
-    public void MarkPaid()
+    public void MarkPaid() => MarkPaid(CreatedAt);
+
+    public void MarkPaid(DateTimeOffset paidAtUtc)
     {
         EnsureStatus(ReservationStatus.Reserved);
+        if (paidAtUtc.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("La date de paiement doit être fournie en UTC.", nameof(paidAtUtc));
+        }
+
         Status = ReservationStatus.Paid;
+        PaidAtUtc = paidAtUtc;
     }
 
     public void MarkBoarded()
