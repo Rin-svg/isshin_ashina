@@ -1,0 +1,112 @@
+<!-- Fichier : src/IsshinAsshina.App/Views/Pages/ManagementPage.xaml -->
+<UserControl x:Class="IsshinAsshina.App.Views.Pages.ManagementPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Grid Margin="40,32">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0">
+      <TextBlock Text="Flotte et trajets" FontSize="30" FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimaryBrush}"/>
+      <TextBlock Text="Vue d'ensemble des départs du jour" Margin="0,6,0,0"
+                       Foreground="{StaticResource TextSecondaryBrush}"/>
+    </StackPanel>
+
+    <!-- 3 cartes d'indicateurs -->
+    <Grid Grid.Row="1" Margin="0,24,0,16">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition/>
+        <ColumnDefinition/>
+        <ColumnDefinition/>
+      </Grid.ColumnDefinitions>
+
+      <Border x:Name="Card1" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,8,0"
+                    MouseEnter="OnCardEnter" MouseLeave="OnCardLeave">
+        <Border.RenderTransform>
+          <TranslateTransform/>
+        </Border.RenderTransform>
+        <StackPanel>
+          <TextBlock Text="TRAJETS DU JOUR" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextSecondaryBrush}"/>
+          <TextBlock x:Name="KpiTrips" FontSize="36" FontWeight="Bold" Margin="0,8,0,0"
+                               Foreground="{StaticResource TextPrimaryBrush}"/>
+        </StackPanel>
+      </Border>
+
+      <Border x:Name="Card2" Grid.Column="1" Style="{StaticResource Card}" Margin="8,0"
+                    MouseEnter="OnCardEnter" MouseLeave="OnCardLeave">
+        <Border.RenderTransform>
+          <TranslateTransform/>
+        </Border.RenderTransform>
+        <StackPanel>
+          <TextBlock Text="REMPLISSAGE MOYEN" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextSecondaryBrush}"/>
+          <TextBlock x:Name="KpiOccupancy" FontSize="36" FontWeight="Bold" Margin="0,8,0,0"
+                               Foreground="{StaticResource AccentGlow}"/>
+        </StackPanel>
+      </Border>
+
+      <Border x:Name="Card3" Grid.Column="2" Style="{StaticResource Card}" Margin="8,0,0,0"
+                    MouseEnter="OnCardEnter" MouseLeave="OnCardLeave">
+        <Border.RenderTransform>
+          <TranslateTransform/>
+        </Border.RenderTransform>
+        <StackPanel>
+          <TextBlock Text="PLACES LIBRES" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextSecondaryBrush}"/>
+          <TextBlock x:Name="KpiSeats" FontSize="36" FontWeight="Bold" Margin="0,8,0,0"
+                               Foreground="{StaticResource SuccessBrush}"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Tableau (sans ombre : l'effet flouterait le texte du tableau) -->
+    <Border x:Name="TableCard" Grid.Row="2" Style="{StaticResource Card}" Effect="{x:Null}" Padding="8,16,8,8">
+      <Border.RenderTransform>
+        <TranslateTransform/>
+      </Border.RenderTransform>
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Prochains départs" FontSize="16" FontWeight="SemiBold"
+                           Margin="14,0,0,12" Foreground="{StaticResource TextPrimaryBrush}"/>
+        <DataGrid x:Name="TripsGrid">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="TRAJET" Binding="{Binding Route}" Width="2*"/>
+            <DataGridTextColumn Header="DÉPART" Binding="{Binding Departure}" Width="*"/>
+            <DataGridTextColumn Header="BUS" Binding="{Binding Bus}" Width="*"/>
+
+            <DataGridTemplateColumn Header="OCCUPATION" Width="1.5*">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Occupancy, StringFormat={}{0}%}"
+                                                   Width="44" TextAlignment="Right" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <ProgressBar Style="{StaticResource ThinProgress}" Minimum="0" Maximum="100"
+                                                     Value="{Binding Occupancy, Mode=OneWay}" Margin="0,0,8,0"/>
+                  </DockPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <DataGridTemplateColumn Header="STATUT" Width="*">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Border CornerRadius="10" Padding="10,3" HorizontalAlignment="Left"
+                                            Background="{Binding ChipBg}">
+                    <TextBlock Text="{Binding Status}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{Binding ChipFg}"/>
+                  </Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
