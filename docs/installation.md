@@ -23,6 +23,7 @@ Au premier lancement, l'application applique ses migrations et propose de créer
 ## Installation publiée
 
 Une version publiée doit être fournie par le responsable du projet. Après publication pour `win-x64`, lancer `IsshinAsshina.App.exe`. L'application crée automatiquement son dossier de données et sa base locale.
+Pour l'envoi des factures, définir la configuration SMTP décrite dans [`factures-courriel.md`](factures-courriel.md) dans l'environnement du compte Windows qui lance l'application.
 
 ## Données locales et sauvegardes
 
@@ -43,4 +44,4 @@ Suivre [`ia-ollama.md`](ia-ollama.md). L'application communique seulement avec O
 
 ## Limites avant mise en production
 
-Le projet n'est pas encore qualifié pour la production ni pour plusieurs postes. Il reste à faire la revue sécurité finale, la recette sur imprimante et lecteur QR réels, la vérification d'installation sur une machine vierge et le test de restauration des sauvegardes.
+Le projet n'est pas encore qualifié pour la production ni pour plusieurs postes. Une revue de sécurité ciblée et des tests automatisés du plan de sièges et des capacités par rôle ont été effectués, mais la revue exhaustive reste à faire. La recette SMTP avec un compte réel, les essais sur imprimante et lecteur QR, l'installation sur une machine vierge et le test de restauration des sauvegardes restent à valider.
