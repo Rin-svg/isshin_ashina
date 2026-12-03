@@ -26,11 +26,10 @@ public sealed class ReservationService : IReservationService
         CancellationToken cancellationToken = default)
     {
         RequireRole(UserRole.Administrator, UserRole.Cashier, UserRole.Controller);
-        return await (
+        var departures = await (
             from departure in _context.Departures.AsNoTracking()
             join bus in _context.Buses.AsNoTracking() on departure.BusId equals bus.Id
             join route in _context.Routes.AsNoTracking() on departure.RouteId equals route.Id
-            orderby departure.DepartureAt
             select new DepartureListItem(
                 departure.Id,
                 bus.Id,
@@ -39,8 +38,11 @@ public sealed class ReservationService : IReservationService
                 route.Origin,
                 route.Destination,
                 departure.DepartureAt,
-                departure.ArrivalAt))
+                departure.ArrivalAt,
+                bus.SeatCapacity))
             .ToListAsync(cancellationToken);
+
+        return departures.OrderBy(departure => departure.DepartureAt).ToArray();
     }
 
     public async Task<IReadOnlyList<string>> GetAvailableSeatNumbersAsync(

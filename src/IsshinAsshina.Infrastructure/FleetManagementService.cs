@@ -61,7 +61,8 @@ public sealed class FleetManagementService : IFleetManagementService
                 route.Origin,
                 route.Destination,
                 departure.DepartureAt,
-                departure.ArrivalAt))
+                departure.ArrivalAt,
+                bus.SeatCapacity))
             .ToListAsync(cancellationToken);
 
         return departures.OrderBy(departure => departure.DepartureAt).ToArray();
