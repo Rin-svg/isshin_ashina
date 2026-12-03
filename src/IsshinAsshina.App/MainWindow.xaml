@@ -716,6 +716,15 @@
                                         <Button Content="Hors service" Style="{StaticResource SecondaryButton}" Margin="0,0,0,7"
                                                 IsEnabled="{Binding IsNotBusy}" Click="OnSetBusOutOfService" />
                                     </WrapPanel>
+                                    <TextBlock Text="Prochaine maintenance (AAAA-MM-JJ, vide pour effacer)"
+                                               Style="{StaticResource FieldLabel}" Margin="0,8,0,6" />
+                                    <WrapPanel>
+                                        <TextBox Width="150" Style="{StaticResource InputBox}"
+                                                 Text="{Binding BusMaintenanceDueInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button Content="Enregistrer" Style="{StaticResource SecondaryButton}"
+                                                Margin="8,0,0,0" IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnSetBusMaintenanceDue" />
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
 
