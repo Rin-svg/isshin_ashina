@@ -2,15 +2,14 @@ using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Text;
-using System.Text.Json;
-using System.Net.Http;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace IsshinAsshina.App.ViewModels;
+
+public sealed record DashboardPeriodOption(int Days, string DisplayName);
 
 public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
@@ -40,6 +39,18 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _assistantQuestion = string.Empty;
     private string _assistantResponse = "Demandez à l'assistant des informations agrégées sur les départs, le remplissage ou les revenus.";
     private bool _isAssistantThinking;
+    private bool _isAssistantAvailable;
+    private bool _isDashboardLoading;
+    private bool _dashboardRefreshRequested;
+    private int _dashboardPeriodDays = 30;
+    private Guid? _selectedDashboardRouteId;
+    private Guid? _selectedSaleTravelClassId;
+    private string _dashboardStatusMessage = string.Empty;
+    private decimal? _dashboardRevenue;
+    private int _departuresToday;
+    private int _activeReservationCount;
+    private decimal _occupancyPercentage;
+    private DashboardSnapshot? _dashboardSnapshot;
 
     public MainWindowViewModel(
         IServiceScopeFactory scopeFactory,
@@ -63,6 +74,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool IsAuthenticated => _session is not null;
     public bool CanManageFleet => _session?.Role == UserRole.Administrator;
     public bool CanManageReservations => _session?.Role is UserRole.Administrator or UserRole.Cashier or UserRole.Controller;
+    public bool CanSellTickets => _session?.Role is UserRole.Administrator or UserRole.Cashier;
     public ObservableCollection<BusListItem> Buses { get; } = [];
     public ObservableCollection<TravelClassListItem> TravelClasses { get; } = [];
     public ObservableCollection<RouteListItem> Routes { get; } = [];
@@ -70,6 +82,71 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public ObservableCollection<DepartureListItem> SaleDepartures { get; } = [];
     public ObservableCollection<string> AvailableSeatNumbers { get; } = [];
     public ObservableCollection<ReservationListItem> Reservations { get; } = [];
+    public ObservableCollection<TravelClassListItem> SaleTravelClasses { get; } = [];
+    public ObservableCollection<DashboardRevenuePoint> RevenueHistory { get; } = [];
+    public ObservableCollection<DashboardTravelClassSales> TopTravelClasses { get; } = [];
+    public ObservableCollection<DashboardAnomaly> DashboardAnomalies { get; } = [];
+    public ObservableCollection<DashboardRouteFilter> DashboardRoutes { get; } = [];
+    public IReadOnlyList<DashboardPeriodOption> DashboardPeriodOptions { get; } =
+    [
+        new(7, "7 derniers jours"),
+        new(30, "30 derniers jours"),
+        new(90, "90 derniers jours")
+    ];
+
+    public int DashboardPeriodDays
+    {
+        get => _dashboardPeriodDays;
+        set => SetProperty(ref _dashboardPeriodDays, value);
+    }
+
+    public Guid? SelectedDashboardRouteId
+    {
+        get => _selectedDashboardRouteId;
+        set => SetProperty(ref _selectedDashboardRouteId, value);
+    }
+
+    public Guid? SelectedSaleTravelClassId
+    {
+        get => _selectedSaleTravelClassId;
+        set => SetProperty(ref _selectedSaleTravelClassId, value);
+    }
+
+    public string DashboardStatusMessage
+    {
+        get => _dashboardStatusMessage;
+        private set => SetProperty(ref _dashboardStatusMessage, value);
+    }
+
+    public string DashboardRevenueDisplay => _dashboardRevenue is { } revenue
+        ? $"{revenue:N0} FCFA"
+        : "—";
+
+    public string DeparturesTodayDisplay => _departuresToday.ToString(CultureInfo.CurrentCulture);
+    public string ActiveReservationCountDisplay => _activeReservationCount.ToString(CultureInfo.CurrentCulture);
+    public string OccupancyDisplay => $"{_occupancyPercentage:N1} %";
+
+    public bool IsAssistantAvailable
+    {
+        get => _isAssistantAvailable;
+        private set
+        {
+            if (SetProperty(ref _isAssistantAvailable, value))
+            {
+                OnPropertyChanged(nameof(AssistantAvailabilityMessage));
+            }
+        }
+    }
+
+    public string AssistantAvailabilityMessage => IsAssistantAvailable
+        ? "Ollama est disponible sur cet appareil."
+        : "IA indisponible — le tableau de bord reste fonctionnel.";
+
+    public bool IsDashboardLoading
+    {
+        get => _isDashboardLoading;
+        private set => SetProperty(ref _isDashboardLoading, value);
+    }
 
     public BusListItem? SelectedBus
     {
@@ -332,10 +409,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsLoginVisible));
             OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CanManageReservations));
+            OnPropertyChanged(nameof(CanSellTickets));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = string.Empty;
             await LoadFleetAsync(cancellationToken);
             await LoadReservationsAsync(cancellationToken);
+            await LoadDashboardAsync(cancellationToken);
+            await RefreshAssistantAvailabilityAsync(cancellationToken);
         }
         catch (Exception exception)
         {
@@ -356,6 +436,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsLoginVisible));
         OnPropertyChanged(nameof(CanManageFleet));
         OnPropertyChanged(nameof(CanManageReservations));
+        OnPropertyChanged(nameof(CanSellTickets));
         OnPropertyChanged(nameof(CurrentUserDisplay));
         StatusMessage = "Session fermée.";
         Buses.Clear();
@@ -365,6 +446,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         SaleDepartures.Clear();
         AvailableSeatNumbers.Clear();
         Reservations.Clear();
+        ClearDashboardData();
     }
 
     public void RecordActivity() => _sessionService.RecordActivity();
@@ -379,6 +461,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsLoginVisible));
             OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CanManageReservations));
+            OnPropertyChanged(nameof(CanSellTickets));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = "Votre session a expiré. Veuillez vous reconnecter.";
             Buses.Clear();
@@ -387,6 +470,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             SaleDepartures.Clear();
             AvailableSeatNumbers.Clear();
             Reservations.Clear();
+            ClearDashboardData();
         }
     }
 
@@ -538,12 +622,19 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (SelectedSaleTravelClassId is not { } travelClassId)
+        {
+            StatusMessage = "Sélectionnez une classe de voyage.";
+            return;
+        }
+
         await RunReservationActionAsync(async service =>
         {
             await service.ReserveAsync(
                 departure.Id,
                 SelectedSeatNumber,
                 PassengerNameInput,
+                travelClassId,
                 cancellationToken);
             PassengerNameInput = string.Empty;
             SelectedSeatNumber = null;
@@ -597,7 +688,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 reservation.SeatNumber,
                 departure.DepartureAt,
                 departure.ArrivalAt,
-                0,
+                reservation.FareAmount,
                 ticketNumber);
             var path = await pdfService.GenerateAsync(ticket, cancellationToken);
             StatusMessage = $"Billet recto-verso généré : {path}";
@@ -612,60 +703,114 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (_dashboardSnapshot is null)
+        {
+            await LoadDashboardAsync(cancellationToken);
+        }
+
+        if (_dashboardSnapshot is null)
+        {
+            AssistantResponse = "Les indicateurs ne sont pas disponibles pour le moment.";
+            return;
+        }
+
         IsAssistantThinking = true;
         try
         {
-            var aggregatePrompt =
-                $"Contexte agrégé de l'agence: " +
-                $"{Buses.Count} bus, {Routes.Count} trajets, {Departures.Count} départs et " +
-                $"{Reservations.Count} réservations sur le départ sélectionné. " +
-                $"Question: {AssistantQuestion.Trim()}";
-
-            using var http = new HttpClient
+            using var scope = _scopeFactory.CreateScope();
+            var assistant = scope.ServiceProvider.GetRequiredService<IAgencyAssistant>();
+            var result = await assistant.AskAsync(AssistantQuestion, _dashboardSnapshot, cancellationToken);
+            AssistantResponse = result.Message;
+            if (result.IsAvailable is { } isAvailable)
             {
-                Timeout = TimeSpan.FromSeconds(12)
-            };
-            using var content = new StringContent(
-                JsonSerializer.Serialize(new
-                {
-                    model = "llama3.2:3b",
-                    prompt = "Répondez brièvement en français. " + aggregatePrompt,
-                    stream = false
-                }),
-                Encoding.UTF8,
-                "application/json");
-
-            using var response = await http.PostAsync(
-                "http://127.0.0.1:11434/api/generate",
-                content,
-                cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                AssistantResponse = "Ollama est inaccessible. Les informations locales restent disponibles.";
-                return;
+                IsAssistantAvailable = isAvailable;
             }
-
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-            AssistantResponse = document.RootElement.TryGetProperty("response", out var answer)
-                ? answer.GetString()?.Trim() ?? "Ollama n'a fourni aucune réponse."
-                : "Ollama n'a fourni aucune réponse exploitable.";
-        }
-        catch (TaskCanceledException)
-        {
-            AssistantResponse = "Ollama ne répond pas assez vite. Mode dégradé activé.";
-        }
-        catch (HttpRequestException)
-        {
-            AssistantResponse = "Ollama est indisponible sur localhost:11434.";
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Le service IA local a échoué.");
+            _logger.LogError(exception, "Le service d'assistance local a échoué.");
             AssistantResponse = "Le service IA est momentanément indisponible.";
+            IsAssistantAvailable = false;
         }
         finally
         {
             IsAssistantThinking = false;
+        }
+    }
+
+    public Task ApplyDashboardFiltersAsync(CancellationToken cancellationToken = default) =>
+        LoadDashboardAsync(cancellationToken);
+
+    private async Task LoadDashboardAsync(CancellationToken cancellationToken)
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        if (IsDashboardLoading)
+        {
+            _dashboardRefreshRequested = true;
+            return;
+        }
+
+        IsDashboardLoading = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IDashboardService>();
+            var snapshot = await service.GetSnapshotAsync(
+                DashboardPeriodDays,
+                SelectedDashboardRouteId,
+                cancellationToken);
+            _dashboardSnapshot = snapshot;
+            _dashboardRevenue = snapshot.Revenue;
+            _departuresToday = snapshot.DeparturesToday;
+            _activeReservationCount = snapshot.ActiveReservationCount;
+            _occupancyPercentage = snapshot.OccupancyPercentage;
+            ReplaceItems(RevenueHistory, snapshot.RevenueHistory);
+            ReplaceItems(TopTravelClasses, snapshot.TopTravelClasses);
+            ReplaceItems(DashboardAnomalies, snapshot.Anomalies);
+            ReplaceItems(DashboardRoutes, snapshot.Routes);
+            OnPropertyChanged(nameof(DashboardRevenueDisplay));
+            OnPropertyChanged(nameof(DeparturesTodayDisplay));
+            OnPropertyChanged(nameof(ActiveReservationCountDisplay));
+            OnPropertyChanged(nameof(OccupancyDisplay));
+            DashboardStatusMessage = string.Empty;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            DashboardStatusMessage = "Votre session ne permet pas de consulter ces indicateurs.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de charger les indicateurs du tableau de bord.");
+            DashboardStatusMessage = "Les indicateurs n'ont pas pu être actualisés. Réessayez.";
+        }
+        finally
+        {
+            IsDashboardLoading = false;
+            if (_dashboardRefreshRequested)
+            {
+                _dashboardRefreshRequested = false;
+                await LoadDashboardAsync(cancellationToken);
+            }
+        }
+    }
+
+    private async Task RefreshAssistantAvailabilityAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var assistant = scope.ServiceProvider.GetRequiredService<IAgencyAssistant>();
+            IsAssistantAvailable = await assistant.IsAvailableAsync(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de vérifier la disponibilité d'Ollama.");
+            IsAssistantAvailable = false;
         }
     }
 
@@ -697,6 +842,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         using var scope = _scopeFactory.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
         ReplaceItems(SaleDepartures, await service.GetDeparturesAsync(cancellationToken));
+        if (CanSellTickets)
+        {
+            ReplaceItems(SaleTravelClasses, await service.GetTravelClassesForSaleAsync(cancellationToken));
+            SelectAvailableTravelClass();
+        }
         if (SelectedSaleDeparture is not null)
         {
             await LoadSelectedDepartureAsync(cancellationToken);
@@ -750,6 +900,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
             await action(service);
             await LoadSelectedDepartureAsync(cancellationToken);
+            await LoadDashboardAsync(cancellationToken);
         }
         catch (ArgumentException)
         {
@@ -807,6 +958,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             var service = scope.ServiceProvider.GetRequiredService<IFleetManagementService>();
             await action(service);
             await LoadFleetAsync(cancellationToken);
+            await LoadDashboardAsync(cancellationToken);
         }
         catch (ArgumentException)
         {
@@ -848,6 +1000,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             var service = scope.ServiceProvider.GetRequiredService<ITravelClassManagementService>();
             await action(service);
             ReplaceItems(TravelClasses, await service.GetTravelClassesAsync(cancellationToken));
+            if (CanSellTickets)
+            {
+                using var reservationScope = _scopeFactory.CreateScope();
+                var reservationService = reservationScope.ServiceProvider.GetRequiredService<IReservationService>();
+                ReplaceItems(SaleTravelClasses, await reservationService.GetTravelClassesForSaleAsync(cancellationToken));
+                SelectAvailableTravelClass();
+            }
         }
         catch (ArgumentException)
         {
@@ -893,6 +1052,41 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         foreach (var item in items)
         {
             collection.Add(item);
+        }
+    }
+
+    private void ClearDashboardData()
+    {
+        SaleTravelClasses.Clear();
+        RevenueHistory.Clear();
+        TopTravelClasses.Clear();
+        DashboardAnomalies.Clear();
+        DashboardRoutes.Clear();
+        _dashboardSnapshot = null;
+        _dashboardRevenue = null;
+        _departuresToday = 0;
+        _activeReservationCount = 0;
+        _occupancyPercentage = 0;
+        _selectedDashboardRouteId = null;
+        _selectedSaleTravelClassId = null;
+        AssistantQuestion = string.Empty;
+        AssistantResponse = "Demandez à l'assistant des informations agrégées sur les départs, le remplissage ou les revenus.";
+        DashboardStatusMessage = string.Empty;
+        IsAssistantAvailable = false;
+        OnPropertyChanged(nameof(SelectedDashboardRouteId));
+        OnPropertyChanged(nameof(SelectedSaleTravelClassId));
+        OnPropertyChanged(nameof(DashboardRevenueDisplay));
+        OnPropertyChanged(nameof(DeparturesTodayDisplay));
+        OnPropertyChanged(nameof(ActiveReservationCountDisplay));
+        OnPropertyChanged(nameof(OccupancyDisplay));
+    }
+
+    private void SelectAvailableTravelClass()
+    {
+        if (SelectedSaleTravelClassId is not { } selectedId
+            || SaleTravelClasses.All(travelClass => travelClass.Id != selectedId))
+        {
+            SelectedSaleTravelClassId = SaleTravelClasses.FirstOrDefault()?.Id;
         }
     }
 

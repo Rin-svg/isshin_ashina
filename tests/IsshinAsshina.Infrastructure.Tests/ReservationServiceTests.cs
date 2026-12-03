@@ -40,6 +40,29 @@ public sealed class ReservationServiceTests
     }
 
     [Fact]
+    public async Task ReserveAsync_StoresTheSelectedTravelClassAndFareSnapshot()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var travelClass = new TravelClass("Confort", 8500m);
+        fixture.Context.TravelClasses.Add(travelClass);
+        await fixture.Context.SaveChangesAsync();
+
+        var reservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A03",
+            "Voyageur",
+            travelClass.Id);
+        var reservation = await fixture.Context.Reservations
+            .SingleAsync(candidate => candidate.Id == reservationId);
+
+        Assert.Equal("Confort", reservation.TravelClassName);
+        Assert.Equal(8500m, reservation.FareAmount);
+        Assert.Equal(new TravelClassListItem(travelClass.Id, "Confort", 8500m),
+            Assert.Single(await fixture.Service.GetTravelClassesForSaleAsync()));
+    }
+
+    [Fact]
     public async Task ReservationLifecycle_AllowsPaidBoardingAndCancelledSeats()
     {
         await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
@@ -47,9 +70,12 @@ public sealed class ReservationServiceTests
         var reservationId = await fixture.Service.ReserveAsync(departure.Id, "A02", "Voyageur");
 
         await fixture.Service.MarkPaidAsync(reservationId);
+        var reservation = await fixture.Context.Reservations.SingleAsync(candidate => candidate.Id == reservationId);
+        Assert.Equal(fixture.Clock.GetUtcNow(), reservation.PaidAtUtc);
+
         await fixture.Service.CancelAsync(reservationId);
 
-        var reservation = await fixture.Context.Reservations.SingleAsync(candidate => candidate.Id == reservationId);
+        reservation = await fixture.Context.Reservations.SingleAsync(candidate => candidate.Id == reservationId);
         Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
 
         var available = await fixture.Service.GetAvailableSeatNumbersAsync(departure.Id);
