@@ -97,24 +97,24 @@ Les décisions et règles métier détaillées sont documentées dans [`docs/sch
 
 ### Matrice des responsabilités par fonctionnalité
 
-`R` = réalise · `C` = consulté · `V` = valide (relecture) · case vide = non impliqué. Chaque ligne indique un relecteur principal, conformément à la relecture croisée en anneau décrite ci-dessus.
+`R` = réalise · `C` = consulté avant arbitrage · `V` = valide (relecture) · case vide = non impliqué. Le responsable `R` sollicite les personnes marquées `C`, prend en compte leur retour et résume l'arbitrage dans la PR; `C` ne signifie pas une responsabilité de réalisation. Chaque ligne indique un relecteur principal, conformément à la relecture croisée en anneau décrite ci-dessus.
 
 | Fonctionnalité | M1 | M2 | M3 | M4 | M5 |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Gestion de la flotte (bus, état, maintenance) | **R** | C | | R (écran) | V |
+| Gestion de la flotte (bus, état, maintenance) | **R** | C (rôles et accès) | | R (écran) | V |
 | Classes de voyage et tarification | R (données) | V | **R** (calcul) | R (écran) | |
-| Horaires, trajets, départs, affectation bus | **R** | | C | R (écran) | V |
-| Coordonnées GPS et liens d'itinéraire Google Maps | **R** (données) | | C | R (écran) | V |
+| Horaires, trajets, départs, affectation bus | **R** | | C (impact sur réservations et billets) | R (écran) | V |
+| Coordonnées GPS et liens d'itinéraire Google Maps | **R** (données) | | C (impact sur le parcours de réservation) | R (écran) | V |
 | Attribution des places (concurrence) | R (schéma) | V | **R** | R (écran + 3D) | |
 | Catégories de billets et franchises bagages | R (données) | V | **R** (tarification) | R (écran) | |
 | Billets 200 × 82 mm, QR, validation | V | **R** (signature) | **R** | R (aperçu) | |
 | Factures PDF et envoi par courriel (SMTP) | | V (sécurité SMTP) | **R** (service) | R (écran) | |
 | Authentification, rôles et audit | V | **R** | | R (écran connexion) | |
 | Dashboard et graphiques | | | | V (coque) | **R** |
-| IA locale Ollama | | C (protection) | | V | **R** |
+| IA locale Ollama | | C (confidentialité et données transmises) | | V | **R** |
 | Interface animée, splash, 3D | | | V | **R** | |
 | Fidélité | | V | **R** | R (écran) | |
-| Alertes intelligentes | C | | | V (affichage) | **R** |
+| Alertes intelligentes | C (fiabilité et définition des données métier) | | | V (affichage) | **R** |
 | Rapports automatiques | **R** | | | R (écran) | V (données) |
 
 ---
