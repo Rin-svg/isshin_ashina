@@ -13,9 +13,12 @@ Des tests de régression vérifient le comportement concurrent de validation de 
 
 ## Résultats et limites
 
+- Chaque entrée d'audit porte maintenant un HMAC-SHA-256 calculé avec une clé distincte de la base et protégée par DPAPI `CurrentUser`. Au démarrage, la chaîne SHA-256 et chaque HMAC sont vérifiés; une signature absente ou invalide bloque l'initialisation au lieu d'être réparée silencieusement. Lors de la migration, l'historique existant est d'abord vérifié avec la chaîne déjà présente, puis authentifié une seule fois; une chaîne historique invalide bloque la migration.
+- Après ce durcissement, le build Release passe avec `-warnaserror` et les 116 tests Core, Infrastructure et App passent. Un test couvre la migration et l'authentification de l'historique existant ainsi que le rejet d'une chaîne recalculée ou d'une signature retirée.
 - L'audit ciblé initial n'a identifié aucun autre problème exploitable dans les domaines examinés.
 - Aucun package NuGet vulnérable n'a été signalé par `dotnet list package --vulnerable --include-transitive` lors de la vérification du 3 décembre 2026.
-- Le journal d'audit demeure dans la même base SQLite que les données métier. Une personne pouvant modifier la base entière peut réécrire les entrées et recalculer la chaîne; une ancre externe ou une signature protégée serait nécessaire pour couvrir ce scénario.
+- La clé DPAPI est séparée du fichier SQLite, ce qui empêche une modification de la seule base de recalculer les HMAC. La migration initiale fait confiance à la validité de la chaîne historique SHA-256 : une réécriture antérieure à cette première authentification ne peut pas être détectée rétrospectivement.
+- La base et la clé sont sous le même profil Windows. Un attaquant exécutant du code sous ce même compte peut accéder à DPAPI, et la suppression ou le rollback complet de l'historique n'est pas détecté sans ancre hors du profil (service distant ou stockage administré séparément). La protection vise donc la falsification de la base seule, pas une compromission du compte local ou l'anti-rollback.
 - La vérification complète de toutes les entrées, la configuration SMTP réelle, l'installation sur machine vierge et les essais avec le matériel QR cible demeurent des travaux de validation distincts.
 
 Ce rapport décrit un audit de code et ses corrections; il ne constitue ni une certification ni une garantie de sécurité absolue.

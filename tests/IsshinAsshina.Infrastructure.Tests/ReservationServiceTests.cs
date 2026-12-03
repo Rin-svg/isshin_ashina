@@ -172,7 +172,8 @@ public sealed class ReservationServiceTests
         Assert.True(await new AuditTrailService(
             fixture.Context,
             fixture.Session,
-            fixture.Clock).VerifyIntegrityAsync());
+            fixture.Clock,
+            new TestAuditIntegrityKey()).VerifyIntegrityAsync());
     }
 
     [Fact]
@@ -243,7 +244,11 @@ public sealed class ReservationServiceTests
         var concurrentService = new ReservationService(
             concurrentContext,
             concurrentAuthorization,
-            new AuditTrailService(concurrentContext, fixture.Session, fixture.Clock),
+            new AuditTrailService(
+                concurrentContext,
+                fixture.Session,
+                fixture.Clock,
+                new TestAuditIntegrityKey()),
             new LoyaltyService(concurrentContext, concurrentAuthorization),
             fixture.Signer,
             fixture.Clock);
@@ -265,7 +270,8 @@ public sealed class ReservationServiceTests
         Assert.True(await new AuditTrailService(
             fixture.Context,
             fixture.Session,
-            fixture.Clock).VerifyIntegrityAsync());
+            fixture.Clock,
+            new TestAuditIntegrityKey()).VerifyIntegrityAsync());
     }
 
     [Fact]
@@ -323,7 +329,8 @@ public sealed class ReservationServiceTests
         var concurrentAuditTrail = new AuditTrailService(
             concurrentContext,
             fixture.Session,
-            fixture.Clock);
+            fixture.Clock,
+            new TestAuditIntegrityKey());
         var concurrentService = new ReservationService(
             concurrentContext,
             concurrentAuthorization,
@@ -407,7 +414,7 @@ public sealed class ReservationServiceTests
         var session = new UserSessionService(clock);
         session.Start(new AuthenticationResult(true, Guid.NewGuid(), "cashier", role));
         var authorization = new AuthorizationService(session);
-        var auditTrail = new AuditTrailService(context, session, clock);
+        var auditTrail = new AuditTrailService(context, session, clock, new TestAuditIntegrityKey());
         var signer = new HmacTicketSignatureService(Enumerable.Range(0, 32).Select(value => (byte)value).ToArray());
         var service = new ReservationService(
             context,

@@ -1,10 +1,11 @@
 using IsshinAsshina.Core.Domain;
+using IsshinAsshina.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure.Persistence;
 
-public sealed class DatabaseInitializer(IsshinDbContext context)
+public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrityKey auditIntegrityKey)
 {
     private static readonly (string Registration, int Capacity)[] SampleBuses =
     [
@@ -38,6 +39,7 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         await context.Database.MigrateAsync(cancellationToken);
+        await InitializeAuditIntegrityAsync(cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await ProtectLegacyPassengerNamesAsync(cancellationToken);
@@ -113,6 +115,54 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
         }
 
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task InitializeAuditIntegrityAsync(CancellationToken cancellationToken)
+    {
+        var entries = await context.AuditLogEntries
+            .AsNoTracking()
+            .OrderBy(entry => entry.Id)
+            .ToListAsync(cancellationToken);
+        var expectedPreviousHash = AuditLogEntry.GenesisHash;
+        var entriesNeedingMac = new List<AuditLogEntry>();
+
+        foreach (var entry in entries)
+        {
+            if (!string.Equals(entry.PreviousHash, expectedPreviousHash, StringComparison.Ordinal)
+                || !entry.HasValidHash())
+            {
+                throw new AuditIntegrityException("La chaîne historique du journal d'audit est invalide.");
+            }
+
+            if (string.IsNullOrEmpty(entry.IntegrityMac))
+            {
+                if (auditIntegrityKey.IsInitialized)
+                {
+                    throw new AuditIntegrityException("Une signature du journal d'audit est absente.");
+                }
+
+                entriesNeedingMac.Add(entry);
+            }
+            else if (!auditIntegrityKey.VerifyMac(entry.EntryHash, entry.IntegrityMac))
+            {
+                throw new AuditIntegrityException("La signature du journal d'audit est invalide.");
+            }
+
+            expectedPreviousHash = entry.EntryHash;
+        }
+
+        if (!auditIntegrityKey.IsInitialized)
+        {
+            foreach (var entry in entriesNeedingMac)
+            {
+                context.AuditLogEntries.Attach(entry);
+                entry.SetIntegrityMac(auditIntegrityKey.CreateMac(entry.EntryHash));
+                context.Entry(entry).Property(item => item.IntegrityMac).IsModified = true;
+            }
+
+            await context.SaveChangesAsync(cancellationToken);
+            auditIntegrityKey.MarkInitialized();
+        }
     }
 
     private async Task ProtectLegacyPassengerNamesAsync(CancellationToken cancellationToken)

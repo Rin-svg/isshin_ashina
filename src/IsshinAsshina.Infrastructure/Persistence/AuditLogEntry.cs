@@ -36,6 +36,7 @@ public sealed class AuditLogEntry
     public string EntityId { get; private set; } = string.Empty;
     public string PreviousHash { get; private set; } = string.Empty;
     public string EntryHash { get; private set; } = string.Empty;
+    public string IntegrityMac { get; private set; } = string.Empty;
 
     public static AuditLogEntry Create(
         DateTimeOffset occurredAtUtc,
@@ -62,6 +63,12 @@ public sealed class AuditLogEntry
         return CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(EntryHash),
             Encoding.ASCII.GetBytes(expectedHash));
+    }
+
+    internal void SetIntegrityMac(string integrityMac)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(integrityMac);
+        IntegrityMac = integrityMac;
     }
 
     private string CalculateHash()

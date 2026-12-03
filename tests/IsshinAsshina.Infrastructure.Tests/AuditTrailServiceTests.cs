@@ -21,7 +21,8 @@ public sealed class AuditTrailServiceTests
         var session = new UserSessionService(clock);
         var actorId = Guid.NewGuid();
         session.Start(new AuthenticationResult(true, actorId, "admin", UserRole.Administrator));
-        var auditTrail = new AuditTrailService(context, session, clock);
+        using var integrityKey = new TestAuditIntegrityKey();
+        var auditTrail = new AuditTrailService(context, session, clock, integrityKey);
 
         await auditTrail.AppendAsync("reservation.created", "Reservation", Guid.NewGuid().ToString("N"));
         await auditTrail.AppendAsync("reservation.paid", "Reservation", Guid.NewGuid().ToString("N"));
@@ -50,10 +51,61 @@ public sealed class AuditTrailServiceTests
         var auditTrail = new AuditTrailService(
             context,
             new UserSessionService(TimeProvider.System),
-            TimeProvider.System);
+            TimeProvider.System,
+            new TestAuditIntegrityKey());
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => auditTrail.AppendAsync(new string('a', 81), "User", "1"));
+    }
+
+    [Fact]
+    public async Task DatabaseInitializer_SignsLegacyAuditChainAndRejectsChangedSignature()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var context = new IsshinDbContext(
+            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options,
+            TestPassengerDataProtector.Instance);
+        await context.Database.MigrateAsync("20261204000000_AddAuditTrail");
+
+        var occurredAt = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero);
+        var legacyEntry = AuditLogEntry.Create(
+            occurredAt,
+            null,
+            "reservation.created",
+            "Reservation",
+            "legacy-1",
+            AuditLogEntry.GenesisHash);
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO \"AuditLogEntries\" (\"OccurredAtUtc\", \"ActorUserId\", \"Action\", \"EntityType\", \"EntityId\", \"PreviousHash\", \"EntryHash\") VALUES ({occurredAt}, {null}, {legacyEntry.Action}, {legacyEntry.EntityType}, {legacyEntry.EntityId}, {legacyEntry.PreviousHash}, {legacyEntry.EntryHash})");
+
+        using var integrityKey = new TestAuditIntegrityKey();
+        await new DatabaseInitializer(context, integrityKey).InitializeAsync();
+
+        Assert.True(integrityKey.IsInitialized);
+        Assert.True(await new AuditTrailService(
+            context,
+            new UserSessionService(TimeProvider.System),
+            TimeProvider.System,
+            integrityKey).VerifyIntegrityAsync());
+
+        var forgedLegacyHash = AuditLogEntry.Create(
+            occurredAt,
+            null,
+            "reservation.altered",
+            "Reservation",
+            "legacy-1",
+            AuditLogEntry.GenesisHash).EntryHash;
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE \"AuditLogEntries\" SET \"Action\" = { "reservation.altered" }, \"EntryHash\" = {forgedLegacyHash}");
+
+        await Assert.ThrowsAsync<AuditIntegrityException>(
+            () => new DatabaseInitializer(context, integrityKey).InitializeAsync());
+
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE \"AuditLogEntries\" SET \"Action\" = {legacyEntry.Action}, \"EntryHash\" = {legacyEntry.EntryHash}, \"IntegrityMac\" = ''");
+        await Assert.ThrowsAsync<AuditIntegrityException>(
+            () => new DatabaseInitializer(context, integrityKey).InitializeAsync());
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

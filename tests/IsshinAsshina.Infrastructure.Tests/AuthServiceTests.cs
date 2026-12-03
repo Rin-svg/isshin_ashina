@@ -28,7 +28,8 @@ public sealed class AuthServiceTests
         Assert.True(await new AuditTrailService(
             context,
             new UserSessionService(TimeProvider.System),
-            TimeProvider.System).VerifyIntegrityAsync());
+            TimeProvider.System,
+            new TestAuditIntegrityKey()).VerifyIntegrityAsync());
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public sealed class AuthServiceTests
         TimeProvider timeProvider)
     {
         var session = new UserSessionService(timeProvider);
-        var auditTrail = new AuditTrailService(context, session, timeProvider);
+        var auditTrail = new AuditTrailService(context, session, timeProvider, new TestAuditIntegrityKey());
         return new AuthService(context, hasher, timeProvider, auditTrail);
     }
 

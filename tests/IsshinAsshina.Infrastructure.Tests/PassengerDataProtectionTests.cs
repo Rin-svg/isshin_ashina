@@ -41,7 +41,8 @@ public sealed class PassengerDataProtectionTests
         await context.Database.ExecuteSqlInterpolatedAsync(
             $"UPDATE \"Reservations\" SET \"PassengerName\" = {"Ancien passager"} WHERE \"Id\" = {reservation.Id}");
 
-        await new DatabaseInitializer(context).InitializeAsync();
+        using var integrityKey = new TestAuditIntegrityKey();
+        await new DatabaseInitializer(context, integrityKey).InitializeAsync();
 
         var storedName = await context.Database
             .SqlQueryRaw<string>(
