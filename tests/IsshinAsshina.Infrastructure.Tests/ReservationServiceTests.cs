@@ -19,6 +19,34 @@ public sealed class ReservationServiceTests
     }
 
     [Fact]
+    public async Task GetDeparturesAsync_ReturnsSeatCapacityAndOrdersDepartures()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var firstBus = new Bus("AA-100-AA", 40);
+        var secondBus = new Bus("AA-200-AA", 32);
+        var route = new Route("Abidjan", "Bouaké", 120);
+        var earlierDeparture = new Departure(
+            route.Id,
+            firstBus.Id,
+            fixture.Clock.GetUtcNow().AddHours(1),
+            fixture.Clock.GetUtcNow().AddHours(3));
+        var laterDeparture = new Departure(
+            route.Id,
+            secondBus.Id,
+            fixture.Clock.GetUtcNow().AddHours(4),
+            fixture.Clock.GetUtcNow().AddHours(6));
+        fixture.Context.AddRange(firstBus, secondBus, route, laterDeparture, earlierDeparture);
+        await fixture.Context.SaveChangesAsync();
+
+        var departures = await fixture.Service.GetDeparturesAsync();
+
+        Assert.Equal(
+            new[] { earlierDeparture.Id, laterDeparture.Id },
+            departures.Select(departure => departure.Id));
+        Assert.Equal(new[] { 40, 32 }, departures.Select(departure => departure.SeatCapacity));
+    }
+
+    [Fact]
     public async Task ReserveAsync_ReturnsAvailableSeatsAndRejectsDuplicateSeat()
     {
         await using var fixture = await CreateFixtureAsync(UserRole.Cashier);

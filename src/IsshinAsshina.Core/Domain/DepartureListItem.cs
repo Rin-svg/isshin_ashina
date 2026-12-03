@@ -8,7 +8,8 @@ public sealed record DepartureListItem(
     string Origin,
     string Destination,
     DateTimeOffset DepartureAt,
-    DateTimeOffset ArrivalAt)
+    DateTimeOffset ArrivalAt,
+    int SeatCapacity)
 {
     public string DisplayName =>
         $"{DepartureAt.ToLocalTime():yyyy-MM-dd HH:mm} — {BusRegistration} — {Origin} → {Destination}";
