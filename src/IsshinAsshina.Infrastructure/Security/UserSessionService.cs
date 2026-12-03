@@ -6,6 +6,7 @@ namespace IsshinAsshina.Infrastructure.Security;
 public sealed class UserSessionService : IUserSessionService
 {
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(20);
+    private static readonly TimeSpan AbsoluteTimeout = TimeSpan.FromHours(8);
     private readonly object _sync = new();
     private readonly TimeProvider _timeProvider;
     private UserSession? _current;
@@ -42,7 +43,14 @@ public sealed class UserSessionService : IUserSessionService
         lock (_sync)
         {
             var now = _timeProvider.GetUtcNow();
-            _current = new UserSession(userId, authenticationResult.Username, role, now, now, now.Add(IdleTimeout));
+            _current = new UserSession(
+                userId,
+                authenticationResult.Username,
+                role,
+                now,
+                now,
+                now.Add(IdleTimeout),
+                now.Add(AbsoluteTimeout));
         }
     }
 
@@ -69,7 +77,8 @@ public sealed class UserSessionService : IUserSessionService
 
     private void ExpireIfIdle(DateTimeOffset now)
     {
-        if (_current is { } current && now >= current.ExpiresAt)
+        if (_current is { } current
+            && (now >= current.ExpiresAt || now >= current.AbsoluteExpiresAt))
         {
             _current = null;
         }

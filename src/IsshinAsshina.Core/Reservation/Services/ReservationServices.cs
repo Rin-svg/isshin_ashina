@@ -1,9 +1,10 @@
 using System;
 
-namespace IsshinAsshina.Core.Reservations.Services;
+namespace IsshinAsshina.Core.Reservation.Services;
 
-using IsshinAsshina.Core.Reservations.Abstractions;
-using IsshinAsshina.Core.Reservations.Domain;
+using IsshinAsshina.Core.Reservation.Abstraction;
+using IsshinAsshina.Core.Reservation.Domain;
+using ReservationEntity = IsshinAsshina.Core.Reservation.Domain.Reservation;
 
 public class ReservationService
 {
@@ -14,15 +15,15 @@ public class ReservationService
         _repository = repository;
     }
 
-    public async Task<Reservation?> GetByIdAsync(int id)
+    public async Task<ReservationEntity?> GetByIdAsync(int id)
         => await _repository.GetByIdAsync(id);
 
-    public async Task<IEnumerable<Reservation>> GetAllAsync()
+    public async Task<IEnumerable<ReservationEntity>> GetAllAsync()
         => await _repository.GetAllAsync();
 
-    public async Task<Reservation> CreateAsync(int clientId, int trajetId, int nombrePlaces, decimal prixTotal)
+    public async Task<ReservationEntity> CreateAsync(int clientId, int trajetId, int nombrePlaces, decimal prixTotal)
     {
-        var reservation = new Reservation
+        var reservation = new ReservationEntity
         {
             ClientId = clientId,
             TrajetId = trajetId,
@@ -35,7 +36,7 @@ public class ReservationService
         return await _repository.AddAsync(reservation);
     }
 
-    public async Task UpdateAsync(Reservation reservation)
+    public async Task UpdateAsync(ReservationEntity reservation)
         => await _repository.UpdateAsync(reservation);
 
     public async Task DeleteAsync(int id)
@@ -58,5 +59,4 @@ public class ReservationService
         reservation.Statut = "Annulée";
         await _repository.UpdateAsync(reservation);
     }
-}
 }

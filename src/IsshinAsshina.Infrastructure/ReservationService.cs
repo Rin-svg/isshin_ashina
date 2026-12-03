@@ -2,22 +2,23 @@ using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure;
 
 public sealed class ReservationService : IReservationService
 {
     private readonly IsshinDbContext _context;
-    private readonly IUserSessionService _sessionService;
+    private readonly IAuthorizationService _authorizationService;
     private readonly TimeProvider _timeProvider;
 
     public ReservationService(
         IsshinDbContext context,
-        IUserSessionService sessionService,
+        IAuthorizationService authorizationService,
         TimeProvider timeProvider)
     {
         _context = context;
-        _sessionService = sessionService;
+        _authorizationService = authorizationService;
         _timeProvider = timeProvider;
     }
 
@@ -84,7 +85,23 @@ public sealed class ReservationService : IReservationService
                 reservation.SeatNumber,
                 reservation.PassengerName,
                 reservation.Status,
-                reservation.CreatedAt))
+                reservation.CreatedAt,
+                reservation.TravelClassName,
+                reservation.FareAmount))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<TravelClassListItem>> GetTravelClassesForSaleAsync(
+        CancellationToken cancellationToken = default)
+    {
+        RequireRole(UserRole.Administrator, UserRole.Cashier);
+        return await _context.TravelClasses
+            .AsNoTracking()
+            .OrderBy(travelClass => travelClass.Name)
+            .Select(travelClass => new TravelClassListItem(
+                travelClass.Id,
+                travelClass.Name,
+                travelClass.BaseFare))
             .ToListAsync(cancellationToken);
     }
 
@@ -93,6 +110,41 @@ public sealed class ReservationService : IReservationService
         string seatNumber,
         string passengerName,
         CancellationToken cancellationToken = default)
+    {
+        return await ReserveAsyncCore(
+            departureId,
+            seatNumber,
+            passengerName,
+            null,
+            cancellationToken);
+    }
+
+    public async Task<Guid> ReserveAsync(
+        Guid departureId,
+        string seatNumber,
+        string passengerName,
+        Guid travelClassId,
+        CancellationToken cancellationToken = default)
+    {
+        if (travelClassId == Guid.Empty)
+        {
+            throw new ArgumentException("Sélectionnez une classe de voyage.", nameof(travelClassId));
+        }
+
+        return await ReserveAsyncCore(
+            departureId,
+            seatNumber,
+            passengerName,
+            travelClassId,
+            cancellationToken);
+    }
+
+    private async Task<Guid> ReserveAsyncCore(
+        Guid departureId,
+        string seatNumber,
+        string passengerName,
+        Guid? travelClassId,
+        CancellationToken cancellationToken)
     {
         RequireRole(UserRole.Administrator, UserRole.Cashier);
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
@@ -131,11 +183,19 @@ public sealed class ReservationService : IReservationService
             throw new InvalidOperationException("Ce siège vient d'être réservé.");
         }
 
-        var reservation = new Reservation(
+        var travelClass = travelClassId is { } selectedClassId
+            ? await _context.TravelClasses
+                .AsNoTracking()
+                .SingleOrDefaultAsync(candidate => candidate.Id == selectedClassId, cancellationToken)
+                ?? throw new KeyNotFoundException("La classe de voyage demandée n'existe pas.")
+            : null;
+        var reservation = new ReservationEntity(
             departureId,
             normalizedSeatNumber,
             passengerName,
-            _timeProvider.GetUtcNow());
+            _timeProvider.GetUtcNow(),
+            travelClass?.Name ?? "Non renseignée",
+            travelClass?.BaseFare ?? 0);
         _context.Reservations.Add(reservation);
 
         try
@@ -160,7 +220,7 @@ public sealed class ReservationService : IReservationService
     {
         RequireRole(UserRole.Administrator, UserRole.Cashier);
         var reservation = await GetReservationAsync(reservationId, cancellationToken);
-        reservation.MarkPaid();
+        reservation.MarkPaid(_timeProvider.GetUtcNow());
         await _context.SaveChangesAsync(cancellationToken);
     }
 
@@ -199,7 +259,7 @@ public sealed class ReservationService : IReservationService
             ?? throw new KeyNotFoundException("Le départ demandé n'existe pas.");
     }
 
-    private async Task<Reservation> GetReservationAsync(
+    private async Task<ReservationEntity> GetReservationAsync(
         Guid reservationId,
         CancellationToken cancellationToken)
     {
@@ -210,11 +270,7 @@ public sealed class ReservationService : IReservationService
 
     private void RequireRole(params UserRole[] allowedRoles)
     {
-        var role = _sessionService.Current?.Role;
-        if (role is null || !allowedRoles.Contains(role.Value))
-        {
-            throw new UnauthorizedAccessException("Cette opération n'est pas autorisée pour votre rôle.");
-        }
+        _authorizationService.RequireRole(allowedRoles);
     }
 
     private static string NormalizeSeatNumber(string seatNumber)

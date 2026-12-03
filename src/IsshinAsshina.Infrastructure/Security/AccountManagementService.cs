@@ -1,0 +1,58 @@
+using System.Text;
+using IsshinAsshina.Core.Abstractions;
+using IsshinAsshina.Core.Domain;
+using IsshinAsshina.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace IsshinAsshina.Infrastructure.Security;
+
+public sealed class AccountManagementService(
+    IsshinDbContext context,
+    IUserPasswordHasher passwordHasher,
+    IUserSessionService sessionService) : IAccountManagementService
+{
+    public async Task<bool> CreateAsync(
+        string username,
+        string password,
+        UserRole role,
+        CancellationToken cancellationToken = default)
+    {
+        if (sessionService.Current?.Role != UserRole.Administrator)
+        {
+            return false;
+        }
+
+        if (role is not (UserRole.Administrator or UserRole.Cashier or UserRole.Controller))
+        {
+            throw new ArgumentOutOfRangeException(nameof(role));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(username);
+        ArgumentNullException.ThrowIfNull(password);
+
+        var normalizedUsername = username.Trim();
+        if (normalizedUsername.Length is 0 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(username));
+        }
+
+        if (password.Length < 12 || Encoding.UTF8.GetByteCount(password) > 1024)
+        {
+            throw new ArgumentOutOfRangeException(nameof(password));
+        }
+
+        if (await context.Users.AnyAsync(
+                user => user.Username == normalizedUsername,
+                cancellationToken))
+        {
+            return false;
+        }
+
+        context.Users.Add(new UserAccount(
+            normalizedUsername,
+            passwordHasher.Hash(password),
+            role));
+        await context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}

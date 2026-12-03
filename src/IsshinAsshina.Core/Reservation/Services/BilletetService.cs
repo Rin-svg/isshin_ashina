@@ -1,8 +1,8 @@
 using System;
-namespace IsshinAsshina.Core.Reservations.Services;
+namespace IsshinAsshina.Core.Reservation.Services;
 
-using IsshinAsshina.Core.Reservations.Abstractions;
-using IsshinAsshina.Core.Reservations.Domain;
+using IsshinAsshina.Core.Reservation.Abstraction;
+using IsshinAsshina.Core.Reservation.Domain;
 
 public class BilletService
 {

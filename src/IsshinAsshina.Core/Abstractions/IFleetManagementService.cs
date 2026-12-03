@@ -20,6 +20,11 @@ public interface IFleetManagementService
         BusStatus status,
         CancellationToken cancellationToken = default);
 
+    Task SetBusMaintenanceDueAsync(
+        Guid busId,
+        DateTimeOffset? maintenanceDueAtUtc,
+        CancellationToken cancellationToken = default);
+
     Task<Guid> AddRouteAsync(
         string origin,
         string destination,

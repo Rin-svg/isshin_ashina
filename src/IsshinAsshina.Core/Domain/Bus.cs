@@ -20,6 +20,7 @@ public sealed class Bus
     public string Registration { get; private set; } = string.Empty;
     public int SeatCapacity { get; private set; }
     public BusStatus Status { get; private set; }
+    public DateTimeOffset? MaintenanceDueAtUtc { get; private set; }
 
     public void SetStatus(BusStatus status)
     {
@@ -29,6 +30,16 @@ public sealed class Bus
         }
 
         Status = status;
+    }
+
+    public void SetMaintenanceDueAt(DateTimeOffset? maintenanceDueAtUtc)
+    {
+        if (maintenanceDueAtUtc is { } dueAtUtc && dueAtUtc.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("La date de maintenance doit être fournie en UTC.", nameof(maintenanceDueAtUtc));
+        }
+
+        MaintenanceDueAtUtc = maintenanceDueAtUtc;
     }
 
     private static string ValidateRegistration(string registration)
