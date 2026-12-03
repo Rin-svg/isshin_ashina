@@ -97,22 +97,25 @@ Les décisions et règles métier détaillées sont documentées dans [`docs/sch
 
 ### Matrice des responsabilités par fonctionnalité
 
-`R` = réalise · `C` = consulté · `V` = valide (relecture)
+`R` = réalise · `C` = consulté · `V` = valide (relecture) · case vide = non impliqué. Chaque ligne indique un relecteur principal, conformément à la relecture croisée en anneau décrite ci-dessus.
 
 | Fonctionnalité | M1 | M2 | M3 | M4 | M5 |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Gestion de la flotte (bus, état, maintenance) | **R** | C | | R (écran) | |
-| Classes de voyage et tarification | R (données) | | **R** (calcul) | R (écran) | |
-| Horaires, trajets, départs, affectation bus | **R** | | C | R (écran) | |
-| Attribution des places (concurrence) | R (schéma) | C | **R** | R (écran + 3D) | |
-| Billets 200 × 82 mm, QR, validation | | **R** (signature) | **R** | R (aperçu) | |
-| Authentification, rôles, audit | C | **R** | | R (écran connexion) | |
-| Dashboard et graphiques | | | | R (coque) | **R** |
-| IA locale Ollama | | C (protection) | | R (panneau) | **R** |
-| Interface animée, splash, 3D | | | | **R** | |
-| Fidélité | | | **R** | R (écran) | |
-| Alertes intelligentes | C | | | R (affichage) | **R** |
-| Rapports automatiques | **R** | | | R (écran) | C (données) |
+| Gestion de la flotte (bus, état, maintenance) | **R** | C | | R (écran) | V |
+| Classes de voyage et tarification | R (données) | V | **R** (calcul) | R (écran) | |
+| Horaires, trajets, départs, affectation bus | **R** | | C | R (écran) | V |
+| Coordonnées GPS et liens d'itinéraire Google Maps | **R** (données) | | C | R (écran) | V |
+| Attribution des places (concurrence) | R (schéma) | V | **R** | R (écran + 3D) | |
+| Catégories de billets et franchises bagages | R (données) | V | **R** (tarification) | R (écran) | |
+| Billets 200 × 82 mm, QR, validation | V | **R** (signature) | **R** | R (aperçu) | |
+| Factures PDF et envoi par courriel (SMTP) | | V (sécurité SMTP) | **R** (service) | R (écran) | |
+| Authentification, rôles et audit | V | **R** | | R (écran connexion) | |
+| Dashboard et graphiques | | | | V (coque) | **R** |
+| IA locale Ollama | | C (protection) | | V | **R** |
+| Interface animée, splash, 3D | | | V | **R** | |
+| Fidélité | | V | **R** | R (écran) | |
+| Alertes intelligentes | C | | | V (affichage) | **R** |
+| Rapports automatiques | **R** | | | R (écran) | V (données) |
 
 ---
 
