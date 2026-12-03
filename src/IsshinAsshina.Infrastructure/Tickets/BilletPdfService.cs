@@ -53,7 +53,7 @@ public sealed class BilletPdfService : IBilletPdfService
             {
                 page.Size(new PageSize(80, 180, Unit.Millimetre));
                 page.Margin(5, Unit.Millimetre);
-                page.DefaultTextStyle(style => style.FontSize(8).FontFamily(Fonts.Arial));
+                page.DefaultTextStyle(style => style.FontSize(8).FontFamily("Arial"));
                 page.Content().Column(column =>
                 {
                     column.Item().Element(container => RenderTicketHeader(container, "BILLET ISSHIN ASSHINA"));
@@ -105,7 +105,7 @@ public sealed class BilletPdfService : IBilletPdfService
             {
                 page.Size(new PageSize(80, 180, Unit.Millimetre));
                 page.Margin(5, Unit.Millimetre);
-                page.DefaultTextStyle(style => style.FontSize(8).FontFamily(Fonts.Arial));
+                page.DefaultTextStyle(style => style.FontSize(8).FontFamily("Arial"));
                 page.Content().Column(column =>
                 {
                     column.Item().Element(container => RenderTicketHeader(container, "VERSO — ISSHIN ASSHINA"));

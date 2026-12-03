@@ -3,15 +3,19 @@ using System.Windows;
 using IsshinAsshina.App.ViewModels;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Services;
-using IsshinAsshina.Infrastructure.Persistence;
-using IsshinAsshina.Infrastructure.Security;
+using IsshinAsshina.Core.Reservations.Abstractions;
+using IsshinAsshina.Core.Reservations.Services;
 using IsshinAsshina.Infrastructure;
+using IsshinAsshina.Infrastructure.Persistence;
+using IsshinAsshina.Infrastructure.Reservations.Persistence;
+using IsshinAsshina.Infrastructure.Security;
 using IsshinAsshina.Infrastructure.Tickets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ReservationService = IsshinAsshina.Infrastructure.ReservationService;
 
 namespace IsshinAsshina.App;
 
@@ -23,6 +27,13 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ShutdownMode = ShutdownMode.OnExplicitShutdown; // évite la fermeture à la fin du splash
+
+        var splash = new Views.SplashWindow();
+        var splashFinished = new TaskCompletionSource();
+        splash.Finished += () => splashFinished.TrySetResult();
+        splash.Closed += (_, _) => splashFinished.TrySetResult();
+        splash.Show();
 
         try
         {
@@ -51,6 +62,8 @@ public partial class App : Application
                     services.AddScoped<IReservationService, ReservationService>();
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
                     services.AddSingleton<ITarificationService, TarificationService>();
+                    services.AddSingleton<IBilletRepository>(_ => new BilletRepository(Path.Combine(dataDirectory, "Reservations")));
+                    services.AddSingleton<BilletService>();
                     services.AddTransient<MainWindowViewModel>();
                     services.AddTransient<MainWindow>();
                 })
@@ -67,13 +80,18 @@ public partial class App : Application
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             await window.InitializeAsync();
+
+            await splashFinished.Task;
+
             MainWindow = window;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             window.Show();
+            splash.Close();
         }
         catch (Exception exception)
         {
             _logger?.LogCritical(exception, "L'application n'a pas pu démarrer.");
+            splash.Close();
             MessageBox.Show(
                 "Isshin Asshina n'a pas pu démarrer. Vérifiez les permissions du dossier de données. Si le problème persiste, contactez l'administrateur.",
                 "Erreur de démarrage",
@@ -92,21 +110,5 @@ public partial class App : Application
         }
 
         base.OnExit(e);
-    }
-    protected override void OnStartup(StartupEventArgs e)
-    {
-        base.OnStartup(e);
-        ShutdownMode = ShutdownMode.OnExplicitShutdown; // évite la fermeture à la fin du splash
-
-        var splash = new Views.SplashWindow();
-        splash.Finished += () =>
-        {
-            var main = new MainWindow();
-            MainWindow = main;
-            ShutdownMode = ShutdownMode.OnMainWindowClose;
-            main.Show();
-            splash.Close();
-        };
-        splash.Show();
     }
 }

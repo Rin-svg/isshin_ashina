@@ -1,5 +1,5 @@
 using System;
-namespace IsshinAsshina.Core.Reservation.Domain;
+namespace IsshinAsshina.Core.Reservations.Domain;
 
 public class Billet
 {
