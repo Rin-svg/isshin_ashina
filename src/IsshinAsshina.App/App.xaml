@@ -3,5 +3,40 @@
     <ResourceDictionary.MergedDictionaries>
       <ResourceDictionary Source="Themes/AppTheme.xaml"/>
     </ResourceDictionary.MergedDictionaries>
+
+    <!-- Item de navigation latérale -->
+    <Style x:Key="NavItem" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="18,11"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Root" Background="Transparent" CornerRadius="10"
+                        Padding="{TemplateBinding Padding}">
+              <Grid>
+                <Rectangle x:Name="Bar" Width="3" Height="18" RadiusX="2" RadiusY="2"
+                                   HorizontalAlignment="Left" Margin="-12,0,0,0" Opacity="0"
+                                   Fill="{StaticResource AccentPrimaryBrush}"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{StaticResource SurfaceElevatedBrush}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{StaticResource SurfaceElevatedBrush}"/>
+                <Setter TargetName="Bar" Property="Opacity" Value="1"/>
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </ResourceDictionary>
 </Application.Resources>
