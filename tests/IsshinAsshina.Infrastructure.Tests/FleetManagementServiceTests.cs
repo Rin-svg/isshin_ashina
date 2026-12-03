@@ -15,6 +15,8 @@ public sealed class FleetManagementServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.GetBusesAsync());
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.AddBusAsync("AA-100-AA", 40));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => fixture.Service.SetBusMaintenanceDueAsync(Guid.NewGuid(), DateTimeOffset.UtcNow));
     }
 
     [Fact]
@@ -29,6 +31,22 @@ public sealed class FleetManagementServiceTests
         Assert.Equal("AA-100-AA", bus.Registration);
         await Assert.ThrowsAsync<DbUpdateException>(
             () => fixture.Service.AddBusAsync("AA-100-AA", 45));
+    }
+
+    [Fact]
+    public async Task SetBusMaintenanceDueAsync_UpdatesAndClearsMaintenanceDate()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var bus = new Bus("AA-100-AA", 40);
+        fixture.Context.Buses.Add(bus);
+        await fixture.Context.SaveChangesAsync();
+        var dueAtUtc = fixture.Clock.GetUtcNow().AddDays(10);
+
+        await fixture.Service.SetBusMaintenanceDueAsync(bus.Id, dueAtUtc);
+
+        Assert.Equal(dueAtUtc, (await fixture.Context.Buses.SingleAsync()).MaintenanceDueAtUtc);
+        await fixture.Service.SetBusMaintenanceDueAsync(bus.Id, null);
+        Assert.Null((await fixture.Context.Buses.SingleAsync()).MaintenanceDueAtUtc);
     }
 
     [Fact]

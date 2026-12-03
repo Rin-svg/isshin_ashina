@@ -27,7 +27,12 @@ public sealed class FleetManagementService : IFleetManagementService
         RequireAdministrator();
         return await _context.Buses.AsNoTracking()
             .OrderBy(bus => bus.Registration)
-            .Select(bus => new BusListItem(bus.Id, bus.Registration, bus.SeatCapacity, bus.Status))
+            .Select(bus => new BusListItem(
+                bus.Id,
+                bus.Registration,
+                bus.SeatCapacity,
+                bus.Status,
+                bus.MaintenanceDueAtUtc))
             .ToListAsync(cancellationToken);
     }
 
@@ -98,6 +103,18 @@ public sealed class FleetManagementService : IFleetManagementService
         }
 
         bus.SetStatus(status);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SetBusMaintenanceDueAsync(
+        Guid busId,
+        DateTimeOffset? maintenanceDueAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        RequireAdministrator();
+        var bus = await _context.Buses.SingleOrDefaultAsync(candidate => candidate.Id == busId, cancellationToken)
+            ?? throw new KeyNotFoundException("Le bus demandé n'existe pas.");
+        bus.SetMaintenanceDueAt(maintenanceDueAtUtc);
         await _context.SaveChangesAsync(cancellationToken);
     }
 

@@ -4,7 +4,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
-> **État actuel :** projet en construction. Le socle J1 inclut SQLite et ses données d'exemple, la création du premier administrateur, l'authentification avec expiration de session, ainsi que les écrans administrateur pour la flotte, les classes de voyage, les trajets et les départs. J2 ajoute les réservations transactionnelles, les sièges disponibles et les transitions payé/embarqué/annulé. Le dashboard agrège désormais les réservations et tarifs enregistrés ; l'assistant Ollama reste local et facultatif. Le billet PDF est généré, mais les billets signés, l'impression finale et la recette Ollama sur une installation réelle restent à faire ; cette version n'est pas prête pour un usage en agence.
+> **État actuel :** projet en construction. Le socle J1 inclut SQLite et ses données d'exemple, la création du premier administrateur, l'authentification avec expiration de session, ainsi que les écrans administrateur pour la flotte, les classes de voyage, les trajets et les départs. J2 ajoute les réservations transactionnelles, les sièges disponibles et les transitions payé/embarqué/annulé. Le dashboard agrège les ventes et tarifs enregistrés, affiche un historique de démonstration sur 90 jours et signale les départs sous-remplis ainsi que les maintenances à venir ; l'assistant Ollama reste local et facultatif. Le billet PDF est généré, mais les billets signés, l'impression finale et la recette Ollama complète sur une installation réelle restent à faire ; cette version n'est pas prête pour un usage en agence.
 >
 > **Jalon J1 — terminé pour M1 et M2 :** migrations, données d'exemple, services de flotte et d'horaires, première configuration administrateur, hachage PBKDF2-SHA512, verrouillage progressif, sessions avec expiration et politique centralisée des rôles sont implémentés et testés.
 
@@ -224,7 +224,8 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 ✅ **Critères de validation**
 - [x] L'absence d'Ollama ne bloque pas le tableau de bord ; l'assistant retente l'endpoint local à chaque demande.
 - [x] Revenus, remplissage, départs et ventes par classe sont calculés depuis SQLite et couverts par des tests.
-- [ ] Vérifier manuellement avec Ollama installé qu'une question en langage naturel reçoit une analyse en français basée sur les chiffres de l'agence.
+- [x] L'initialiseur fournit 90 jours de ventes synthétiques sur une base neuve non configurée ; les données réelles ne sont pas modifiées.
+- [x] Une question simple a été vérifiée avec Ollama local : le taux d'occupation a été restitué correctement en français ; cela ne valide pas toutes les questions ni la fiabilité générale du modèle.
 - [x] L'URL est fixée sur `127.0.0.1` ; la réponse du modèle est du texte d'information et ne déclenche aucune action métier.
 
 ---
@@ -548,7 +549,7 @@ dotnet publish src/IsshinAsshina.App -c Release -r win-x64 --self-contained fals
 **IA locale (facultatif) :**
 
 ```bash
-ollama pull llama3.2:3b       # modèle léger recommandé pour l'assistant local
+ollama pull llama3.2:1b       # modèle léger recommandé pour l'assistant local
 ollama serve                  # écoute sur http://localhost:11434
 ```
 

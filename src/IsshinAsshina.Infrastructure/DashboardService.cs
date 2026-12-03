@@ -33,6 +33,7 @@ public sealed class DashboardService(
         var todayLocal = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.Local);
         var todayStart = new DateTimeOffset(todayLocal.Date, todayLocal.Offset).ToUniversalTime();
         var tomorrowStart = todayStart.AddDays(1);
+        var dayAfterTomorrowStart = tomorrowStart.AddDays(1);
         var salesPeriodStart = now.AddDays(-periodDays);
         var departurePeriodEnd = now.AddDays(periodDays);
 
@@ -112,12 +113,70 @@ public sealed class DashboardService(
             .ThenBy(item => item.Name)
             .Take(5)
             .ToArray();
+        var tomorrowDepartures =
+            from departure in context.Departures
+                .FromSqlInterpolated(
+                    $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {tomorrowStart} AND \"DepartureAt\" < {dayAfterTomorrowStart}")
+                .AsNoTracking()
+            join bus in context.Buses.AsNoTracking() on departure.BusId equals bus.Id
+            join route in context.Routes.AsNoTracking() on departure.RouteId equals route.Id
+            where !routeId.HasValue || departure.RouteId == routeId.Value
+            select new
+            {
+                departure.Id,
+                departure.DepartureAt,
+                bus.Registration,
+                bus.SeatCapacity,
+                route.Origin,
+                route.Destination
+            };
+        var tomorrowDepartureRows = await tomorrowDepartures.ToListAsync(cancellationToken);
+        var tomorrowDepartureIds = tomorrowDepartureRows.Select(departure => departure.Id).ToArray();
+        var tomorrowReservationCounts = tomorrowDepartureIds.Length == 0
+            ? new Dictionary<Guid, int>()
+            : await context.Reservations.AsNoTracking()
+                .Where(reservation =>
+                    tomorrowDepartureIds.Contains(reservation.DepartureId)
+                    && reservation.Status != ReservationStatus.Cancelled)
+                .GroupBy(reservation => reservation.DepartureId)
+                .Select(group => new { DepartureId = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(item => item.DepartureId, item => item.Count, cancellationToken);
+        var operationalAlerts = tomorrowDepartureRows
+            .Select(departure =>
+            {
+                var reserved = tomorrowReservationCounts.GetValueOrDefault(departure.Id);
+                var occupancyPercent = departure.SeatCapacity == 0
+                    ? 0
+                    : reserved * 100m / departure.SeatCapacity;
+                return occupancyPercent < 50
+                    ? new DashboardAnomaly(
+                        $"Départ sous-rempli demain : {departure.Origin} → {departure.Destination}, "
+                        + $"{departure.DepartureAt.ToLocalTime():HH:mm}, {departure.Registration} "
+                        + $"({occupancyPercent:N0} % des places réservées).")
+                    : null;
+            })
+            .Where(alert => alert is not null)
+            .Cast<DashboardAnomaly>()
+            .ToList();
+        var maintenanceWindowEnd = now.AddDays(30);
+        var busesDueForMaintenance = await context.Buses
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Buses\" WHERE \"MaintenanceDueAtUtc\" >= {now} AND \"MaintenanceDueAtUtc\" <= {maintenanceWindowEnd}")
+            .AsNoTracking()
+            .Select(bus => new { bus.Registration, bus.MaintenanceDueAtUtc })
+            .ToListAsync(cancellationToken);
+        operationalAlerts.AddRange(busesDueForMaintenance.Select(bus =>
+            new DashboardAnomaly(
+                $"Maintenance à prévoir pour le bus {bus.Registration} avant "
+                + $"{bus.MaintenanceDueAtUtc!.Value.ToLocalTime():dd/MM/yyyy}.")));
         var previousWeekRevenue = Enumerable.Range(1, 7)
             .Select(daysAgo => revenueByDay.GetValueOrDefault(todayDate.AddDays(-daysAgo)))
             .ToArray();
-        var anomalies = canViewRevenue && periodDays >= 8 && previousWeekRevenue.Count(value => value > 0) >= 3
-            ? DetectRevenueAnomaly(revenueByDay.GetValueOrDefault(todayDate), previousWeekRevenue)
-            : [];
+        if (canViewRevenue && periodDays >= 8 && previousWeekRevenue.Count(value => value > 0) >= 3)
+        {
+            operationalAlerts.AddRange(
+                DetectRevenueAnomaly(revenueByDay.GetValueOrDefault(todayDate), previousWeekRevenue));
+        }
         var routes = await context.Routes
             .AsNoTracking()
             .OrderBy(route => route.Origin)
@@ -135,7 +194,7 @@ public sealed class DashboardService(
             occupancy,
             canViewRevenue ? revenueHistory : [],
             topClasses,
-            anomalies,
+            operationalAlerts,
             [new DashboardRouteFilter(null, "Tous les trajets"), .. routes]);
     }
 

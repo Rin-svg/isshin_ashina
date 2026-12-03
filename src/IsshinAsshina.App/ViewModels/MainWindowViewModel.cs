@@ -29,6 +29,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _travelClassNameInput = string.Empty;
     private string _travelClassBaseFareInput = "5000";
     private string _departureAtInput = string.Empty;
+    private string _busMaintenanceDueInput = string.Empty;
     private BusListItem? _selectedBus;
     private RouteListItem? _selectedRoute;
     private TravelClassListItem? _selectedTravelClass;
@@ -151,7 +152,19 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public BusListItem? SelectedBus
     {
         get => _selectedBus;
-        set => SetProperty(ref _selectedBus, value);
+        set
+        {
+            if (SetProperty(ref _selectedBus, value))
+            {
+                BusMaintenanceDueInput = value?.MaintenanceDueAtUtc?.ToLocalTime().ToString("yyyy-MM-dd") ?? string.Empty;
+            }
+        }
+    }
+
+    public string BusMaintenanceDueInput
+    {
+        get => _busMaintenanceDueInput;
+        set => SetProperty(ref _busMaintenanceDueInput, value);
     }
 
     public RouteListItem? SelectedRoute
@@ -577,6 +590,41 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             await service.SetBusStatusAsync(bus.Id, status, cancellationToken);
             StatusMessage = "État du bus mis à jour.";
+        }, cancellationToken);
+    }
+
+    public async Task SetSelectedBusMaintenanceDueAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedBus is not { } bus)
+        {
+            StatusMessage = "Sélectionnez un bus.";
+            return;
+        }
+
+        DateTimeOffset? dueAtUtc = null;
+        if (!string.IsNullOrWhiteSpace(BusMaintenanceDueInput))
+        {
+            if (!DateTime.TryParseExact(
+                    BusMaintenanceDueInput,
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var localDueDate))
+            {
+                StatusMessage = "Saisissez une date au format AAAA-MM-JJ ou laissez le champ vide.";
+                return;
+            }
+
+            dueAtUtc = new DateTimeOffset(DateTime.SpecifyKind(localDueDate, DateTimeKind.Local))
+                .ToUniversalTime();
+        }
+
+        await RunFleetActionAsync(async service =>
+        {
+            await service.SetBusMaintenanceDueAsync(bus.Id, dueAtUtc, cancellationToken);
+            StatusMessage = dueAtUtc.HasValue
+                ? "Date de maintenance enregistrée."
+                : "Date de maintenance supprimée.";
         }, cancellationToken);
     }
 

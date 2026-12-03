@@ -98,6 +98,72 @@ public sealed class DashboardServiceTests
     }
 
     [Fact]
+    public async Task Snapshot_AlertsForUnderfilledDeparturesAndUpcomingMaintenance()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Administrator);
+        var (route, departures) = await fixture.AddDeparturesAsync();
+        var bus = await fixture.Context.Buses.SingleAsync(candidate => candidate.Id == departures[0].BusId);
+        bus.SetMaintenanceDueAt(fixture.Clock.GetUtcNow().AddDays(30));
+
+        var secondBus = new Bus("AA-200-AA", 10);
+        var lowFillDeparture = new Departure(
+            route.Id,
+            bus.Id,
+            departures[0].DepartureAt.AddDays(1),
+            departures[0].ArrivalAt.AddDays(1));
+        var thresholdDeparture = new Departure(
+            route.Id,
+            secondBus.Id,
+            lowFillDeparture.DepartureAt.AddHours(1),
+            lowFillDeparture.ArrivalAt.AddHours(1));
+        fixture.Context.AddRange(secondBus, lowFillDeparture, thresholdDeparture);
+        for (var index = 0; index < 4; index++)
+        {
+            fixture.Context.Reservations.Add(new ReservationEntity(
+                lowFillDeparture.Id,
+                $"A{index + 1:D2}",
+                $"Voyageur {index + 1}",
+                fixture.Clock.GetUtcNow(),
+                "Simple",
+                5000m));
+        }
+
+        var cancelled = new ReservationEntity(
+            lowFillDeparture.Id,
+            "A05",
+            "Voyageur annulé",
+            fixture.Clock.GetUtcNow(),
+            "Simple",
+            5000m);
+        cancelled.Cancel();
+        fixture.Context.Reservations.Add(cancelled);
+        for (var index = 0; index < 5; index++)
+        {
+            fixture.Context.Reservations.Add(new ReservationEntity(
+                thresholdDeparture.Id,
+                $"B{index + 1:D2}",
+                $"Autre voyageur {index + 1}",
+                fixture.Clock.GetUtcNow(),
+                "Simple",
+                5000m));
+        }
+
+        await fixture.Context.SaveChangesAsync();
+
+        var snapshot = await fixture.Service.GetSnapshotAsync(30);
+
+        Assert.Contains(snapshot.Anomalies, anomaly =>
+            anomaly.Message.Contains("AA-100-AA", StringComparison.Ordinal)
+            && anomaly.Message.Contains("sous-rempli", StringComparison.Ordinal));
+        Assert.DoesNotContain(snapshot.Anomalies, anomaly =>
+            anomaly.Message.Contains("AA-200-AA", StringComparison.Ordinal)
+            && anomaly.Message.Contains("sous-rempli", StringComparison.Ordinal));
+        Assert.Contains(snapshot.Anomalies, anomaly =>
+            anomaly.Message.Contains("AA-100-AA", StringComparison.Ordinal)
+            && anomaly.Message.Contains("Maintenance", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Snapshot_RequiresAnAuthenticatedRoleAndValidPeriod()
     {
         await using var fixture = await CreateFixtureAsync(null);
