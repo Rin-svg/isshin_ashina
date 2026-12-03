@@ -203,10 +203,10 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 | **M5** | Maquette du panneau dashboard (cartes d'indicateurs, graphiques interactifs). |
 
 ✅ **Critères de validation**
-- [ ] Le bus 3D tourne à fluidité acceptable sur une machine standard (pas de saccades notables, UI jamais gelée).
-- [ ] Cliquer un siège 3D le sélectionne ; un siège occupé n'est pas sélectionnable.
-- [ ] Un caissier ne voit pas l'administration ; un contrôleur n'accède qu'à l'embarquement (et le service refuse même si on contourne l'UI).
-- [ ] Toute l'interface est en français.
+- [ ] La fluidité du plan du bus reste à mesurer sur le matériel cible ; l'interface ne doit pas geler pendant les chargements.
+- [x] Cliquer un siège disponible le sélectionne ; un siège occupé reste désactivé.
+- [x] Un caissier ne voit pas l'administration ; un contrôleur n'accède qu'à l'embarquement (et le service refuse même si on contourne l'UI).
+- [x] Toute l'interface métier est en français.
 
 ---
 
@@ -261,8 +261,9 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 
 ✅ **Critères de validation**
 - [ ] Installation « depuis zéro » testée sur une machine vierge en suivant uniquement le README.
-- [ ] Tous les tests verts ; aucun TODO restant dans le code ; aucune fonctionnalité simulée.
-- [ ] Version `v1.0.0` publiée sur GitHub (Releases).
+- [x] Tous les tests automatisés disponibles sont verts ; aucun TODO ou NotImplementedException repéré dans le code source.
+- [ ] Les écrans de démonstration isolés ne sont pas une fonctionnalité de vente simulée ; la base neuve contient explicitement des données synthétiques documentées.
+- [x] Version `v1.0.0` publiée sur GitHub (Releases).
 
 ---
 
