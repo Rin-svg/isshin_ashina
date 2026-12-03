@@ -1,10 +1,6 @@
-using System;
 using IsshinAsshina.Core.Reservation.Domain;
 
-
-namespace IsshinAsshina.Core.Reservations.Abstractions;
-
-using IsshinAsshina.Core.Reservations.Domain;
+namespace IsshinAsshina.Core.Reservation.Abstraction;
 
 public interface IBilletRepository
 {
