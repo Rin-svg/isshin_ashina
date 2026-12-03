@@ -93,4 +93,20 @@ public partial class App : Application
 
         base.OnExit(e);
     }
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        ShutdownMode = ShutdownMode.OnExplicitShutdown; // évite la fermeture à la fin du splash
+
+        var splash = new Views.SplashWindow();
+        splash.Finished += () =>
+        {
+            var main = new MainWindow();
+            MainWindow = main;
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+            main.Show();
+            splash.Close();
+        };
+        splash.Show();
+    }
 }
