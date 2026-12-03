@@ -149,6 +149,25 @@ public partial class MainWindow : Window
     private void OnNavigateAssistant(object sender, RoutedEventArgs e) =>
         ScrollToSection(AssistantSection);
 
+    private void OnNavigateAccounts(object sender, RoutedEventArgs e) =>
+        ScrollToSection(AccountSection);
+
+    private async void OnCreateAccount(object sender, RoutedEventArgs e)
+    {
+        var viewModel = (MainWindowViewModel)DataContext;
+        viewModel.NewAccountRole = AccountRoleCombo.SelectedIndex switch
+        {
+            1 => UserRole.Controller,
+            2 => UserRole.Administrator,
+            _ => UserRole.Cashier
+        };
+        viewModel.NewAccountPassword = NewAccountPassword.Password;
+        viewModel.NewAccountConfirmation = NewAccountConfirmation.Password;
+        await viewModel.CreateAccountAsync();
+        NewAccountPassword.Clear();
+        NewAccountConfirmation.Clear();
+    }
+
     private async void OnDashboardFilterChanged(object sender, SelectionChangedEventArgs e)
     {
         var viewModel = (MainWindowViewModel)DataContext;

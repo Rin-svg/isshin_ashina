@@ -260,6 +260,15 @@
                             <TextBlock Text="Assistant IA" FontSize="12" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,7"
+                            Padding="12,0" Click="OnNavigateAccounts"
+                            Visibility="{Binding CanManageAccounts, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="♙" FontSize="15" Margin="0,0,10,0" />
+                            <TextBlock Text="Comptes utilisateurs" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Margin="0,0,0,2">
@@ -866,6 +875,37 @@
                             </Grid>
                         </Border>
                     </StackPanel>
+                    <Border x:Name="AccountSection" Style="{StaticResource Card}" Margin="0,0,0,20"
+                            Visibility="{Binding CanManageAccounts, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel Width="460" HorizontalAlignment="Left">
+                            <TextBlock Text="Gestion des comptes" FontSize="18" FontWeight="Bold"
+                                       Foreground="{StaticResource InkBrush}" />
+                            <TextBlock Text="Seul un administrateur connecté peut créer des comptes."
+                                       FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16" />
+                            <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource InputBox}"
+                                     Text="{Binding NewAccountUsername, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,0,0,12" />
+                            <TextBlock Text="Rôle du compte" Style="{StaticResource FieldLabel}" />
+                            <ComboBox x:Name="AccountRoleCombo" Height="42" Padding="10,7"
+                                      BorderBrush="#DFE6EA" SelectedIndex="0" Margin="0,0,0,12">
+                                <ComboBoxItem Content="Caissier" />
+                                <ComboBoxItem Content="Contrôleur" />
+                                <ComboBoxItem Content="Administrateur" />
+                            </ComboBox>
+                            <TextBlock Text="Mot de passe (12 caractères minimum)" Style="{StaticResource FieldLabel}" />
+                            <PasswordBox x:Name="NewAccountPassword" Style="{StaticResource PasswordInputBox}"
+                                         Margin="0,0,0,12" />
+                            <TextBlock Text="Confirmer le mot de passe" Style="{StaticResource FieldLabel}" />
+                            <PasswordBox x:Name="NewAccountConfirmation" Style="{StaticResource PasswordInputBox}"
+                                         Margin="0,0,0,14" />
+                            <Button Content="Créer le compte" Style="{StaticResource ActionButton}"
+                                    HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
+                                    Click="OnCreateAccount" />
+                            <TextBlock Text="{Binding StatusMessage}" Margin="0,12,0,0"
+                                       Foreground="#176B5B" TextWrapping="Wrap" FontSize="12" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

@@ -1,0 +1,16 @@
+<UserControl x:Class="IsshinAsshina.App.Views.Pages.SeatSelectionPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="clr-namespace:IsshinAsshina.App.Controls">
+  <StackPanel Margin="40,32">
+    <TextBlock Text="Plan du bus" FontSize="30" FontWeight="SemiBold"
+                   Foreground="{StaticResource TextPrimaryBrush}"/>
+    <TextBlock Text="Choisis ton siège sur le plan" Margin="0,6,0,20"
+                   Foreground="{StaticResource TextSecondaryBrush}"/>
+
+    <ctl:SeatMapControl x:Name="Map" MaxSelectable="2"/>
+
+    <Button Content="Confirmer la sélection" Style="{StaticResource PrimaryButton}"
+                Width="240" Margin="0,16,0,0" HorizontalAlignment="Center" Click="OnConfirm"/>
+  </StackPanel>
+</UserControl>
