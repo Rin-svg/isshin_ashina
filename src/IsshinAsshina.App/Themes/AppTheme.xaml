@@ -1,0 +1,62 @@
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Couleurs principales (inspirées style dark moderne) -->
+  <Color x:Key="BackgroundDark">#0B0F19</Color>
+  <Color x:Key="Surface">#141B2D</Color>
+  <Color x:Key="SurfaceElevated">#1C2538</Color>
+  <Color x:Key="AccentPrimary">#3B82F6</Color>
+  <Color x:Key="AccentSecondary">#8B5CF6</Color>
+  <Color x:Key="AccentGlow">#60A5FA</Color>
+  <Color x:Key="TextPrimary">#F1F5F9</Color>
+  <Color x:Key="TextSecondary">#94A3B8</Color>
+  <Color x:Key="Success">#10B981</Color>
+  <Color x:Key="Danger">#EF4444</Color>
+  <Color x:Key="Warning">#F59E0B</Color>
+
+  <!-- Brushes -->
+  <SolidColorBrush x:Key="BackgroundDarkBrush" Color="{StaticResource BackgroundDark}"/>
+  <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}"/>
+  <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="{StaticResource SurfaceElevated}"/>
+  <SolidColorBrush x:Key="AccentPrimaryBrush" Color="{StaticResource AccentPrimary}"/>
+  <SolidColorBrush x:Key="AccentSecondaryBrush" Color="{StaticResource AccentSecondary}"/>
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimary}"/>
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondary}"/>
+  <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource Success}"/>
+  <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource Danger}"/>
+
+  <!-- Typographie -->
+  <FontFamily x:Key="AppFont">Segoe UI</FontFamily>
+
+  <!-- Styles de base -->
+  <Style TargetType="Window">
+    <Setter Property="Background" Value="{StaticResource BackgroundDarkBrush}"/>
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+    <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+  </Style>
+
+  <Style x:Key="PrimaryButton" TargetType="Button">
+    <Setter Property="Background" Value="{StaticResource AccentPrimaryBrush}"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="Padding" Value="20,12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border Background="{TemplateBinding Background}"
+                            CornerRadius="10"
+                            Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{StaticResource AccentGlow}"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+</ResourceDictionary>
