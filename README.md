@@ -4,7 +4,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
-> **État actuel :** projet en construction. Le socle J1 inclut SQLite et ses données d'exemple, la création du premier administrateur, l'authentification avec expiration de session, ainsi que les écrans administrateur pour la flotte, les classes de voyage, les trajets et les départs. J2 ajoute les réservations transactionnelles, les sièges disponibles, les transitions payé/embarqué/annulé et les contrôles de rôle. Le billet PDF recto-verso est généré au format thermique 80 × 180 mm avec QR code et code-barres. Le dashboard, l'interface de vente complète, les billets signés et l'intégration finale de l'impression restent à réaliser ; cette version n'est pas prête pour un usage en agence.
+> **État actuel :** projet en construction. Le socle J1 inclut SQLite et ses données d'exemple, la création du premier administrateur, l'authentification avec expiration de session, ainsi que les écrans administrateur pour la flotte, les classes de voyage, les trajets et les départs. J2 ajoute les réservations transactionnelles, les sièges disponibles et les transitions payé/embarqué/annulé. Le dashboard agrège désormais les réservations et tarifs enregistrés ; l'assistant Ollama reste local et facultatif. Le billet PDF est généré, mais les billets signés, l'impression finale et la recette Ollama sur une installation réelle restent à faire ; cette version n'est pas prête pour un usage en agence.
 >
 > **Jalon J1 — terminé pour M1 et M2 :** migrations, données d'exemple, services de flotte et d'horaires, première configuration administrateur, hachage PBKDF2-SHA512, verrouillage progressif, sessions avec expiration et politique centralisée des rôles sont implémentés et testés.
 
@@ -156,7 +156,7 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 | **M2** | Hachage des mots de passe (**PBKDF2-SHA512 avec sel aléatoire**, ≥ 220 000 itérations, ou Argon2), **verrouillage progressif** après échecs (délais croissants), rôles `Administrateur` / `Caissier` / `Contrôleur`, politique de **moindre privilège** (attributs/politiques d'autorisation), service de session avec expiration. Création du premier administrateur au premier lancement. |
 | **M3** | `ServiceTarification` (prix par classe, majorations, remises) en code pur et **testé**. Début de `ServiceAttributionPlaces` : modèle de verrouillage des places (algorithme + tests sur SQLite en mémoire, pas sur le fournisseur EF Core InMemory). |
 | **M4** | Projet WPF : `Host` + injection de dépendances, thème, navigation entre vues, **écran de chargement animé (splash)**, écran de connexion branché sur `IAuthService` (factice puis réel). |
-| **M5** | `ClientOllama` (HTTP, délai d'attente, **dégradation propre** si Ollama absent, URL restreinte à `localhost`). Service d'indicateurs (`IDashboardService`) sur données factices. |
+| **M5** | Client Ollama local avec délai d'attente, limitation de débit et dégradation propre ; premier tableau de bord branché sur les données SQLite. |
 
 ✅ **Critères de validation**
 - [x] `dotnet ef database update` applique les migrations ; l'initialiseur idempotent ajoute les exemples, sans compte utilisateur par défaut.
@@ -215,17 +215,17 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 
 | Qui | Tâches |
 |---|---|
-| **M5** | **Dashboard** : taux de remplissage, revenus, départs du jour, classes les plus vendues ; graphiques interactifs (survol, filtre par période/trajet). **IA Ollama** : analyse des ventes et de l'occupation en langage naturel, suggestions d'optimisation (horaires, tarifs), **détection d'anomalies** (règles statistiques + explication par l'IA). Prompts structurés, données **agrégées** (pas d'identités passagers) envoyées au modèle. Mode dégradé : bandeau « IA indisponible » + dashboard 100 % fonctionnel. |
+| **M5** | **Dashboard** : taux d'occupation des départs à venir, revenus encaissés, départs du jour, classes vendues ; historique graphique avec filtre par période/trajet et détection statistique d'écarts de revenus. Le tarif et la classe sont enregistrés à la réservation, l'heure de paiement à l'encaissement. **IA Ollama** : analyse en français des agrégats, sans identité de passager issue de la base ; endpoint limité à `127.0.0.1`, avec délai d'attente, limitation de débit et taille maximale. La question saisie est transmise au modèle local : ne pas y inclure de donnée personnelle. Le dashboard reste disponible hors ligne. Les réponses de l'IA sont informatives et ne déclenchent aucune action métier. |
 | **M2** | Protection de l'appel à Ollama : URL forcée sur `localhost`/`127.0.0.1`, **limitation de débit**, taille maximale des requêtes/réponses, délai d'attente et audit des appels IA. Considérer les questions et réponses du modèle comme non fiables : elles ne déclenchent jamais d'action ni ne remplacent les contrôles d'accès. |
 | **M4** | Intégration visuelle du dashboard (animations, transitions) et du panneau « Assistant IA ». |
 | **M1** | Données d'exemple plus riches pour que les graphiques soient parlants (≈ 3 mois d'historique généré). |
 | **M3** | Tests de cohérence des indicateurs (un revenu affiché = somme des billets réels). |
 
 ✅ **Critères de validation**
-- [ ] Ollama arrêté : l'application démarre, fonctionne, et affiche un message clair ; relancer Ollama rétablit l'IA sans redémarrer l'appli.
-- [ ] Les indicateurs correspondent aux données réelles (vérifié par test).
-- [ ] Une question en langage naturel renvoie une analyse en français basée sur les chiffres de l'agence.
-- [ ] Une URL Ollama non locale est refusée ; la réponse du modèle ne peut déclencher aucune action métier ni contourner les autorisations.
+- [x] L'absence d'Ollama ne bloque pas le tableau de bord ; l'assistant retente l'endpoint local à chaque demande.
+- [x] Revenus, remplissage, départs et ventes par classe sont calculés depuis SQLite et couverts par des tests.
+- [ ] Vérifier manuellement avec Ollama installé qu'une question en langage naturel reçoit une analyse en français basée sur les chiffres de l'agence.
+- [x] L'URL est fixée sur `127.0.0.1` ; la réponse du modèle est du texte d'information et ne déclenche aucune action métier.
 
 ---
 
@@ -548,11 +548,11 @@ dotnet publish src/IsshinAsshina.App -c Release -r win-x64 --self-contained fals
 **IA locale (facultatif) :**
 
 ```bash
-ollama pull llama3.2          # modèle léger recommandé pour démarrer (à confirmer par M5 en J0 selon les machines)
+ollama pull llama3.2:3b       # modèle léger recommandé pour l'assistant local
 ollama serve                  # écoute sur http://localhost:11434
 ```
 
-Alternative plus précise mais plus lourde : `qwen2.5:7b`. M5 tranche au J0 après essais et documente le choix dans `docs/ia-ollama.md`.
+Alternative plus précise mais plus lourde : `qwen2.5:7b`. Voir [`docs/ia-ollama.md`](docs/ia-ollama.md) pour le modèle, le démarrage et le mode dégradé.
 
 ---
 
