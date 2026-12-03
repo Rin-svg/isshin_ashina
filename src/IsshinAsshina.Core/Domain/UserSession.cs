@@ -6,4 +6,5 @@ public sealed record UserSession(
     UserRole Role,
     DateTimeOffset StartedAt,
     DateTimeOffset LastActivityAt,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    DateTimeOffset AbsoluteExpiresAt);

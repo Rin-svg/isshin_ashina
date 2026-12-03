@@ -16,8 +16,9 @@
 - `Pbkdf2PasswordHasher` utilise PBKDF2-HMAC-SHA512 avec 220 000 itérations, un sel aléatoire de 16 octets, une empreinte de 64 octets et une comparaison en temps constant.
 - Le format stocké inclut l'algorithme, le nombre d'itérations, le sel et l'empreinte ; les paramètres lus sont bornés avant le calcul.
 - `AuthService` renvoie le même résultat d'échec pour un compte inconnu, un mauvais mot de passe, un compte inactif ou verrouillé. Il applique un verrouillage progressif après cinq échecs et le réinitialise après une authentification réussie.
+- `AuthorizationService` applique la politique de moindre privilège à partir de la session active. Les services de flotte exigent le rôle administrateur ; les réservations appliquent les rôles administrateur, caissier et contrôleur selon l'opération.
 - Le premier compte est créé par un écran de configuration explicite, uniquement lorsque la base ne contient aucun utilisateur. Aucun identifiant ou mot de passe par défaut n'est distribué.
-- `UserSessionService` conserve la session en mémoire uniquement et l'expire après 20 minutes sans activité de fenêtre ; fermer la session supprime immédiatement son état.
+- `UserSessionService` conserve la session en mémoire uniquement et l'expire après 20 minutes sans activité de fenêtre ou après 8 heures au maximum ; fermer la session supprime immédiatement son état.
 - Aucune identité ni aucun mot de passe ne sont inclus dans les données d'exemple.
 - Les dépendances EF Core/SQLite sont contrôlées contre les avis NuGet et ne doivent pas désactiver les avertissements de vulnérabilité.
 

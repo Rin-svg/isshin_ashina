@@ -8,16 +8,16 @@ namespace IsshinAsshina.Infrastructure;
 public sealed class ReservationService : IReservationService
 {
     private readonly IsshinDbContext _context;
-    private readonly IUserSessionService _sessionService;
+    private readonly IAuthorizationService _authorizationService;
     private readonly TimeProvider _timeProvider;
 
     public ReservationService(
         IsshinDbContext context,
-        IUserSessionService sessionService,
+        IAuthorizationService authorizationService,
         TimeProvider timeProvider)
     {
         _context = context;
-        _sessionService = sessionService;
+        _authorizationService = authorizationService;
         _timeProvider = timeProvider;
     }
 
@@ -210,11 +210,7 @@ public sealed class ReservationService : IReservationService
 
     private void RequireRole(params UserRole[] allowedRoles)
     {
-        var role = _sessionService.Current?.Role;
-        if (role is null || !allowedRoles.Contains(role.Value))
-        {
-            throw new UnauthorizedAccessException("Cette opération n'est pas autorisée pour votre rôle.");
-        }
+        _authorizationService.RequireRole(allowedRoles);
     }
 
     private static string NormalizeSeatNumber(string seatNumber)

@@ -5,6 +5,8 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
 > **État actuel :** projet en construction. Le socle J1 inclut SQLite et ses données d'exemple, la création du premier administrateur, l'authentification avec expiration de session, ainsi que les écrans administrateur pour la flotte, les trajets et les départs. J2 ajoute les réservations transactionnelles, les sièges disponibles, les transitions payé/embarqué/annulé et les contrôles de rôle. Le billet PDF recto-verso est généré au format thermique 80 × 180 mm avec QR code et code-barres. Le dashboard, l'interface de vente complète, les billets signés et l'intégration finale de l'impression restent à réaliser ; cette version n'est pas prête pour un usage en agence.
+>
+> **Jalon J1 — terminé pour M1 et M2 :** migrations, données d'exemple, services de flotte et d'horaires, première configuration administrateur, hachage PBKDF2-SHA512, verrouillage progressif, sessions avec expiration et politique centralisée des rôles sont implémentés et testés.
 
 ---
 
@@ -157,12 +159,12 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 | **M5** | `ClientOllama` (HTTP, délai d'attente, **dégradation propre** si Ollama absent, URL restreinte à `localhost`). Service d'indicateurs (`IDashboardService`) sur données factices. |
 
 ✅ **Critères de validation**
-- [ ] `dotnet ef database update` applique les migrations ; l'initialiseur idempotent ajoute les exemples, sans compte utilisateur par défaut.
-- [ ] Connexion fonctionnelle (mauvais mot de passe → verrouillage progressif, messages sans fuite d'information).
-- [ ] Au premier démarrage, l'administrateur choisit ses propres identifiants ; aucun compte par défaut n'existe.
-- [ ] Une session inactive expire et peut être fermée explicitement.
-- [ ] Tests unitaires verts : tarification, hachage, verrouillage, validation des horaires.
-- [ ] Le splash s'affiche, la connexion s'ouvre, et l'application reste fluide.
+- [x] `dotnet ef database update` applique les migrations ; l'initialiseur idempotent ajoute les exemples, sans compte utilisateur par défaut.
+- [x] Connexion fonctionnelle (mauvais mot de passe → verrouillage progressif, messages sans fuite d'information).
+- [x] Au premier démarrage, l'administrateur choisit ses propres identifiants ; aucun compte par défaut n'existe.
+- [x] Une session inactive expire et peut être fermée explicitement.
+- [x] Tests unitaires verts : tarification, hachage, verrouillage, validation des horaires.
+- [x] Le splash s'affiche, la connexion s'ouvre, et l'application reste fluide.
 
 ---
 
