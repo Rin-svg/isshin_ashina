@@ -19,9 +19,11 @@ public sealed class BilletPdfService : IBilletPdfService
     private const string Ink = "#0F172A";
     private const string MutedInk = "#64748B";
     private static readonly object LicenseLock = new();
+    private readonly ITicketSignatureService _ticketSignatureService;
 
-    public BilletPdfService()
+    public BilletPdfService(ITicketSignatureService ticketSignatureService)
     {
+        _ticketSignatureService = ticketSignatureService;
         lock (LicenseLock)
         {
             QuestPDF.Settings.License = LicenseType.Community;
@@ -47,12 +49,13 @@ public sealed class BilletPdfService : IBilletPdfService
             invalidCharacters.Contains(character) ? '-' : character).ToArray());
         var outputPath = Path.Combine(outputDirectory, safeName);
 
-        var verificationPayload =
-            $"{request.ReservationId}|{request.TicketNumber}|{request.SeatNumber}|{request.DepartureAt:O}";
-        var verificationFingerprint = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(verificationPayload)))[..16];
-        var qrPayload =
-            $"ISSIN|{request.ReservationId:N}|{request.TicketNumber}|{verificationFingerprint}";
+        var qrData = new TicketQrData(
+            request.ReservationId,
+            request.TicketNumber,
+            request.SeatNumber,
+            request.DepartureAt.UtcDateTime.Ticks);
+        var unsignedPayload = qrData.ToPayload();
+        var qrPayload = $"{unsignedPayload}|{_ticketSignatureService.CreateSignature(unsignedPayload)}";
         var qrBytes = CreateQrPng(qrPayload);
 
         Document.Create(document =>

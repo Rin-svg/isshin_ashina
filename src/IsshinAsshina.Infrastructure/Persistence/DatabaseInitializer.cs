@@ -37,6 +37,7 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
         await context.Database.MigrateAsync(cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await ProtectLegacyPassengerNamesAsync(cancellationToken);
         var isUnconfiguredDemoDatabase =
             !await context.Users.AnyAsync(cancellationToken)
             && !await context.Reservations.AnyAsync(cancellationToken);
@@ -87,6 +88,23 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
         }
 
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task ProtectLegacyPassengerNamesAsync(CancellationToken cancellationToken)
+    {
+        var legacyReservations = await context.Reservations
+            .FromSqlRaw(
+                "SELECT * FROM \"Reservations\" WHERE \"PassengerName\" NOT LIKE 'enc:v1:%'")
+            .ToListAsync(cancellationToken);
+        foreach (var reservation in legacyReservations)
+        {
+            context.Entry(reservation).Property(entity => entity.PassengerName).IsModified = true;
+        }
+
+        if (legacyReservations.Count > 0)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private async Task SeedHistoricalDashboardDataAsync(CancellationToken cancellationToken)

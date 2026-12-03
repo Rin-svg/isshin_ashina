@@ -11,7 +11,8 @@ public sealed class BilletPdfServiceTests
     [Fact]
     public async Task GenerateAsync_CreatesSinglePageBoardingPassAtTicketDimensions()
     {
-        var service = new BilletPdfService();
+        using var signer = new HmacTicketSignatureService(Enumerable.Range(0, 32).Select(value => (byte)value).ToArray());
+        var service = new BilletPdfService(signer);
         var request = new TicketPdfRequest(
             Guid.NewGuid(),
             "Voyageur Test",

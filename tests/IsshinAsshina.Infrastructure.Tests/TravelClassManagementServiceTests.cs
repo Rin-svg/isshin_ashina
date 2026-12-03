@@ -97,7 +97,8 @@ public sealed class TravelClassManagementServiceTests
         var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         var context = new IsshinDbContext(
-            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options);
+            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options,
+            TestPassengerDataProtector.Instance);
         await context.Database.MigrateAsync();
         var session = new UserSessionService(TimeProvider.System);
         session.Start(new AuthenticationResult(true, Guid.NewGuid(), "test", role));

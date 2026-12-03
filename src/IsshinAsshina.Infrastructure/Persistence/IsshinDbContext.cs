@@ -1,10 +1,14 @@
 using IsshinAsshina.Core.Domain;
+using IsshinAsshina.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure.Persistence;
 
-public sealed class IsshinDbContext(DbContextOptions<IsshinDbContext> options) : DbContext(options)
+public sealed class IsshinDbContext(
+    DbContextOptions<IsshinDbContext> options,
+    IPassengerDataProtector passengerDataProtector) : DbContext(options)
 {
     public DbSet<Bus> Buses => Set<Bus>();
     public DbSet<TravelClass> TravelClasses => Set<TravelClass>();
@@ -12,6 +16,7 @@ public sealed class IsshinDbContext(DbContextOptions<IsshinDbContext> options) :
     public DbSet<Departure> Departures => Set<Departure>();
     public DbSet<ReservationEntity> Reservations => Set<ReservationEntity>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
+    public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -78,7 +83,11 @@ public sealed class IsshinDbContext(DbContextOptions<IsshinDbContext> options) :
         {
             entity.HasKey(reservation => reservation.Id);
             entity.Property(reservation => reservation.SeatNumber).HasMaxLength(10).IsRequired();
-            entity.Property(reservation => reservation.PassengerName).HasMaxLength(150).IsRequired();
+            entity.Property(reservation => reservation.PassengerName)
+                .HasConversion(new ValueConverter<string, string>(
+                    value => passengerDataProtector.Protect(value),
+                    value => passengerDataProtector.Unprotect(value)))
+                .IsRequired();
             entity.Property(reservation => reservation.Status).HasConversion<int>();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Reservation_Status",
@@ -105,6 +114,21 @@ public sealed class IsshinDbContext(DbContextOptions<IsshinDbContext> options) :
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_User_Role",
                 "\"Role\" BETWEEN 0 AND 2"));
+        });
+
+        modelBuilder.Entity<AuditLogEntry>(entity =>
+        {
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.Action).HasMaxLength(80).IsRequired();
+            entity.Property(entry => entry.EntityType).HasMaxLength(80).IsRequired();
+            entity.Property(entry => entry.EntityId).HasMaxLength(100).IsRequired();
+            entity.Property(entry => entry.PreviousHash).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.EntryHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(entry => entry.PreviousHash).IsUnique();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_AuditLog_HashLengths",
+                "\"EntryHash\" GLOB '[0-9A-F]*' AND length(\"EntryHash\") = 64 "
+                + "AND \"PreviousHash\" GLOB '[0-9A-F]*' AND length(\"PreviousHash\") = 64"));
         });
     }
 }

@@ -14,6 +14,7 @@ public sealed class AuthService : IAuthService
     private static readonly Lazy<string> DummyPasswordHash = new(
         () => new Pbkdf2PasswordHasher().Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
     private readonly IsshinDbContext _context;
+    private readonly IAuditTrail _auditTrail;
     private readonly string _dummyPasswordHash;
     private readonly IUserPasswordHasher _passwordHasher;
     private readonly TimeProvider _timeProvider;
@@ -21,9 +22,11 @@ public sealed class AuthService : IAuthService
     public AuthService(
         IsshinDbContext context,
         IUserPasswordHasher passwordHasher,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IAuditTrail auditTrail)
     {
         _context = context;
+        _auditTrail = auditTrail;
         _passwordHasher = passwordHasher;
         _timeProvider = timeProvider;
         _dummyPasswordHash = DummyPasswordHash.Value;
@@ -59,6 +62,12 @@ public sealed class AuthService : IAuthService
         if (user is null)
         {
             _passwordHasher.Verify(password, _dummyPasswordHash);
+            await _auditTrail.AppendAsync(
+                "auth.login.failed",
+                "UserAccount",
+                "unknown",
+                cancellationToken: cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return AuthenticationResult.Failed;
         }
 
@@ -66,19 +75,34 @@ public sealed class AuthService : IAuthService
         var now = _timeProvider.GetUtcNow();
         if (!user.IsActive || user.IsLockedAt(now))
         {
+            await _auditTrail.AppendAsync(
+                "auth.login.failed",
+                "UserAccount",
+                user.Id.ToString("N"),
+                cancellationToken: cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return AuthenticationResult.Failed;
         }
 
         if (!passwordMatches)
         {
             user.RecordFailedLogin(now);
-            await _context.SaveChangesAsync(cancellationToken);
+            await _auditTrail.AppendAsync(
+                "auth.login.failed",
+                "UserAccount",
+                user.Id.ToString("N"),
+                cancellationToken: cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return AuthenticationResult.Failed;
         }
 
         user.ResetFailedLogins();
-        await _context.SaveChangesAsync(cancellationToken);
+        await _auditTrail.AppendAsync(
+            "auth.login.succeeded",
+            "UserAccount",
+            user.Id.ToString("N"),
+            user.Id,
+            cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return AuthenticationResult.Authenticated(user);
     }

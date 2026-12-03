@@ -14,8 +14,11 @@ Le moteur actuel est SQLite, destiné à une installation locale sur un seul pos
 | `Departures` | Route, bus et horaires UTC | Clés étrangères restrictives ; arrivée après départ ; index bus/heure |
 | `Reservations` | Place, passager, date et état | Clé étrangère restrictive ; siège unique par départ tant que la réservation n'est pas annulée |
 | `Users` | Nom de connexion, empreinte du mot de passe, rôle, activation et compteurs de verrouillage | Nom d'utilisateur unique sans distinction de casse ; aucun mot de passe en clair ; rôle et compteur bornés |
+| `AuditLogEntries` | Événements d'authentification et de réservation reliés par une chaîne SHA-256 | Hash de l'entrée précédente unique ; l'identifiant d'acteur n'est pas une FK afin de conserver l'historique |
 
 L'index unique partiel `IX_Reservations_DepartureId_SeatNumber` exclut uniquement l'état `Cancelled`. Il est la protection finale contre la double attribution d'un siège : une vérification préalable dans l'interface ne la remplace pas.
+
+Les réservations enregistrent `TravelClassName`, `FareAmount` et `PaidAtUtc` comme instantané de vente. `PassengerName` est chiffré par AES-GCM au moyen d'un convertisseur EF Core ; les lignes en clair d'une base existante sont rechiffrées par `DatabaseInitializer` au démarrage. La clé est protégée par DPAPI `CurrentUser`, séparément de la base. Les points de fidélité sont calculés depuis les réservations payées ou embarquées, sans table ni compte client ; la comparaison de noms est effectuée en mémoire après déchiffrement. Les rapports sont des fichiers HTML dérivés des agrégats. La chaîne d'audit permet de détecter les altérations partielles, mais pas la réécriture complète de la base par un attaquant local.
 
 ## Migrations et données d'exemple
 

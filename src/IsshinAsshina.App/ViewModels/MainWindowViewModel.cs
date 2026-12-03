@@ -36,6 +36,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private DepartureListItem? _selectedSaleDeparture;
     private ReservationListItem? _selectedReservation;
     private string _passengerNameInput = string.Empty;
+    private string _loyaltyProfileDisplay = string.Empty;
+    private string _boardingTicketCodeInput = string.Empty;
     private string? _selectedSeatNumber;
     private string _assistantQuestion = string.Empty;
     private string _assistantResponse = "Demandez à l'assistant des informations agrégées sur les départs, le remplissage ou les revenus.";
@@ -83,6 +85,16 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool CanManageReservationPayments => _session?.Role is UserRole.Administrator or UserRole.Cashier;
     public bool CanBoardPassengers => _session?.Role is UserRole.Administrator or UserRole.Controller;
     public bool CanManageAccounts => _session?.Role == UserRole.Administrator;
+    public string BoardingTicketCodeInput
+    {
+        get => _boardingTicketCodeInput;
+        set => SetProperty(ref _boardingTicketCodeInput, value);
+    }
+    public string LoyaltyProfileDisplay
+    {
+        get => _loyaltyProfileDisplay;
+        private set => SetProperty(ref _loyaltyProfileDisplay, value);
+    }
     public string NewAccountUsername
     {
         get => _newAccountUsername;
@@ -776,11 +788,29 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }, cancellationToken);
     }
 
-    public async Task MarkSelectedReservationPaidAsync(CancellationToken cancellationToken = default) =>
+    public async Task MarkSelectedReservationPaidAsync(CancellationToken cancellationToken = default)
+    {
+        var passengerName = SelectedReservation?.PassengerName;
         await UpdateSelectedReservationAsync(
             (service, reservationId) => service.MarkPaidAsync(reservationId, cancellationToken),
             "Réservation passée à l'état payé.",
             cancellationToken);
+        if (passengerName is not null && CanSellTickets)
+        {
+            await LoadLoyaltyProfileAsync(passengerName, cancellationToken);
+        }
+    }
+
+    public Task RefreshLoyaltyProfileAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanSellTickets)
+        {
+            LoyaltyProfileDisplay = "La fidélité est réservée aux administrateurs et aux caissiers.";
+            return Task.CompletedTask;
+        }
+
+        return LoadLoyaltyProfileAsync(PassengerNameInput, cancellationToken);
+    }
 
     public async Task CancelSelectedReservationAsync(CancellationToken cancellationToken = default) =>
         await UpdateSelectedReservationAsync(
@@ -793,6 +823,53 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             (service, reservationId) => service.MarkBoardedAsync(reservationId, cancellationToken),
             "Voyageur embarqué.",
             cancellationToken);
+
+    public async Task ValidateAndBoardTicketAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanBoardPassengers)
+        {
+            StatusMessage = "Seuls les contrôleurs et administrateurs peuvent valider un billet.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(BoardingTicketCodeInput))
+        {
+            StatusMessage = "Scannez ou saisissez le QR code du billet.";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
+            StatusMessage = await service.ValidateAndBoardTicketAsync(
+                BoardingTicketCodeInput.Trim(),
+                cancellationToken);
+            BoardingTicketCodeInput = string.Empty;
+            await LoadSelectedDepartureAsync(cancellationToken);
+            await LoadDashboardAsync(cancellationToken);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre rôle ne permet pas de valider des billets.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "La validation d'un billet a échoué.");
+            StatusMessage = "La validation du billet a échoué. Vérifiez le code et réessayez.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     public async Task GenerateSelectedTicketPdfAsync(CancellationToken cancellationToken = default)
     {
@@ -874,6 +951,85 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public Task ApplyDashboardFiltersAsync(CancellationToken cancellationToken = default) =>
         LoadDashboardAsync(cancellationToken);
+
+    private async Task LoadLoyaltyProfileAsync(
+        string passengerName,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(passengerName))
+        {
+            LoyaltyProfileDisplay = "Saisissez le nom du passager pour consulter son profil.";
+            return;
+        }
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<ILoyaltyService>();
+            var profile = await service.GetProfileAsync(passengerName, cancellationToken);
+            LoyaltyProfileDisplay =
+                $"{profile.TierName} — {profile.Points} points — {profile.EligibleTicketCount} billets éligibles"
+                + (profile.NextTicketDiscountPercent > 0
+                    ? $" — remise de {profile.NextTicketDiscountPercent} % appliquée au prochain billet"
+                    : " — 100 points donnent droit à 5 % de remise.");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            LoyaltyProfileDisplay = "Votre session ne permet pas de consulter la fidélité.";
+        }
+        catch (ArgumentException)
+        {
+            LoyaltyProfileDisplay = "Le nom du passager n'est pas valide.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de charger le profil de fidélité.");
+            LoyaltyProfileDisplay = "Le profil de fidélité n'a pas pu être chargé.";
+        }
+    }
+
+    public async Task GenerateAgencyReportAsync(
+        int periodDays,
+        CancellationToken cancellationToken = default)
+    {
+        if (!CanManageFleet)
+        {
+            DashboardStatusMessage = "Seul un administrateur peut générer un rapport.";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var reportService = scope.ServiceProvider.GetRequiredService<IAgencyReportService>();
+            var reportPath = await reportService.GenerateAsync(
+                periodDays,
+                SelectedDashboardRouteId,
+                cancellationToken);
+            DashboardStatusMessage = $"Rapport enregistré : {reportPath}";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            DashboardStatusMessage = "Votre session ne permet pas de générer un rapport.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de générer le rapport de l'agence.");
+            DashboardStatusMessage = "Le rapport n'a pas pu être généré. Consultez le journal de l'application.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     private async Task LoadDashboardAsync(CancellationToken cancellationToken)
     {

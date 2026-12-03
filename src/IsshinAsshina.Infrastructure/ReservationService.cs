@@ -1,6 +1,7 @@
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
@@ -10,15 +11,24 @@ public sealed class ReservationService : IReservationService
 {
     private readonly IsshinDbContext _context;
     private readonly IAuthorizationService _authorizationService;
+    private readonly IAuditTrail _auditTrail;
+    private readonly ILoyaltyService _loyaltyService;
+    private readonly ITicketSignatureService _ticketSignatureService;
     private readonly TimeProvider _timeProvider;
 
     public ReservationService(
         IsshinDbContext context,
         IAuthorizationService authorizationService,
+        IAuditTrail auditTrail,
+        ILoyaltyService loyaltyService,
+        ITicketSignatureService ticketSignatureService,
         TimeProvider timeProvider)
     {
         _context = context;
         _authorizationService = authorizationService;
+        _auditTrail = auditTrail;
+        _loyaltyService = loyaltyService;
+        _ticketSignatureService = ticketSignatureService;
         _timeProvider = timeProvider;
     }
 
@@ -191,25 +201,52 @@ public sealed class ReservationService : IReservationService
                 .SingleOrDefaultAsync(candidate => candidate.Id == selectedClassId, cancellationToken)
                 ?? throw new KeyNotFoundException("La classe de voyage demandée n'existe pas.")
             : null;
+        var fareAmount = travelClass?.BaseFare ?? 0;
+        if (travelClass is not null)
+        {
+            var loyaltyProfile = await _loyaltyService.GetProfileAsync(passengerName, cancellationToken);
+            fareAmount = decimal.Round(
+                fareAmount * (100 - loyaltyProfile.NextTicketDiscountPercent) / 100m,
+                2,
+                MidpointRounding.AwayFromZero);
+        }
+
         var reservation = new ReservationEntity(
             departureId,
             normalizedSeatNumber,
             passengerName,
             _timeProvider.GetUtcNow(),
             travelClass?.Name ?? "Non renseignée",
-            travelClass?.BaseFare ?? 0);
+            fareAmount);
         _context.Reservations.Add(reservation);
 
         try
         {
-            await _context.SaveChangesAsync(cancellationToken);
+            await _auditTrail.AppendAsync(
+                "reservation.created",
+                "Reservation",
+                reservation.Id.ToString("N"),
+                cancellationToken: cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
-        catch (DbUpdateException exception)
+        catch (Exception exception) when (exception is DbUpdateException
+            or SqliteException { SqliteErrorCode: 5 or 6 or 19 })
         {
             await transaction.RollbackAsync(cancellationToken);
+            if (IsSeatUniquenessViolation(exception))
+            {
+                throw new InvalidOperationException("Ce siège vient d'être réservé.", exception);
+            }
+
+            if (exception is SqliteException { SqliteErrorCode: 5 or 6 })
+            {
+                throw new InvalidOperationException(
+                    "Une réservation concurrente bloque l'enregistrement. Réessayez.",
+                    exception);
+            }
+
             throw new InvalidOperationException(
-                "Ce siège vient d'être réservé.",
+                "La réservation n'a pas pu être enregistrée.",
                 exception);
         }
 
@@ -223,7 +260,11 @@ public sealed class ReservationService : IReservationService
         RequireRole(UserRole.Administrator, UserRole.Cashier);
         var reservation = await GetReservationAsync(reservationId, cancellationToken);
         reservation.MarkPaid(_timeProvider.GetUtcNow());
-        await _context.SaveChangesAsync(cancellationToken);
+        await _auditTrail.AppendAsync(
+            "reservation.paid",
+            "Reservation",
+            reservation.Id.ToString("N"),
+            cancellationToken: cancellationToken);
     }
 
     public async Task CancelAsync(
@@ -239,17 +280,106 @@ public sealed class ReservationService : IReservationService
         }
 
         reservation.Cancel();
-        await _context.SaveChangesAsync(cancellationToken);
+        await _auditTrail.AppendAsync(
+            "reservation.cancelled",
+            "Reservation",
+            reservation.Id.ToString("N"),
+            cancellationToken: cancellationToken);
     }
 
     public async Task MarkBoardedAsync(
         Guid reservationId,
         CancellationToken cancellationToken = default)
     {
-        RequireRole(UserRole.Administrator, UserRole.Controller);
+        RequireRole(UserRole.Administrator);
         var reservation = await GetReservationAsync(reservationId, cancellationToken);
         reservation.MarkBoarded();
-        await _context.SaveChangesAsync(cancellationToken);
+        await _auditTrail.AppendAsync(
+            "reservation.boarded",
+            "Reservation",
+            reservation.Id.ToString("N"),
+            cancellationToken: cancellationToken);
+    }
+
+    public async Task<string> ValidateAndBoardTicketAsync(
+        string signedTicketCode,
+        CancellationToken cancellationToken = default)
+    {
+        RequireRole(UserRole.Administrator, UserRole.Controller);
+        if (!TicketQrData.TryParseSignedPayload(
+                signedTicketCode,
+                out var ticket,
+                out var unsignedPayload,
+                out var signature)
+            || ticket is null
+            || !_ticketSignatureService.VerifySignature(unsignedPayload, signature))
+        {
+            return await RejectTicketAsync(
+                "unknown",
+                "Billet invalide : signature manquante ou incorrecte.",
+                cancellationToken);
+        }
+
+        var reservation = await _context.Reservations
+            .SingleOrDefaultAsync(candidate => candidate.Id == ticket.ReservationId, cancellationToken);
+        if (reservation is null)
+        {
+            return await RejectTicketAsync(
+                ticket.ReservationId.ToString("N"),
+                "Billet invalide : réservation introuvable.",
+                cancellationToken);
+        }
+
+        if (reservation.Status == ReservationStatus.Boarded)
+        {
+            return await RejectTicketAsync(
+                reservation.Id.ToString("N"),
+                "Billet déjà utilisé : ce passager a déjà été embarqué.",
+                cancellationToken,
+                "ticket.boarding.duplicate");
+        }
+
+        if (reservation.Status != ReservationStatus.Paid)
+        {
+            return await RejectTicketAsync(
+                reservation.Id.ToString("N"),
+                "Billet refusé : la réservation n'est pas payée ou a été annulée.",
+                cancellationToken);
+        }
+
+        var expectedTicketNumber = $"ISS-{reservation.Id.ToString("N")[..12].ToUpperInvariant()}";
+        var departure = await GetDepartureAsync(reservation.DepartureId, cancellationToken);
+        if (!string.Equals(ticket.TicketNumber, expectedTicketNumber, StringComparison.Ordinal)
+            || !string.Equals(ticket.SeatNumber, reservation.SeatNumber, StringComparison.Ordinal)
+            || ticket.DepartureUtcTicks != departure.DepartureAt.UtcDateTime.Ticks)
+        {
+            return await RejectTicketAsync(
+                reservation.Id.ToString("N"),
+                "Billet invalide : les informations ne correspondent pas à la réservation.",
+                cancellationToken);
+        }
+
+        reservation.MarkBoarded();
+        await _auditTrail.AppendAsync(
+            "ticket.boarding.succeeded",
+            "Reservation",
+            reservation.Id.ToString("N"),
+            cancellationToken: cancellationToken);
+        return "Billet valide. Embarquement confirmé.";
+    }
+
+    private async Task<string> RejectTicketAsync(
+        string entityId,
+        string result,
+        CancellationToken cancellationToken,
+        string action = "ticket.boarding.rejected")
+    {
+        await _auditTrail.AppendAsync(
+            action,
+            "Ticket",
+            entityId,
+            cancellationToken: cancellationToken);
+        return result;
     }
 
     private async Task<Departure> GetDepartureAsync(
@@ -285,6 +415,16 @@ public sealed class ReservationService : IReservationService
         }
 
         return normalized;
+    }
+
+    private static bool IsSeatUniquenessViolation(Exception exception)
+    {
+        var sqliteException = exception as SqliteException
+            ?? exception.InnerException as SqliteException;
+        return sqliteException is { SqliteErrorCode: 19 }
+            && sqliteException.Message.Contains(
+                "Reservations.DepartureId, Reservations.SeatNumber",
+                StringComparison.OrdinalIgnoreCase);
     }
 
     private static int ParseSeatIndex(string seatNumber)

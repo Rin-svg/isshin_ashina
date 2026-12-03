@@ -60,7 +60,8 @@ public sealed class PersistenceTests
     }
 
     private static IsshinDbContext CreateContext(SqliteConnection connection) =>
-        new(new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options);
+        new(new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options,
+            TestPassengerDataProtector.Instance);
 
     private static (Bus Bus, Route Route, Departure Departure) CreateDeparture()
     {

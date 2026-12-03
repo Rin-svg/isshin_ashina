@@ -1,6 +1,7 @@
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
 using IsshinAsshina.Infrastructure.Security;
+using IsshinAsshina.Infrastructure.Tickets;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,7 +22,7 @@ public sealed class ReservationServiceTests
     [Fact]
     public async Task GetDeparturesAsync_ReturnsSeatCapacityAndOrdersDepartures()
     {
-        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        await using var fixture = await CreateFixtureAsync(UserRole.Controller);
         var firstBus = new Bus("AA-100-AA", 40);
         var secondBus = new Bus("AA-200-AA", 32);
         var route = new Route("Abidjan", "Bouaké", 120);
@@ -91,6 +92,40 @@ public sealed class ReservationServiceTests
     }
 
     [Fact]
+    public async Task ReserveAsync_AppliesLoyaltyDiscountAfterOneHundredPoints()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var travelClass = new TravelClass("Fidélité", 10000m);
+        fixture.Context.TravelClasses.Add(travelClass);
+        await fixture.Context.SaveChangesAsync();
+
+        for (var index = 1; index <= 10; index++)
+        {
+            var reservationId = await fixture.Service.ReserveAsync(
+                departure.Id,
+                $"A{index:D2}",
+                "Voyageur fidèle",
+                travelClass.Id);
+            await fixture.Service.MarkPaidAsync(reservationId);
+        }
+
+        var profile = await new LoyaltyService(
+            fixture.Context,
+            new AuthorizationService(fixture.Session)).GetProfileAsync("voyageur fidèle");
+        var discountedReservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A11",
+            "Voyageur fidèle",
+            travelClass.Id);
+        var discountedReservation = await fixture.Context.Reservations
+            .SingleAsync(candidate => candidate.Id == discountedReservationId);
+
+        Assert.Equal(new PassengerLoyaltyProfile(100, "Argent", 5, 10), profile);
+        Assert.Equal(9500m, discountedReservation.FareAmount);
+    }
+
+    [Fact]
     public async Task ReservationLifecycle_AllowsPaidBoardingAndCancelledSeats()
     {
         await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
@@ -118,10 +153,116 @@ public sealed class ReservationServiceTests
             Guid.NewGuid(),
             "controller",
             UserRole.Controller));
-        await fixture.Service.MarkBoardedAsync(replacementId);
+        reservation = await fixture.Context.Reservations.SingleAsync(candidate => candidate.Id == replacementId);
+        var ticket = new TicketQrData(
+            reservation.Id,
+            $"ISS-{reservation.Id.ToString("N")[..12].ToUpperInvariant()}",
+            reservation.SeatNumber,
+            departure.DepartureAt.UtcDateTime.Ticks);
+        var signedCode = $"{ticket.ToPayload()}|{fixture.Signer.CreateSignature(ticket.ToPayload())}";
+        Assert.Equal("Billet valide. Embarquement confirmé.",
+            await fixture.Service.ValidateAndBoardTicketAsync(signedCode));
+        Assert.Equal("Billet déjà utilisé : ce passager a déjà été embarqué.",
+            await fixture.Service.ValidateAndBoardTicketAsync(signedCode));
 
         reservation = await fixture.Context.Reservations.SingleAsync(candidate => candidate.Id == replacementId);
         Assert.Equal(ReservationStatus.Boarded, reservation.Status);
+        Assert.True(await new AuditTrailService(
+            fixture.Context,
+            fixture.Session,
+            fixture.Clock).VerifyIntegrityAsync());
+    }
+
+    [Fact]
+    public async Task ValidateAndBoardTicketAsync_RejectsTamperedUnpaidAndWrongRoleTickets()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var reservationId = await fixture.Service.ReserveAsync(departure.Id, "A03", "Voyageur");
+        var unpaidReservationId = await fixture.Service.ReserveAsync(departure.Id, "A04", "Autre voyageur");
+        var ticket = new TicketQrData(
+            reservationId,
+            $"ISS-{reservationId.ToString("N")[..12].ToUpperInvariant()}",
+            "A03",
+            departure.DepartureAt.UtcDateTime.Ticks);
+        var unsignedPayload = ticket.ToPayload();
+        var signedCode = $"{unsignedPayload}|{fixture.Signer.CreateSignature(unsignedPayload)}";
+        var unpaidTicket = new TicketQrData(
+            unpaidReservationId,
+            $"ISS-{unpaidReservationId.ToString("N")[..12].ToUpperInvariant()}",
+            "A04",
+            departure.DepartureAt.UtcDateTime.Ticks);
+        var unpaidPayload = unpaidTicket.ToPayload();
+        var signedUnpaidCode = $"{unpaidPayload}|{fixture.Signer.CreateSignature(unpaidPayload)}";
+        await fixture.Service.MarkPaidAsync(reservationId);
+        fixture.Session.End();
+        fixture.Session.Start(new AuthenticationResult(
+            true,
+            Guid.NewGuid(),
+            "controller",
+            UserRole.Controller));
+        Assert.StartsWith("Billet refusé",
+            await fixture.Service.ValidateAndBoardTicketAsync(signedUnpaidCode));
+
+        var tamperedCode = signedCode.Replace("|A03|", "|A04|", StringComparison.Ordinal);
+        Assert.StartsWith("Billet invalide",
+            await fixture.Service.ValidateAndBoardTicketAsync(tamperedCode));
+
+        fixture.Session.End();
+        fixture.Session.Start(new AuthenticationResult(
+            true,
+            Guid.NewGuid(),
+            "cashier",
+            UserRole.Cashier));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => fixture.Service.ValidateAndBoardTicketAsync(signedCode));
+    }
+
+    [Fact]
+    public async Task ReserveAsync_ConcurrentRequestsForSameSeatOnlyAllowOneReservation()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        await using var concurrentContext = fixture.CreateContext();
+        var concurrentAuthorization = new AuthorizationService(fixture.Session);
+        var concurrentAuditTrail = new AuditTrailService(
+            concurrentContext,
+            fixture.Session,
+            fixture.Clock);
+        var concurrentService = new ReservationService(
+            concurrentContext,
+            concurrentAuthorization,
+            concurrentAuditTrail,
+            new LoyaltyService(concurrentContext, concurrentAuthorization),
+            fixture.Signer,
+            fixture.Clock);
+
+        var attempts = await Task.WhenAll(
+            CaptureReservationAsync(fixture.Service, departure.Id, "A05", "Voyageur 1"),
+            CaptureReservationAsync(concurrentService, departure.Id, "A05", "Voyageur 2"));
+
+        Assert.Single(attempts, attempt => attempt.ReservationId.HasValue);
+        Assert.Single(attempts, attempt => attempt.Error is not null);
+        Assert.Equal(1, await fixture.Context.Reservations
+            .CountAsync(reservation => reservation.DepartureId == departure.Id
+                && reservation.SeatNumber == "A05"
+                && reservation.Status != ReservationStatus.Cancelled));
+    }
+
+    private static async Task<(Guid? ReservationId, Exception? Error)> CaptureReservationAsync(
+        ReservationService service,
+        Guid departureId,
+        string seatNumber,
+        string passengerName)
+    {
+        try
+        {
+            return (await service.ReserveAsync(departureId, seatNumber, passengerName), null);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return (null, exception);
+        }
     }
 
     [Fact]
@@ -160,29 +301,43 @@ public sealed class ReservationServiceTests
 
     private static async Task<ReservationFixture> CreateFixtureAsync(UserRole role)
     {
-        var connection = new SqliteConnection("Data Source=:memory:");
+        var connectionString = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        var connection = new SqliteConnection(connectionString);
         await connection.OpenAsync();
         var context = new IsshinDbContext(
-            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options);
+            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connectionString).Options,
+            TestPassengerDataProtector.Instance);
         await context.Database.MigrateAsync();
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
         var session = new UserSessionService(clock);
         session.Start(new AuthenticationResult(true, Guid.NewGuid(), "cashier", role));
         var authorization = new AuthorizationService(session);
-        var service = new ReservationService(context, authorization, clock);
-        return new ReservationFixture(connection, context, clock, session, service);
+        var auditTrail = new AuditTrailService(context, session, clock);
+        var signer = new HmacTicketSignatureService(Enumerable.Range(0, 32).Select(value => (byte)value).ToArray());
+        var service = new ReservationService(
+            context,
+            authorization,
+            auditTrail,
+            new LoyaltyService(context, authorization),
+            signer,
+            clock);
+        return new ReservationFixture(connectionString, connection, context, clock, session, signer, service);
     }
 
     private sealed class ReservationFixture(
+        string connectionString,
         SqliteConnection connection,
         IsshinDbContext context,
         FixedTimeProvider clock,
         UserSessionService session,
+        HmacTicketSignatureService signer,
         ReservationService service) : IAsyncDisposable
     {
+        public string ConnectionString { get; } = connectionString;
         public IsshinDbContext Context { get; } = context;
         public FixedTimeProvider Clock { get; } = clock;
         public UserSessionService Session { get; } = session;
+        public HmacTicketSignatureService Signer { get; } = signer;
         public ReservationService Service { get; } = service;
 
         public async Task<Departure> AddDepartureAsync()
@@ -199,10 +354,15 @@ public sealed class ReservationServiceTests
             return departure;
         }
 
+        public IsshinDbContext CreateContext() =>
+            new(new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(ConnectionString).Options,
+                TestPassengerDataProtector.Instance);
+
         public async ValueTask DisposeAsync()
         {
             await Context.DisposeAsync();
             await connection.DisposeAsync();
+            Signer.Dispose();
         }
     }
 

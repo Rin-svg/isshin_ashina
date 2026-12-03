@@ -125,14 +125,17 @@ public partial class MainWindow : Window
     private async void OnReserveSeat(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ReserveSelectedSeatAsync();
 
+    private async void OnCheckPassengerLoyalty(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).RefreshLoyaltyProfileAsync();
+
     private async void OnMarkReservationPaid(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).MarkSelectedReservationPaidAsync();
 
     private async void OnCancelReservation(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).CancelSelectedReservationAsync();
 
-    private async void OnMarkReservationBoarded(object sender, RoutedEventArgs e) =>
-        await ((MainWindowViewModel)DataContext).MarkSelectedReservationBoardedAsync();
+    private async void OnValidateAndBoardTicket(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).ValidateAndBoardTicketAsync();
 
     private async void OnGenerateTicketPdf(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).GenerateSelectedTicketPdfAsync();
@@ -182,6 +185,12 @@ public partial class MainWindow : Window
             await viewModel.ApplyDashboardFiltersAsync();
         }
     }
+
+    private async void OnGenerateDailyReport(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).GenerateAgencyReportAsync(1);
+
+    private async void OnGenerateWeeklyReport(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).GenerateAgencyReportAsync(7);
 
     private void ScrollToSection(FrameworkElement section)
     {
