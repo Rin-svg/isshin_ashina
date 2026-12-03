@@ -176,6 +176,99 @@ public sealed class ReservationServiceTests
     }
 
     [Fact]
+    public async Task GetReservationsAsync_HidesFareFromControllerButPreservesItForCashier()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var travelClass = new TravelClass("Confort", 8500m);
+        fixture.Context.TravelClasses.Add(travelClass);
+        await fixture.Context.SaveChangesAsync();
+        var reservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A01",
+            "Voyageur",
+            travelClass.Id);
+
+        fixture.Session.End();
+        fixture.Session.Start(new AuthenticationResult(
+            true,
+            Guid.NewGuid(),
+            "controller",
+            UserRole.Controller));
+        var controllerItem = Assert.Single(await fixture.Service.GetReservationsAsync(departure.Id));
+
+        Assert.False(controllerItem.CanViewFare);
+        Assert.Equal(0m, controllerItem.FareAmount);
+        Assert.DoesNotContain("FCFA", controllerItem.DisplayName, StringComparison.Ordinal);
+
+        fixture.Session.End();
+        fixture.Session.Start(new AuthenticationResult(
+            true,
+            Guid.NewGuid(),
+            "cashier",
+            UserRole.Cashier));
+        var cashierItem = Assert.Single(await fixture.Service.GetReservationsAsync(departure.Id));
+
+        Assert.Equal(reservationId, cashierItem.Id);
+        Assert.True(cashierItem.CanViewFare);
+        Assert.Equal(8500m, cashierItem.FareAmount);
+        Assert.Contains("FCFA", cashierItem.DisplayName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ValidateAndBoardTicketAsync_ConcurrentValidationOnlyBoardsOnce()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var reservationId = await fixture.Service.ReserveAsync(departure.Id, "A06", "Voyageur");
+        await fixture.Service.MarkPaidAsync(reservationId);
+        var reservation = await fixture.Context.Reservations
+            .SingleAsync(candidate => candidate.Id == reservationId);
+        var ticket = new TicketQrData(
+            reservation.Id,
+            $"ISS-{reservation.Id.ToString("N")[..12].ToUpperInvariant()}",
+            reservation.SeatNumber,
+            departure.DepartureAt.UtcDateTime.Ticks);
+        var payload = ticket.ToPayload();
+        var signedCode = $"{payload}|{fixture.Signer.CreateSignature(payload)}";
+
+        fixture.Session.End();
+        fixture.Session.Start(new AuthenticationResult(
+            true,
+            Guid.NewGuid(),
+            "controller",
+            UserRole.Controller));
+        await using var concurrentContext = fixture.CreateContext();
+        var concurrentAuthorization = new AuthorizationService(fixture.Session);
+        var concurrentService = new ReservationService(
+            concurrentContext,
+            concurrentAuthorization,
+            new AuditTrailService(concurrentContext, fixture.Session, fixture.Clock),
+            new LoyaltyService(concurrentContext, concurrentAuthorization),
+            fixture.Signer,
+            fixture.Clock);
+
+        var results = await Task.WhenAll(
+            fixture.Service.ValidateAndBoardTicketAsync(signedCode),
+            concurrentService.ValidateAndBoardTicketAsync(signedCode));
+
+        Assert.Single(results, result => result == "Billet valide. Embarquement confirmé.");
+        Assert.Single(results, result => result != "Billet valide. Embarquement confirmé.");
+        var storedReservation = await fixture.Context.Reservations
+            .AsNoTracking()
+            .SingleAsync(candidate => candidate.Id == reservationId);
+        Assert.Equal(ReservationStatus.Boarded, storedReservation.Status);
+        Assert.Equal(
+            1,
+            await fixture.Context.AuditLogEntries.CountAsync(
+                entry => entry.Action == "ticket.boarding.succeeded"));
+        Assert.True(await new AuditTrailService(
+            fixture.Context,
+            fixture.Session,
+            fixture.Clock).VerifyIntegrityAsync());
+    }
+
+    [Fact]
     public async Task ValidateAndBoardTicketAsync_RejectsTamperedUnpaidAndWrongRoleTickets()
     {
         await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
