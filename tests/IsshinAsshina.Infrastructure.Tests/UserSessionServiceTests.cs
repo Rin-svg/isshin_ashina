@@ -53,6 +53,24 @@ public sealed class UserSessionServiceTests
         Assert.Null(service.Current);
     }
 
+    [Fact]
+    public void RecordActivity_DoesNotExtendAbsoluteEightHourTimeout()
+    {
+        var clock = new FixedTimeProvider(StartTime);
+        var service = new UserSessionService(clock);
+        service.Start(CreateAuthenticatedResult());
+
+        for (var interval = 0; interval < 25; interval++)
+        {
+            clock.Advance(TimeSpan.FromMinutes(19));
+            service.RecordActivity();
+        }
+
+        clock.Advance(TimeSpan.FromMinutes(5));
+
+        Assert.Null(service.Current);
+    }
+
     private static readonly DateTimeOffset StartTime =
         new(2026, 1, 1, 8, 0, 0, TimeSpan.Zero);
 

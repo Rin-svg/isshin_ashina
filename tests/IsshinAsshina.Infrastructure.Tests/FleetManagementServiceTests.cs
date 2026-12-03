@@ -109,7 +109,8 @@ public sealed class FleetManagementServiceTests
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
         var session = new UserSessionService(clock);
         session.Start(new AuthenticationResult(true, Guid.NewGuid(), "admin", role));
-        return new ServiceFixture(connection, context, clock, session, new FleetManagementService(context, session, clock));
+        var authorization = new AuthorizationService(session);
+        return new ServiceFixture(connection, context, clock, session, new FleetManagementService(context, authorization, clock));
     }
 
     private sealed class ServiceFixture(

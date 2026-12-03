@@ -47,6 +47,7 @@ public partial class App : Application
                     services.AddScoped<IFirstRunSetupService, FirstRunSetupService>();
                     services.AddScoped<IAuthService, AuthService>();
                     services.AddScoped<IUserPasswordHasher, Pbkdf2PasswordHasher>();
+                    services.AddScoped<IAuthorizationService, AuthorizationService>();
                     services.AddScoped<IFleetManagementService, FleetManagementService>();
                     services.AddScoped<IReservationService, ReservationService>();
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
@@ -59,6 +60,9 @@ public partial class App : Application
             await _host.StartAsync();
             _logger = _host.Services.GetRequiredService<ILogger<App>>();
 
+            var splash = new SplashWindow();
+            splash.Show();
+
             using (var scope = _host.Services.CreateScope())
             {
                 var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
@@ -67,6 +71,8 @@ public partial class App : Application
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             await window.InitializeAsync();
+            await Task.Delay(2300);
+            splash.Close();
             MainWindow = window;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             window.Show();

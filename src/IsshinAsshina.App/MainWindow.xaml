@@ -121,6 +121,41 @@
             <Setter Property="Padding" Value="20" />
             <Setter Property="BorderBrush" Value="#E9EEF0" />
             <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect Color="#1A172B3A" BlurRadius="18" ShadowDepth="4" Opacity="0.09" />
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="(Border.RenderTransform).(ScaleTransform.ScaleX)"
+                                                 To="1.006" Duration="0:0:0.16" />
+                                <DoubleAnimation Storyboard.TargetProperty="(Border.RenderTransform).(ScaleTransform.ScaleY)"
+                                                 To="1.006" Duration="0:0:0.16" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="(Border.RenderTransform).(ScaleTransform.ScaleX)"
+                                                 To="1" Duration="0:0:0.20" />
+                                <DoubleAnimation Storyboard.TargetProperty="(Border.RenderTransform).(ScaleTransform.ScaleY)"
+                                                 To="1" Duration="0:0:0.20" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style TargetType="ListBox">
@@ -192,13 +227,38 @@
                 <StackPanel Grid.Row="1" Margin="0,18,0,0">
                     <TextBlock Text="VOTRE AGENCE" Foreground="#8198A5" FontSize="10"
                                FontWeight="SemiBold" Margin="10,0,0,12" />
-                    <Border Background="#24483F" CornerRadius="9" Padding="12,11">
+                    <Button x:Name="OverviewNav" Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,7"
+                            Padding="12,0" Click="OnNavigateOverview">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="●" Foreground="#52D0B0" FontSize="12" Margin="0,0,10,0" />
-                            <TextBlock Text="Flotte &amp; horaires" Foreground="White" FontSize="13"
-                                       FontWeight="SemiBold" />
+                            <TextBlock Text="⌂" FontSize="15" Margin="0,0,10,0" />
+                            <TextBlock Text="Vue d'ensemble" FontSize="12" FontWeight="SemiBold" />
                         </StackPanel>
-                    </Border>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,7"
+                            Padding="12,0" Click="OnNavigateFleet">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="▰" FontSize="15" Margin="0,0,10,0" />
+                            <TextBlock Text="Flotte &amp; horaires" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,7"
+                            Padding="12,0" Click="OnNavigateReservations">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="◫" FontSize="15" Margin="0,0,10,0" />
+                            <TextBlock Text="Réservations" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,7"
+                            Padding="12,0" Click="OnNavigateAssistant">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="✦" FontSize="15" Margin="0,0,10,0" />
+                            <TextBlock Text="Assistant IA" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <StackPanel Grid.Row="2" Margin="0,0,0,2">
@@ -286,7 +346,59 @@
                                    TextWrapping="Wrap" />
                     </Border>
 
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,20">
+                    <Border x:Name="OverviewSection" Style="{StaticResource Card}" Margin="0,0,0,20" Padding="0" ClipToBounds="True">
+                        <Grid Height="270">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.25*" />
+                                <ColumnDefinition Width="0.75*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#F1F8F6" Offset="0" />
+                                        <GradientStop Color="#DDEEEA" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Viewport3D x:Name="BusViewport" Margin="12">
+                                    <Viewport3D.Camera>
+                                        <PerspectiveCamera Position="8,5.5,11" LookDirection="-8,-5.2,-11"
+                                                           UpDirection="0,1,0" FieldOfView="42" />
+                                    </Viewport3D.Camera>
+                                    <ModelVisual3D>
+                                        <ModelVisual3D.Content>
+                                            <AmbientLight Color="#FFFFFF" />
+                                        </ModelVisual3D.Content>
+                                    </ModelVisual3D>
+                                </Viewport3D>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Margin="26,24,26,20" VerticalAlignment="Center">
+                                <Border Width="46" Height="46" CornerRadius="23" Background="#172B3A"
+                                        HorizontalAlignment="Left" Margin="0,0,0,14">
+                                    <TextBlock Text="3D" Foreground="#65D0BA" FontWeight="Bold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="Flotte immersive" FontSize="20" FontWeight="Bold"
+                                           Foreground="{StaticResource InkBrush}" />
+                                <TextBlock Text="Visualisez chaque véhicule en rotation et suivez son état en temps réel."
+                                           Foreground="{StaticResource MutedBrush}" FontSize="12"
+                                           TextWrapping="Wrap" Margin="0,8,0,16" />
+                                <WrapPanel>
+                                    <Border Background="#E5F4F0" CornerRadius="12" Padding="12,8" Margin="0,0,8,8">
+                                        <TextBlock Text="{Binding Buses.Count, StringFormat={}{0} bus}"
+                                                   Foreground="#176B5B" FontWeight="SemiBold" />
+                                    </Border>
+                                    <Border Background="#FFF1E8" CornerRadius="12" Padding="12,8" Margin="0,0,0,8">
+                                        <TextBlock Text="{Binding Departures.Count, StringFormat={}{0} départs}"
+                                                   Foreground="#A85D32" FontWeight="SemiBold" />
+                                    </Border>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="AssistantSection" Style="{StaticResource Card}" Margin="0,0,0,20">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.55*" />
@@ -380,7 +492,7 @@
                         </Grid>
                     </Border>
 
-                    <StackPanel Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel x:Name="FleetSection" Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <UniformGrid Columns="3" Margin="0,0,0,20">
                             <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                                 <Grid>
@@ -540,7 +652,7 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    <StackPanel Visibility="{Binding CanManageReservations, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel x:Name="ReservationSection" Visibility="{Binding CanManageReservations, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                             <Grid>
                                 <Grid.ColumnDefinitions>
