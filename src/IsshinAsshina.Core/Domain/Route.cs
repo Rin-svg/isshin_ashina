@@ -6,7 +6,14 @@ public sealed class Route
     {
     }
 
-    public Route(string origin, string destination, int durationMinutes)
+    public Route(
+        string origin,
+        string destination,
+        int durationMinutes,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null)
     {
         Origin = ValidateLocation(origin, nameof(origin));
         Destination = ValidateLocation(destination, nameof(destination));
@@ -20,14 +27,24 @@ public sealed class Route
             throw new ArgumentOutOfRangeException(nameof(durationMinutes), "La durée doit être comprise entre 1 minute et 48 heures.");
         }
 
+        ValidateCoordinates(originLatitude, originLongitude, nameof(originLatitude));
+        ValidateCoordinates(destinationLatitude, destinationLongitude, nameof(destinationLatitude));
         Id = Guid.NewGuid();
         DurationMinutes = durationMinutes;
+        OriginLatitude = originLatitude;
+        OriginLongitude = originLongitude;
+        DestinationLatitude = destinationLatitude;
+        DestinationLongitude = destinationLongitude;
     }
 
     public Guid Id { get; private set; }
     public string Origin { get; private set; } = string.Empty;
     public string Destination { get; private set; } = string.Empty;
     public int DurationMinutes { get; private set; }
+    public double? OriginLatitude { get; private set; }
+    public double? OriginLongitude { get; private set; }
+    public double? DestinationLatitude { get; private set; }
+    public double? DestinationLongitude { get; private set; }
 
     private static string ValidateLocation(string value, string parameterName)
     {
@@ -39,5 +56,23 @@ public sealed class Route
         }
 
         return normalizedValue;
+    }
+
+    private static void ValidateCoordinates(double? latitude, double? longitude, string parameterName)
+    {
+        if (latitude.HasValue != longitude.HasValue)
+        {
+            throw new ArgumentException("La latitude et la longitude doivent être renseignées ensemble.", parameterName);
+        }
+
+        if (latitude is { } lat && (!double.IsFinite(lat) || lat is < -90 or > 90))
+        {
+            throw new ArgumentOutOfRangeException(parameterName, "La latitude doit être comprise entre -90 et 90.");
+        }
+
+        if (longitude is { } lon && (!double.IsFinite(lon) || lon is < -180 or > 180))
+        {
+            throw new ArgumentOutOfRangeException(parameterName, "La longitude doit être comprise entre -180 et 180.");
+        }
     }
 }

@@ -48,7 +48,13 @@ public sealed class PersistenceTests
         await initializer.InitializeAsync();
 
         Assert.Equal(5, await context.Buses.CountAsync());
-        Assert.Equal(3, await context.TravelClasses.CountAsync());
+        Assert.Equal(6, await context.TravelClasses.CountAsync());
+        Assert.Contains(await context.TravelClasses.ToListAsync(),
+            travelClass => travelClass.Name == "Enfant" && travelClass.Category == TicketCategory.Child);
+        Assert.Contains(await context.TravelClasses.ToListAsync(),
+            travelClass => travelClass.Name == "Simple avec bagage" && travelClass.IncludedBaggageKg == 20);
+        Assert.Contains(await context.TravelClasses.ToListAsync(),
+            travelClass => travelClass.Name == "Simple sans bagage" && travelClass.IncludedBaggageKg == 0);
         Assert.Equal(6, await context.Routes.CountAsync());
         Assert.Equal(125, await context.Departures.CountAsync());
         Assert.Equal(

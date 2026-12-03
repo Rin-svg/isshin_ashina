@@ -10,4 +10,6 @@ public sealed record TicketPdfRequest(
     DateTimeOffset DepartureAt,
     DateTimeOffset ArrivalAt,
     decimal Fare,
-    string TicketNumber);
+    string TicketNumber,
+    string TicketClass = "Standard",
+    int IncludedBaggageKg = 0);

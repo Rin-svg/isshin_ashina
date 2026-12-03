@@ -6,6 +6,7 @@ using IsshinAsshina.Core.Services;
 using IsshinAsshina.Infrastructure.Persistence;
 using IsshinAsshina.Infrastructure.Security;
 using IsshinAsshina.Infrastructure;
+using IsshinAsshina.Infrastructure.Invoices;
 using IsshinAsshina.Infrastructure.Tickets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
@@ -71,6 +72,12 @@ public partial class App : Application
                         Path.Combine(dataDirectory, "Reports")));
                     services.AddScoped<IReservationService, ReservationService>();
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
+                    services.AddScoped<IInvoicePdfService, InvoicePdfService>();
+                    services.AddSingleton<IInvoiceEmailTransport, MailKitInvoiceEmailTransport>();
+                    services.AddScoped<IInvoiceEmailService>(provider => new InvoiceEmailService(
+                        SmtpEmailSettings.FromEnvironment(),
+                        provider.GetRequiredService<IInvoiceEmailTransport>(),
+                        provider.GetRequiredService<IAuthorizationService>()));
                     services.AddSingleton<ITicketSignatureService>(_ =>
                         new DpapiTicketSignatureService(Path.Combine(dataDirectory, "ticket-signing-key.bin")));
                     services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();

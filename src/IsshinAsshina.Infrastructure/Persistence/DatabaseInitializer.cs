@@ -15,11 +15,14 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
         ("AA-105-AA", 36)
     ];
 
-    private static readonly (string Name, decimal Fare)[] SampleClasses =
+    private static readonly (string Name, decimal Fare, TicketCategory Category, int BaggageKg)[] SampleClasses =
     [
-        ("Simple", 5000m),
-        ("Confort", 8500m),
-        ("VIP", 12000m)
+        ("Simple", 5000m, TicketCategory.Standard, 0),
+        ("Confort", 8500m, TicketCategory.Standard, 20),
+        ("VIP", 12000m, TicketCategory.Vip, 30),
+        ("Enfant", 2500m, TicketCategory.Child, 0),
+        ("Simple sans bagage", 4500m, TicketCategory.Standard, 0),
+        ("Simple avec bagage", 6000m, TicketCategory.Standard, 20)
     ];
 
     private static readonly (string Origin, string Destination, int DurationMinutes)[] SampleRoutes =
@@ -50,7 +53,11 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
         if (!await context.TravelClasses.AnyAsync(cancellationToken))
         {
             context.TravelClasses.AddRange(SampleClasses.Select(travelClass =>
-                new TravelClass(travelClass.Name, travelClass.Fare)));
+                new TravelClass(
+                    travelClass.Name,
+                    travelClass.Fare,
+                    travelClass.Category,
+                    travelClass.BaggageKg)));
         }
 
         if (!await context.Routes.AnyAsync(cancellationToken))
@@ -60,6 +67,24 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        var existingTravelClassNames = await context.TravelClasses
+            .Select(travelClass => travelClass.Name)
+            .ToListAsync(cancellationToken);
+        var missingTicketOptions = SampleClasses
+            .Where(ticketClass => !existingTravelClassNames.Contains(
+                ticketClass.Name,
+                StringComparer.OrdinalIgnoreCase))
+            .Select(ticketClass => new TravelClass(
+                ticketClass.Name,
+                ticketClass.Fare,
+                ticketClass.Category,
+                ticketClass.BaggageKg))
+            .ToArray();
+        if (missingTicketOptions.Length > 0)
+        {
+            context.TravelClasses.AddRange(missingTicketOptions);
+            await context.SaveChangesAsync(cancellationToken);
+        }
 
         if (!await context.Departures.AnyAsync(cancellationToken))
         {

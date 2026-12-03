@@ -73,7 +73,7 @@ public sealed class ReservationServiceTests
     {
         await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
         var departure = await fixture.AddDepartureAsync();
-        var travelClass = new TravelClass("Confort", 8500m);
+        var travelClass = new TravelClass("Confort", 8500m, TicketCategory.Vip, 25);
         fixture.Context.TravelClasses.Add(travelClass);
         await fixture.Context.SaveChangesAsync();
 
@@ -87,7 +87,9 @@ public sealed class ReservationServiceTests
 
         Assert.Equal("Confort", reservation.TravelClassName);
         Assert.Equal(8500m, reservation.FareAmount);
-        Assert.Equal(new TravelClassListItem(travelClass.Id, "Confort", 8500m),
+        Assert.Equal(TicketCategory.Vip, reservation.TicketCategory);
+        Assert.Equal(25, reservation.IncludedBaggageKg);
+        Assert.Equal(new TravelClassListItem(travelClass.Id, "Confort", 8500m, TicketCategory.Vip, 25),
             Assert.Single(await fixture.Service.GetTravelClassesForSaleAsync()));
     }
 

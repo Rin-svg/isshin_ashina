@@ -99,7 +99,9 @@ public sealed class ReservationService : IReservationService
                 reservation.Status,
                 reservation.CreatedAt,
                 reservation.TravelClassName,
-                reservation.FareAmount))
+                reservation.FareAmount,
+                reservation.TicketCategory,
+                reservation.IncludedBaggageKg))
             .ToListAsync(cancellationToken);
     }
 
@@ -113,7 +115,9 @@ public sealed class ReservationService : IReservationService
             .Select(travelClass => new TravelClassListItem(
                 travelClass.Id,
                 travelClass.Name,
-                travelClass.BaseFare))
+                travelClass.BaseFare,
+                travelClass.Category,
+                travelClass.IncludedBaggageKg))
             .ToListAsync(cancellationToken);
     }
 
@@ -217,7 +221,9 @@ public sealed class ReservationService : IReservationService
             passengerName,
             _timeProvider.GetUtcNow(),
             travelClass?.Name ?? "Non renseignée",
-            fareAmount);
+            fareAmount,
+            travelClass?.Category ?? TicketCategory.Standard,
+            travelClass?.IncludedBaggageKg ?? 0);
         _context.Reservations.Add(reservation);
 
         try

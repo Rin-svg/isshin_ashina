@@ -29,7 +29,11 @@ public interface IFleetManagementService
         string origin,
         string destination,
         int durationMinutes,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null);
 
     Task<Guid> ScheduleDepartureAsync(
         Guid routeId,

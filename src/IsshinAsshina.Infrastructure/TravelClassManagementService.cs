@@ -19,17 +19,21 @@ public sealed class TravelClassManagementService(
             .Select(travelClass => new TravelClassListItem(
                 travelClass.Id,
                 travelClass.Name,
-                travelClass.BaseFare))
+                travelClass.BaseFare,
+                travelClass.Category,
+                travelClass.IncludedBaggageKg))
             .ToListAsync(cancellationToken);
     }
 
     public async Task<Guid> AddTravelClassAsync(
         string name,
         decimal baseFare,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TicketCategory category = TicketCategory.Standard,
+        int includedBaggageKg = 0)
     {
         authorizationService.RequireRole(UserRole.Administrator);
-        var travelClass = new TravelClass(name, baseFare);
+        var travelClass = new TravelClass(name, baseFare, category, includedBaggageKg);
         await EnsureNameIsAvailableAsync(travelClass.Name, null, cancellationToken);
         context.TravelClasses.Add(travelClass);
         await context.SaveChangesAsync(cancellationToken);
@@ -40,7 +44,9 @@ public sealed class TravelClassManagementService(
         Guid travelClassId,
         string name,
         decimal baseFare,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TicketCategory category = TicketCategory.Standard,
+        int includedBaggageKg = 0)
     {
         authorizationService.RequireRole(UserRole.Administrator);
         var travelClass = await context.TravelClasses
@@ -49,7 +55,7 @@ public sealed class TravelClassManagementService(
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var normalizedName = name.Trim();
         await EnsureNameIsAvailableAsync(normalizedName, travelClassId, cancellationToken);
-        travelClass.Update(name, baseFare);
+        travelClass.Update(name, baseFare, category, includedBaggageKg);
         await context.SaveChangesAsync(cancellationToken);
     }
 

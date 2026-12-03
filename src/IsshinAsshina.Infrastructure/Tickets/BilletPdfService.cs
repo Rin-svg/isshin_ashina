@@ -173,6 +173,9 @@ public sealed class BilletPdfService : IBilletPdfService
                                                     .FontSize(8).Bold();
                                             });
                                         });
+                                        details.Item().PaddingTop(1, Unit.Millimetre)
+                                            .Text($"{request.TicketClass} — franchise bagage : {request.IncludedBaggageKg} kg")
+                                            .FontSize(5).Bold().FontColor(MutedInk);
                                     });
                                 });
 
@@ -220,6 +223,9 @@ public sealed class BilletPdfService : IBilletPdfService
                                             seat.Item().Text(request.SeatNumber).FontSize(7).Bold();
                                         });
                                     });
+                                    stub.Item().PaddingTop(1).Text(
+                                        $"{request.TicketClass} — {request.IncludedBaggageKg} kg bagages")
+                                        .FontSize(4).FontColor(MutedInk);
                                     stub.Item().PaddingTop(2).Height(8, Unit.Millimetre)
                                         .Svg(SvgImage.FromText(CreateBarcodeSvg(request.TicketNumber)))
                                         .FitArea();

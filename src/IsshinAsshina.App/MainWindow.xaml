@@ -788,6 +788,17 @@
                                     <TextBox Style="{StaticResource InputBox}"
                                              Text="{Binding TravelClassBaseFareInput, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="0,0,0,14" />
+                                    <TextBlock Text="CATÉGORIE DU BILLET" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox ItemsSource="{Binding TicketCategoryOptions}"
+                                              SelectedValuePath="Category"
+                                              SelectedValue="{Binding TravelClassCategoryInput}"
+                                              DisplayMemberPath="DisplayName"
+                                              Height="42" Padding="10,7" BorderBrush="#334155"
+                                              Margin="0,0,0,12" />
+                                    <TextBlock Text="BAGAGES INCLUS (KG, 0 À 100)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource InputBox}"
+                                             Text="{Binding TravelClassBaggageInput, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,14" />
                                     <WrapPanel>
                                         <Button Content="Ajouter" Style="{StaticResource ActionButton}"
                                                 Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
@@ -886,10 +897,40 @@
                                                      Text="{Binding RouteDurationInput, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                     </WrapPanel>
+                                    <TextBlock Text="COORDONNÉES GPS (facultatives, décimales)"
+                                               Style="{StaticResource FieldLabel}" Margin="0,6,0,6" />
+                                    <WrapPanel>
+                                        <StackPanel Width="105" Margin="0,0,6,6">
+                                            <TextBlock Text="DÉPART LAT." Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding RouteOriginLatitudeInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Width="105" Margin="0,0,6,6">
+                                            <TextBlock Text="DÉPART LON." Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding RouteOriginLongitudeInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Width="105" Margin="0,0,6,6">
+                                            <TextBlock Text="ARRIVÉE LAT." Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding RouteDestinationLatitudeInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Width="105" Margin="0,0,0,6">
+                                            <TextBlock Text="ARRIVÉE LON." Style="{StaticResource FieldLabel}" />
+                                            <TextBox Style="{StaticResource InputBox}"
+                                                     Text="{Binding RouteDestinationLongitudeInput, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </WrapPanel>
                                     <Button Content="Ajouter un trajet" Style="{StaticResource ActionButton}"
                                             HorizontalAlignment="Left" Margin="0,0,0,12"
                                             IsEnabled="{Binding IsNotBusy}" Click="OnAddRoute" />
-                                    <ListBox ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" Height="150" />
+                                    <ListBox ItemsSource="{Binding Routes}" SelectedItem="{Binding SelectedRoute}"
+                                             DisplayMemberPath="DisplayName" Height="110" />
+                                    <TextBlock Text="Les liens ouvrent Google Maps dans votre navigateur. Aucun suivi des bus en temps réel n'est effectué."
+                                               FontSize="10" Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap" Margin="0,8,0,8" />
+                                    <Button Content="Itinéraire Google Maps" Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Left" Click="OnOpenRouteInGoogleMaps" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -1039,6 +1080,18 @@
                                                 Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateTicketPdf" />
                                     </WrapPanel>
+                                    <StackPanel Margin="0,8,0,0"
+                                                Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="ENVOYER LA FACTURE PAR COURRIEL" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Style="{StaticResource InputBox}"
+                                                 Text="{Binding InvoiceEmailInput, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Adresse courriel du client" />
+                                        <Button Content="Générer et envoyer la facture PDF"
+                                                Style="{StaticResource SecondaryButton}"
+                                                HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnEmailInvoice" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </Border>
