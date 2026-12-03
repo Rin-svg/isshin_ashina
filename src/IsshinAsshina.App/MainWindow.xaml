@@ -1,6 +1,7 @@
 <Window x:Class="IsshinAsshina.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:IsshinAsshina.App.Controls"
         Title="Isshin Asshina — Gestion de transport"
         Width="1280"
         Height="820"
@@ -242,6 +243,15 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="▰" FontSize="15" Margin="0,0,10,0" />
                             <TextBlock Text="Flotte &amp; horaires" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,7"
+                            Padding="12,0" Click="OnNavigateSeatPlan"
+                            Visibility="{Binding CanSellTickets, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="▦" FontSize="15" Margin="0,0,10,0" />
+                            <TextBlock Text="Plan du bus" FontSize="12" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource SecondaryButton}"
@@ -808,6 +818,27 @@
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="ReservationSection" Visibility="{Binding CanManageReservations, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Border x:Name="SeatPlanSection" Style="{StaticResource Card}" Margin="0,0,0,16"
+                                Visibility="{Binding CanSellTickets, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="Plan du bus en 3D" FontSize="18" FontWeight="Bold"
+                                           Foreground="{StaticResource InkBrush}" />
+                                <TextBlock Text="Choisissez un départ puis un siège libre sur le plan interactif."
+                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                           Margin="0,4,0,14" />
+                                <TextBlock Text="DÉPART" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding SaleDepartures}"
+                                          SelectedItem="{Binding SelectedSaleDeparture}"
+                                          DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
+                                          BorderBrush="#DFE6EA" Margin="0,0,0,8" />
+                                <TextBlock x:Name="SeatMapHint" Foreground="{StaticResource MutedBrush}"
+                                           FontSize="11" Margin="0,4,0,0"
+                                           Text="Sélectionnez un départ pour afficher le plan." />
+                                <controls:SeatMapControl x:Name="SeatMap" MaxSelectable="1"
+                                                         SelectionChanged="OnSeatMapSelectionChanged"
+                                                         Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -823,11 +854,6 @@
                                     <TextBlock Text="Sélectionnez un départ, un siège disponible et saisissez le passager"
                                                FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                Margin="0,4,0,16" />
-                                    <TextBlock Text="DÉPART" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding SaleDepartures}"
-                                              SelectedItem="{Binding SelectedSaleDeparture}"
-                                              DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
-                                              BorderBrush="#DFE6EA" Margin="0,0,0,12" />
                                     <TextBlock Text="CLASSE DE VOYAGE" Style="{StaticResource FieldLabel}" />
                                     <ComboBox ItemsSource="{Binding SaleTravelClasses}"
                                               SelectedValuePath="Id"
@@ -838,10 +864,12 @@
                                     <TextBox Style="{StaticResource InputBox}"
                                              Text="{Binding PassengerNameInput, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="0,0,0,12" />
-                                    <TextBlock Text="SIÈGES DISPONIBLES" Style="{StaticResource FieldLabel}" />
-                                    <ListBox ItemsSource="{Binding AvailableSeatNumbers}"
-                                             SelectedItem="{Binding SelectedSeatNumber}"
-                                             Height="170" Margin="0,0,0,12" />
+                                    <TextBlock Text="SIÈGE SÉLECTIONNÉ SUR LE PLAN 3D" Style="{StaticResource FieldLabel}" />
+                                    <Border Background="#F1F6F5" CornerRadius="8" Padding="12"
+                                            Margin="0,0,0,12">
+                                        <TextBlock Text="{Binding SelectedSeatNumber, TargetNullValue=Choisissez un siège sur le plan}"
+                                                   Foreground="{StaticResource InkBrush}" />
+                                    </Border>
                                     <Button Content="Réserver le siège" Style="{StaticResource ActionButton}"
                                             HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
                                             Click="OnReserveSeat" />

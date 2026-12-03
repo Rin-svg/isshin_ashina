@@ -39,6 +39,25 @@ public partial class SeatMapControl : UserControl
         Refresh();
     }
 
+    public void SelectSeat(int? seatNumber)
+    {
+        _busy = true;
+        _selected.Clear();
+
+        foreach (var (number, button) in _buttons)
+        {
+            var isSelected = seatNumber == number && button.IsEnabled;
+            button.IsChecked = isSelected;
+            if (isSelected)
+            {
+                _selected.Add(number);
+            }
+        }
+
+        _busy = false;
+        Refresh();
+    }
+
     // Construit la grille : rangée r, couloir l -> numéro = r*4 + l + 1
     private void Build(int rows, int totalSeats)
     {
