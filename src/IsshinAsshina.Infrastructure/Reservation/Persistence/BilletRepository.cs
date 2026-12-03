@@ -1,9 +1,9 @@
 using System;
 
-namespace IsshinAsshina.Infrastructure.Reservations.Persistence;
+namespace IsshinAsshina.Infrastructure.Reservation.Persistence;
 
-using IsshinAsshina.Core.Reservations.Abstractions;
-using IsshinAsshina.Core.Reservations.Domain;
+using IsshinAsshina.Core.Reservation.Abstraction;
+using IsshinAsshina.Core.Reservation.Domain;
 
 public class BilletRepository : IBilletRepository
 {

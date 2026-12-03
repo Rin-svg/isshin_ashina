@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        SidebarColumn.Width = viewModel.IsAuthenticated ? new GridLength(228) : new GridLength(0);
         _sessionTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(15)
@@ -82,6 +83,25 @@ public partial class MainWindow : Window
 
     private async void OnAddRoute(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).AddRouteAsync();
+
+    private async void OnAddTravelClass(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).AddTravelClassAsync();
+
+    private async void OnUpdateTravelClass(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).UpdateSelectedTravelClassAsync();
+
+    private async void OnDeleteTravelClass(object sender, RoutedEventArgs e)
+    {
+        var confirmation = MessageBox.Show(
+            "Supprimer la classe sélectionnée ? Cette action est définitive.",
+            "Confirmer la suppression",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation == MessageBoxResult.Yes)
+        {
+            await ((MainWindowViewModel)DataContext).DeleteSelectedTravelClassAsync();
+        }
+    }
 
     private async void OnScheduleDeparture(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ScheduleDepartureAsync();
@@ -264,6 +284,13 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainWindowViewModel.IsAuthenticated))
+        {
+            SidebarColumn.Width = ((MainWindowViewModel)DataContext).IsAuthenticated
+                ? new GridLength(228)
+                : new GridLength(0);
+        }
+
         if (e.PropertyName is nameof(MainWindowViewModel.IsAuthenticated)
             or nameof(MainWindowViewModel.RequiresSetup))
         {
