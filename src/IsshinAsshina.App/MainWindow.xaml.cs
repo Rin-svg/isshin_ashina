@@ -53,8 +53,8 @@ public partial class MainWindow : Window
         FrameworkElement page = key switch
         {
             "Dashboard" => new PlaceholderPage("Tableau de bord"),
-            "Reservations" => new PlaceholderPage("Réservations"),
-            "Billets" => new PlaceholderPage("Billets"),
+            "Reservations" => new ReservationsPage(),
+            "Billets" => new BilletsPage(),
             "PlanBus" => new SeatSelectionPage(),
             "Flotte" => new ManagementPage(),
             "Parametres" => new PlaceholderPage("Paramètres"),
