@@ -1,0 +1,73 @@
+<!-- Fichier : src/IsshinAsshina.App/Views/Pages/BilletsPage.xaml -->
+<UserControl x:Class="IsshinAsshina.App.Views.Pages.BilletsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Margin="40,32">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0">
+      <TextBlock Text="Billets" FontSize="30" FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimaryBrush}"/>
+      <TextBlock Text="Émettre un billet et générer son document" Margin="0,6,0,0"
+                       Foreground="{StaticResource TextSecondaryBrush}"/>
+    </StackPanel>
+
+    <!-- Formulaire d'émission -->
+    <Border Grid.Row="1" Style="{StaticResource Card}" Effect="{x:Null}" Margin="0,20,0,16">
+      <WrapPanel>
+        <StackPanel Margin="0,0,12,0">
+          <TextBlock Text="RÉSERVATION (N°)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+          <TextBox x:Name="TxtReservation" Style="{StaticResource FieldBox}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,12,0">
+          <TextBlock Text="PASSAGER" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+          <TextBox x:Name="TxtNom" Style="{StaticResource FieldBox}" Width="200"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,12,0">
+          <TextBlock Text="SIÈGE" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+          <TextBox x:Name="TxtSiege" Style="{StaticResource FieldBox}" Width="90"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,12,0">
+          <TextBlock Text="BUS (ID)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+          <TextBox x:Name="TxtBus" Style="{StaticResource FieldBox}" Width="90"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,16,0">
+          <TextBlock Text="PRIX (FCFA)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+          <TextBox x:Name="TxtPrix" Style="{StaticResource FieldBox}"/>
+        </StackPanel>
+        <Button Content="Émettre le billet" Style="{StaticResource PrimaryButton}"
+                        Margin="0,17,0,0" Click="OnCreate"/>
+      </WrapPanel>
+    </Border>
+
+    <!-- Liste -->
+    <Border Grid.Row="2" Style="{StaticResource Card}" Effect="{x:Null}" Padding="8,16,8,8">
+      <DataGrid x:Name="ListGrid">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="NUMÉRO" Binding="{Binding NumeroBillet}" Width="1.6*"/>
+          <DataGridTextColumn Header="PASSAGER" Binding="{Binding NomPassager}" Width="1.6*"/>
+          <DataGridTextColumn Header="SIÈGE" Binding="{Binding NumeroSiege}" Width="*"/>
+          <DataGridTextColumn Header="BUS" Binding="{Binding BusId}" Width="*"/>
+          <DataGridTextColumn Header="PRIX" Binding="{Binding Prix, StringFormat={}{0:N0} FCFA}" Width="1.2*"/>
+          <DataGridTextColumn Header="ÉMIS LE" Binding="{Binding DateEmission, StringFormat={}{0:dd/MM/yyyy HH:mm}}" Width="1.4*"/>
+          <DataGridTemplateColumn Header="ACTIONS" Width="1.8*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="Générer" Style="{StaticResource RowButton}"
+                                            Tag="{Binding Id}" Click="OnPdf"/>
+                  <Button Content="Supprimer" Style="{StaticResource RowButton}"
+                                            Tag="{Binding Id}" Click="OnDelete"/>
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
+  </Grid>
+</UserControl>

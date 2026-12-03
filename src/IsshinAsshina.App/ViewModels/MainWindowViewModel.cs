@@ -52,6 +52,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private int _activeReservationCount;
     private decimal _occupancyPercentage;
     private DashboardSnapshot? _dashboardSnapshot;
+    private string _newAccountUsername = string.Empty;
+    private string _newAccountPassword = string.Empty;
+    private string _newAccountConfirmation = string.Empty;
+    private UserRole _newAccountRole = UserRole.Cashier;
 
     public MainWindowViewModel(
         IServiceScopeFactory scopeFactory,
@@ -76,6 +80,27 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool CanManageFleet => _session?.Role == UserRole.Administrator;
     public bool CanManageReservations => _session?.Role is UserRole.Administrator or UserRole.Cashier or UserRole.Controller;
     public bool CanSellTickets => _session?.Role is UserRole.Administrator or UserRole.Cashier;
+    public bool CanManageAccounts => _session?.Role == UserRole.Administrator;
+    public string NewAccountUsername
+    {
+        get => _newAccountUsername;
+        set => SetProperty(ref _newAccountUsername, value);
+    }
+    public string NewAccountPassword
+    {
+        get => _newAccountPassword;
+        set => SetProperty(ref _newAccountPassword, value);
+    }
+    public string NewAccountConfirmation
+    {
+        get => _newAccountConfirmation;
+        set => SetProperty(ref _newAccountConfirmation, value);
+    }
+    public UserRole NewAccountRole
+    {
+        get => _newAccountRole;
+        set => SetProperty(ref _newAccountRole, value);
+    }
     public ObservableCollection<BusListItem> Buses { get; } = [];
     public ObservableCollection<TravelClassListItem> TravelClasses { get; } = [];
     public ObservableCollection<RouteListItem> Routes { get; } = [];
@@ -423,6 +448,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CanManageReservations));
             OnPropertyChanged(nameof(CanSellTickets));
+            OnPropertyChanged(nameof(CanManageAccounts));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = string.Empty;
             await LoadFleetAsync(cancellationToken);
@@ -450,6 +476,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CanManageFleet));
         OnPropertyChanged(nameof(CanManageReservations));
         OnPropertyChanged(nameof(CanSellTickets));
+        OnPropertyChanged(nameof(CanManageAccounts));
         OnPropertyChanged(nameof(CurrentUserDisplay));
         StatusMessage = "Session fermée.";
         Buses.Clear();
@@ -460,6 +487,56 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         AvailableSeatNumbers.Clear();
         Reservations.Clear();
         ClearDashboardData();
+    }
+
+    public async Task CreateAccountAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (!string.Equals(NewAccountPassword, NewAccountConfirmation, StringComparison.Ordinal))
+        {
+            StatusMessage = "Les deux mots de passe ne correspondent pas.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var accountService = scope.ServiceProvider.GetRequiredService<IAccountManagementService>();
+            var created = await accountService.CreateAsync(
+                NewAccountUsername,
+                NewAccountPassword,
+                NewAccountRole,
+                cancellationToken);
+
+            StatusMessage = created
+                ? $"Compte {GetRoleDisplayName(NewAccountRole)} créé pour {NewAccountUsername.Trim()}."
+                : "Création refusée : compte déjà existant ou utilisateur non autorisé.";
+
+            if (created)
+            {
+                NewAccountUsername = string.Empty;
+                NewAccountPassword = string.Empty;
+                NewAccountConfirmation = string.Empty;
+            }
+        }
+        catch (ArgumentException)
+        {
+            StatusMessage = "Vérifiez le nom d'utilisateur et utilisez un mot de passe d'au moins 12 caractères.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "La création d'un compte utilisateur a échoué.");
+            StatusMessage = "La création du compte a échoué.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     public void RecordActivity() => _sessionService.RecordActivity();

@@ -50,6 +50,28 @@ public sealed class FleetManagementServiceTests
     }
 
     [Fact]
+    public async Task GetDeparturesAsync_ReturnsDeparturesOrderedByUtcTime()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var bus = new Bus("AA-100-AA", 40);
+        var route = new Route("Abidjan", "Bouaké", 120);
+        var laterDepartureAt = fixture.Clock.GetUtcNow().AddHours(2);
+        var earlierDepartureAt = laterDepartureAt.AddHours(-1);
+        var laterDeparture = new Departure(
+            route.Id, bus.Id, laterDepartureAt, laterDepartureAt.AddMinutes(route.DurationMinutes));
+        var earlierDeparture = new Departure(
+            route.Id, bus.Id, earlierDepartureAt, earlierDepartureAt.AddMinutes(route.DurationMinutes));
+        fixture.Context.AddRange(bus, route, laterDeparture, earlierDeparture);
+        await fixture.Context.SaveChangesAsync();
+
+        var departures = await fixture.Service.GetDeparturesAsync();
+
+        Assert.Equal(
+            new[] { earlierDeparture.Id, laterDeparture.Id },
+            departures.Select(departure => departure.Id));
+    }
+
+    [Fact]
     public async Task ScheduleDepartureAsync_RejectsOverlapAndAllowsAdjacentDeparture()
     {
         await using var fixture = await CreateFixtureAsync();

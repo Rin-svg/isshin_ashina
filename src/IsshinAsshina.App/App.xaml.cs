@@ -47,6 +47,7 @@ public partial class App : Application
                     services.AddScoped<IFirstRunSetupService, FirstRunSetupService>();
                     services.AddScoped<IAuthService, AuthService>();
                     services.AddScoped<IUserPasswordHasher, Pbkdf2PasswordHasher>();
+                    services.AddScoped<IAccountManagementService, AccountManagementService>();
                     services.AddScoped<IAuthorizationService, AuthorizationService>();
                     services.AddScoped<IFleetManagementService, FleetManagementService>();
                     services.AddScoped<ITravelClassManagementService, TravelClassManagementService>();
