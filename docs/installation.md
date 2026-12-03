@@ -25,6 +25,14 @@ Au premier lancement, l'application applique ses migrations et propose de créer
 Une version publiée doit être fournie par le responsable du projet. Après publication pour `win-x64`, lancer `IsshinAsshina.App.exe`. L'application crée automatiquement son dossier de données et sa base locale.
 Pour l'envoi des factures, définir la configuration SMTP décrite dans [`factures-courriel.md`](factures-courriel.md) dans l'environnement du compte Windows qui lance l'application.
 
+Pour un essai de premier démarrage isolé (sans toucher au dossier utilisateur normal), fournir un chemin absolu dédié :
+
+```powershell
+.\IsshinAsshina.App.exe --data-directory "$env:TEMP\IsshinAsshina-smoke-test"
+```
+
+Cette option redirige la base, les clés DPAPI et les rapports. Vérifier le chemin avant l'exécution et ne pas réutiliser un dossier de données réel.
+
 ## Données locales et sauvegardes
 
 La base, les clés DPAPI et les rapports sont stockés sous `%LOCALAPPDATA%\IsshinAsshina\` :

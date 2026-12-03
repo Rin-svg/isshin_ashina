@@ -35,12 +35,10 @@ public partial class App : Application
 
         try
         {
+            var dataDirectory = ApplicationDataDirectory.Resolve(e.Args);
             _host = Host.CreateDefaultBuilder()
                 .ConfigureServices((_, services) =>
                 {
-                    var dataDirectory = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "IsshinAsshina");
                     Directory.CreateDirectory(dataDirectory);
                     var databasePath = Path.Combine(dataDirectory, "IsshinAsshina.db");
 
