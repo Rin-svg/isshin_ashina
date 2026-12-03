@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+
+using System;
+using System.Collections.Generic;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using IsshinAsshina.App.Controls;
@@ -38,6 +42,7 @@ namespace IsshinAsshina.App
                 "Dashboard" => new PlaceholderPage("Tableau de bord"),
                 "Reservations" => new PlaceholderPage("Réservations"),
                 "Billets" => new PlaceholderPage("Billets"),
+                "PlanBus" => new SeatSelectionPage(),
                 "Flotte" => new PlaceholderPage("Flotte et trajets"),
                 "Parametres" => new PlaceholderPage("Paramètres"),
                 _ => new PlaceholderPage("Page introuvable")
@@ -47,3 +52,4 @@ namespace IsshinAsshina.App
         }
     }
 }
+
