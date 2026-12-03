@@ -1,10 +1,10 @@
 # Isshin Asshina — Gestion d'agence de transport de voyageurs
 
-Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de transport : flotte, classes de voyage, horaires, attribution visuelle des places, billets thermiques 80 mm avec QR code signé, dashboard, IA locale (Ollama) et visualisation 3D du bus.
+Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de transport : flotte, classes, horaires, réservations, plan de sièges 3D, billet PDF horizontal de 200 × 82 mm avec QR signé, tableau de bord et assistant IA local (Ollama).
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
-> **État actuel :** projet en construction. Le socle J1 inclut SQLite et ses données d'exemple, la création du premier administrateur, l'authentification avec expiration de session, ainsi que les écrans administrateur pour la flotte, les classes de voyage, les trajets et les départs. J2 ajoute les réservations transactionnelles, les sièges disponibles et les transitions payé/embarqué/annulé. Le dashboard agrège les ventes et tarifs enregistrés, affiche un historique de démonstration sur 90 jours et signale les départs sous-remplis ainsi que les maintenances à venir ; l'assistant Ollama reste local et facultatif. Le billet PDF est généré, mais les billets signés, l'impression finale et la recette Ollama complète sur une installation réelle restent à faire ; cette version n'est pas prête pour un usage en agence.
+> **État actuel :** le socle SQLite, l'authentification avec rôles, la gestion de flotte et d'horaires, les réservations avec contrainte anti-doublon, le tableau de bord et l'assistant Ollama local sont présents. Le billet est un PDF d'une page de 200 × 82 mm; son QR porte une signature HMAC dont la clé est protégée par DPAPI sur Windows, et le contrôle peut valider l'embarquement. Les tests de réservation concurrente couvrent deux contextes SQLite locaux. Le tableau de bord signale les départs sous-remplis, la maintenance à venir et les écarts de revenus; la fidélité attribue des points et applique des remises; l'administrateur peut exporter un rapport HTML journalier ou hebdomadaire. Les connexions et le cycle de vie des réservations alimentent un audit chaîné. Les noms des passagers sont chiffrés par AES-GCM avec une clé protégée par DPAPI, et les anciens noms en clair sont chiffrés au démarrage. La revue de sécurité finale, les tests de matériel, de restauration et d'installation sur machine vierge restent à faire : le projet n'est pas qualifié pour la production ni pour plusieurs postes simultanés.
 >
 > **Jalon J1 — terminé pour M1 et M2 :** migrations, données d'exemple, services de flotte et d'horaires, première configuration administrateur, hachage PBKDF2-SHA512, verrouillage progressif, sessions avec expiration et politique centralisée des rôles sont implémentés et testés.
 
@@ -55,7 +55,7 @@ IsshinAsshina.sln
 │   ├── IsshinAsshina.Infrastructure/  # net10.0 — Implémentations techniques
 │   │   ├── Persistence/               #   DbContext, configurations, migrations, données d'exemple
 │   │   ├── Security/                  #   Hachage, verrouillage, chiffrement, audit, signature des billets
-│   │   ├── Tickets/                   #   QR code, rendu ticket 80 mm
+│   │   ├── Tickets/                   #   QR code signé, billet PDF 200 × 82 mm
 │   │   └── Ai/                        #   Client Ollama
 │   └── IsshinAsshina.App/             # net10.0-windows — WPF, MVVM, vues, 3D, animations
 │       ├── Views/  ViewModels/  Controls/  Themes/  Assets/
@@ -89,7 +89,7 @@ Les décisions et règles métier détaillées sont documentées dans [`docs/sch
 |---|---|---|---|---|
 | **M1 — Chef de projet & Données** | *Membre 1* | `@pseudo1` | Squelette, base de données, migrations, flotte/classes/horaires, CI, intégration, release | `Core/Domain`, `Infrastructure/Persistence`, `.github/`, `docs/` |
 | **M2 — Sécurité** | *Membre 2* | `@pseudo2` | Authentification, rôles, verrouillage, chiffrement, audit, signature des billets, durcissement | `Infrastructure/Security`, `Core/Abstractions/Security*` |
-| **M3 — Réservations & Billets** | *Membre 3* | `@pseudo3` | Attribution des places (anti-double réservation), tarification, billets 80 mm, QR, impression, validation à l'embarquement, fidélité | `Core/Services`, `Infrastructure/Tickets` |
+| **M3 — Réservations & Billets** | *Membre 3* | `@pseudo3` | Attribution des places (anti-double réservation), tarification, billet PDF 200 × 82 mm, QR, validation à l'embarquement, fidélité | `Core/Services`, `Infrastructure/Tickets` |
 | **M4 — UI/UX & 3D** | *Membre 4* | `@pseudo4` | Coque de l'appli, splash animé, transitions, thème, plan 3D du bus, sélection visuelle des sièges, écrans de gestion | `App/` (Views, Controls, Themes, Assets) |
 | **M5 — Dashboard & IA** | *Membre 5* | `@pseudo5` | Indicateurs, graphiques, client Ollama, analyses en langage naturel, anomalies, alertes intelligentes | `Infrastructure/Ai`, `App/ViewModels/Dashboard*`, `Core/Services/Analytics*` |
 
@@ -105,7 +105,7 @@ Les décisions et règles métier détaillées sont documentées dans [`docs/sch
 | Classes de voyage et tarification | R (données) | | **R** (calcul) | R (écran) | |
 | Horaires, trajets, départs, affectation bus | **R** | | C | R (écran) | |
 | Attribution des places (concurrence) | R (schéma) | C | **R** | R (écran + 3D) | |
-| Billets 80 mm, QR, impression, validation | | C (signature) | **R** | R (aperçu) | |
+| Billets 200 × 82 mm, QR, validation | | **R** (signature) | **R** | R (aperçu) | |
 | Authentification, rôles, audit | C | **R** | | R (écran connexion) | |
 | Dashboard et graphiques | | | | R (coque) | **R** |
 | IA locale Ollama | | C (protection) | | R (panneau) | **R** |
@@ -135,7 +135,7 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 | **M1 + tous** | **Figer les contrats** (§7) : interfaces dans `Core/Abstractions` + implémentations *factices en mémoire* pour que M4 et M5 ne soient jamais bloqués. |
 | **M2** | Rédiger `docs/securite.md` : modèle de menaces (5 menaces principales) et liste des mesures prévues. |
 | **M3** | Rédiger `docs/regles-metier.md` : règles de tarification, états d'un billet (réservé, payé, embarqué, annulé), règles d'annulation. |
-| **M4** | Maquettes papier/Figma de l'écran de connexion, de la coque, du plan des sièges et du billet 80 mm. Choix du thème (couleurs, polices). |
+| **M4** | Maquettes papier/Figma de l'écran de connexion, de la coque et du plan des sièges. Choix du thème (couleurs, polices). |
 | **M5** | Tester Ollama en local (`ollama run`), choisir le modèle, écrire `docs/ia-ollama.md`. |
 
 ✅ **Critères de validation**
@@ -175,17 +175,18 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 
 | Qui | Tâches |
 |---|---|
-| **M3** | **Attribution des places** : transaction + **index unique** `(DepartId, NumeroSiege)` sur les billets actifs ; en cas de conflit, message clair « Ce siège vient d'être pris ». **Test de concurrence** (plusieurs tâches réservent le même siège : une seule réussit). Génération du **billet thermique 80 mm** (nom de l'agence, trajet, date/heure, bus, siège, classe, prix, QR). Aperçu et impression (`FlowDocument` ou `PrintDocument`, largeur ≈ 80 mm, **jamais A4**). **Validation à l'embarquement** (billet inconnu, déjà utilisé, falsifié, mauvais départ). |
+| **M3** | **Attribution des places** : transaction + **index unique partiel** `(DepartureId, SeatNumber)` sur les réservations actives. Test concurrent sur deux contextes SQLite locaux. Génération d'un billet PDF horizontal de **200 × 82 mm** (nom de l'agence, trajet, date/heure, bus, siège, tarif et QR signé). **Validation à l'embarquement** (billet inconnu, déjà utilisé, falsifié, mauvais départ). L'impression physique et le QR avec un lecteur réel restent à valider sur le matériel cible. |
 | **M2** | **Signature des billets** (HMAC-SHA256 ou Ed25519) intégrée dans le QR, vérification côté contrôleur, rejet des doublons de scan. **Journal d'audit à altération détectable** (chaîne de hachage : chaque entrée contient le hash de la précédente). Chiffrement des données sensibles au repos (ex. identité du passager) via `AesGcm`, clés protégées par DPAPI. |
 | **M1** | Migration pour `Billet`, `Reservation`, `JournalAudit`. Données d'exemple de billets. Revue d'intégration : cohérence entre les migrations de M2 et M3. |
 | **M4** | Écran de **vente de billets** (choix du départ → choix de la classe → choix du siège sur un plan 2D provisoire → paiement → aperçu du billet). Écran de **contrôle d'embarquement** (saisie/scan du code). |
 | **M5** | Brancher les indicateurs sur de vraies données (remplissage, revenus, départs du jour, classes les plus vendues) via requêtes paramétrées. |
 
 ✅ **Critères de validation**
-- [ ] Impossible de vendre deux fois le même siège, **même avec plusieurs threads sur la base de données retenue** (test automatisé). Le multi-poste est couvert seulement si l'architecture centralisée prévue au J0 est mise en place.
-- [ ] Un billet imprimé a une largeur ≈ 80 mm et un QR lisible ; un billet modifié à la main est **rejeté** à la validation.
-- [ ] Un deuxième scan du même billet est refusé avec message explicite.
-- [ ] Chaque vente, annulation, validation et connexion crée une entrée d'audit ; toute altération du journal est détectée par un test.
+- [x] Deux requêtes concurrentes sur deux contextes de la même base SQLite locale ne peuvent pas vendre le même siège. Cela ne couvre pas plusieurs postes.
+- [x] Le PDF est une page de 200 × 82 mm ; la signature HMAC, l'état payé et les données de départ/siège sont contrôlés par le service d'embarquement.
+- [x] Un deuxième embarquement du même billet est refusé avec message explicite.
+- [x] Les ventes, annulations, validations d'embarquement et connexions sont journalisées dans une chaîne de hachage; un test détecte la modification d'une entrée.
+- [x] Les noms des passagers sont chiffrés avec AES-GCM ; les anciennes lignes en clair sont rechiffrées au démarrage et couvertes par des tests.
 
 ---
 
@@ -241,7 +242,7 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 | **M4** | Finition UI de ces trois fonctionnalités, accessibilité (contrastes, navigation clavier), raccourcis clavier. |
 
 ✅ **Critères de validation**
-- [ ] Les 3 fonctionnalités sont utilisables de bout en bout et testées.
+- [x] Fidélité, alertes opérationnelles du tableau de bord et rapports HTML administrateur sont utilisables et testés.
 - [ ] Checklist sécurité cochée (voir §5.4).
 - [ ] Aucune alerte non justifiée des analyseurs `dotnet build`.
 
@@ -296,7 +297,7 @@ dotnet build
 | `release/x.y` | Stabilisation avant livraison (J6). | M1. |
 
 **Exemples de noms :**
-`feature/j2-billets-impression-80mm`, `feature/j1-securite-hachage-mdp`, `fix/siege-double-reservation`.
+`feature/j2-billets-pdf-200x82`, `feature/j1-securite-hachage-mdp`, `fix/siege-double-reservation`.
 
 > On n'utilise **pas** de branche `develop` : avec 5 personnes, la complexité n'apporte rien. On intègre souvent et en petit dans `main`.
 
@@ -341,7 +342,7 @@ Format : `type(périmètre): description courte à l'impératif`, en français.
 | `chore` | Outillage, CI, dépendances |
 | `sec` | Correctif ou renforcement de sécurité |
 
-Exemples : `feat(billets): génération du ticket 80 mm`, `fix(places): refuser le siège déjà vendu`, `sec(auth): verrouillage progressif après 5 échecs`.
+Exemples : `feat(billets): génération du billet PDF 200 × 82 mm`, `fix(places): refuser le siège déjà vendu`, `sec(auth): verrouillage progressif après 5 échecs`.
 
 ### 4.5 Pull Requests et relecture
 
@@ -519,6 +520,8 @@ git push --force-with-lease      # uniquement sur SA branche, jamais sur main
 ## 6. Installation et commandes
 
 **Prérequis :** Windows 10/11, SDK .NET 10, Git, Visual Studio 2026 ou Rider pour l'interface WPF, [Ollama](https://ollama.com) (facultatif : l'application fonctionne sans).
+
+Les étapes complètes, l'emplacement des données et la stratégie de sauvegarde sont décrits dans [`docs/installation.md`](docs/installation.md). Le parcours par rôle est dans [`docs/guide-utilisateur.md`](docs/guide-utilisateur.md).
 
 ```bash
 # Récupérer le projet

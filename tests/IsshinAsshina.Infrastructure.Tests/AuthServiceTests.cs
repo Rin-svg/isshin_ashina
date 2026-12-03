@@ -17,13 +17,18 @@ public sealed class AuthServiceTests
         var hasher = new Pbkdf2PasswordHasher();
         context.Users.Add(new UserAccount("caissier", hasher.Hash("correct-password"), UserRole.Cashier));
         await context.SaveChangesAsync();
-        var service = new AuthService(context, hasher, TimeProvider.System);
+        var service = CreateAuthService(context, hasher, TimeProvider.System);
 
         var unknownUser = await service.AuthenticateAsync("inconnu", "wrong-password");
         var wrongPassword = await service.AuthenticateAsync("caissier", "wrong-password");
 
         Assert.Equal(AuthenticationResult.Failed, unknownUser);
         Assert.Equal(unknownUser, wrongPassword);
+        Assert.Equal(2, await context.AuditLogEntries.CountAsync());
+        Assert.True(await new AuditTrailService(
+            context,
+            new UserSessionService(TimeProvider.System),
+            TimeProvider.System).VerifyIntegrityAsync());
     }
 
     [Fact]
@@ -35,7 +40,7 @@ public sealed class AuthServiceTests
         context.Users.Add(new UserAccount("admin", hasher.Hash("correct-password"), UserRole.Administrator));
         await context.SaveChangesAsync();
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
-        var service = new AuthService(context, hasher, clock);
+        var service = CreateAuthService(context, hasher, clock);
 
         for (var attempt = 0; attempt < 4; attempt++)
         {
@@ -67,7 +72,7 @@ public sealed class AuthServiceTests
         user.Deactivate();
         context.Users.Add(user);
         await context.SaveChangesAsync();
-        var service = new AuthService(context, hasher, TimeProvider.System);
+        var service = CreateAuthService(context, hasher, TimeProvider.System);
 
         var result = await service.AuthenticateAsync("controleur", "correct-password");
 
@@ -83,7 +88,7 @@ public sealed class AuthServiceTests
         context.Users.Add(new UserAccount("admin", hasher.Hash("correct-password"), UserRole.Administrator));
         await context.SaveChangesAsync();
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
-        var service = new AuthService(context, hasher, clock);
+        var service = CreateAuthService(context, hasher, clock);
 
         for (var attempt = 0; attempt < 5; attempt++)
         {
@@ -106,7 +111,18 @@ public sealed class AuthServiceTests
     }
 
     private static IsshinDbContext CreateContext(SqliteConnection connection) =>
-        new(new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options);
+        new(new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options,
+            TestPassengerDataProtector.Instance);
+
+    private static AuthService CreateAuthService(
+        IsshinDbContext context,
+        IUserPasswordHasher hasher,
+        TimeProvider timeProvider)
+    {
+        var session = new UserSessionService(timeProvider);
+        var auditTrail = new AuditTrailService(context, session, timeProvider);
+        return new AuthService(context, hasher, timeProvider, auditTrail);
+    }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {

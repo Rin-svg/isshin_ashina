@@ -41,10 +41,13 @@ public partial class App : Application
                         DataSource = databasePath,
                         ForeignKeys = true
                     }.ToString();
+                    services.AddSingleton<IPassengerDataProtector>(_ =>
+                        new DpapiPassengerDataProtector(Path.Combine(dataDirectory, "passenger-data-key.bin")));
                     services.AddDbContext<IsshinDbContext>(options => options.UseSqlite(connectionString));
                     services.AddSingleton(TimeProvider.System);
                     services.AddSingleton<IUserSessionService, UserSessionService>();
                     services.AddScoped<DatabaseInitializer>();
+                    services.AddScoped<IAuditTrail, AuditTrailService>();
                     services.AddScoped<IFirstRunSetupService, FirstRunSetupService>();
                     services.AddScoped<IAuthService, AuthService>();
                     services.AddScoped<IUserPasswordHasher, Pbkdf2PasswordHasher>();
@@ -53,8 +56,16 @@ public partial class App : Application
                     services.AddScoped<IFleetManagementService, FleetManagementService>();
                     services.AddScoped<ITravelClassManagementService, TravelClassManagementService>();
                     services.AddScoped<IDashboardService, DashboardService>();
+                    services.AddScoped<ILoyaltyService, LoyaltyService>();
+                    services.AddScoped<IAgencyReportService>(provider => new AgencyReportService(
+                        provider.GetRequiredService<IDashboardService>(),
+                        provider.GetRequiredService<IAuthorizationService>(),
+                        provider.GetRequiredService<TimeProvider>(),
+                        Path.Combine(dataDirectory, "Reports")));
                     services.AddScoped<IReservationService, ReservationService>();
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
+                    services.AddSingleton<ITicketSignatureService>(_ =>
+                        new DpapiTicketSignatureService(Path.Combine(dataDirectory, "ticket-signing-key.bin")));
                     services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();
                     services.AddSingleton<ITarificationService, TarificationService>();
                     services.AddTransient<MainWindowViewModel>();

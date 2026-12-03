@@ -42,4 +42,8 @@ public interface IReservationService
     Task MarkBoardedAsync(
         Guid reservationId,
         CancellationToken cancellationToken = default);
+
+    Task<string> ValidateAndBoardTicketAsync(
+        string signedTicketCode,
+        CancellationToken cancellationToken = default);
 }

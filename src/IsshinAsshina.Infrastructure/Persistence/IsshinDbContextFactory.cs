@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Data.Sqlite;
 using System.IO;
+using IsshinAsshina.Infrastructure.Security;
 
 namespace IsshinAsshina.Infrastructure.Persistence;
 
@@ -23,6 +24,8 @@ public sealed class IsshinDbContextFactory : IDesignTimeDbContextFactory<IsshinD
             .UseSqlite(connectionString)
             .Options;
 
-        return new IsshinDbContext(options);
+        return new IsshinDbContext(
+            options,
+            new DpapiPassengerDataProtector(Path.Combine(dataDirectory, "passenger-data-key.bin")));
     }
 }

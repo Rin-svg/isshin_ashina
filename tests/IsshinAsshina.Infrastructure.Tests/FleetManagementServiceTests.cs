@@ -144,7 +144,8 @@ public sealed class FleetManagementServiceTests
         var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         var context = new IsshinDbContext(
-            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options);
+            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options,
+            TestPassengerDataProtector.Instance);
         await context.Database.MigrateAsync();
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
         var session = new UserSessionService(clock);
