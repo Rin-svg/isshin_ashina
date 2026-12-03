@@ -114,7 +114,8 @@ public sealed class ReservationServiceTests
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
         var session = new UserSessionService(clock);
         session.Start(new AuthenticationResult(true, Guid.NewGuid(), "cashier", role));
-        var service = new ReservationService(context, session, clock);
+        var authorization = new AuthorizationService(session);
+        var service = new ReservationService(context, authorization, clock);
         return new ReservationFixture(connection, context, clock, session, service);
     }
 
