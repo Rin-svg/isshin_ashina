@@ -1,11 +1,11 @@
 # Assistant local Ollama
 
-L'assistant est facultatif. L'application utilise uniquement l'API locale `http://127.0.0.1:11434`; aucune API cloud n'est appelée. Le modèle configuré est `llama3.2:3b`.
+L'assistant est facultatif. L'application utilise uniquement l'API locale `http://127.0.0.1:11434`; aucune API cloud n'est appelée. Le modèle configuré par défaut est `llama3.2:1b`, adapté aux machines modestes.
 
 ## Installation
 
 1. Installer Ollama depuis [ollama.com](https://ollama.com).
-2. Télécharger le modèle : `ollama pull llama3.2:3b`.
+2. Télécharger le modèle : `ollama pull llama3.2:1b`.
 3. Démarrer le serveur local : `ollama serve`.
 4. Lancer Isshin Asshina et vérifier l'état affiché dans le panneau « Assistant IA ».
 
