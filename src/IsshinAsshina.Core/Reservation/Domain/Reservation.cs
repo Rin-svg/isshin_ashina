@@ -1,4 +1,5 @@
 using System;
+namespace IsshinAsshina.Core.Reservation.Domain;
 
 public class Reservation    
 {
