@@ -20,9 +20,9 @@
                              EasingFunction="{StaticResource EaseOut}"/>
 
       <!-- Titre : flou -> net -->
-      <DoubleAnimation Storyboard.TargetName="Title" Storyboard.TargetProperty="Opacity"
+      <DoubleAnimation Storyboard.TargetName="SplashTitle" Storyboard.TargetProperty="Opacity"
                              To="1" BeginTime="0:0:0.7" Duration="0:0:1"/>
-      <DoubleAnimation Storyboard.TargetName="Title"
+      <DoubleAnimation Storyboard.TargetName="SplashTitle"
                              Storyboard.TargetProperty="(UIElement.Effect).(BlurEffect.Radius)"
                              From="24" To="0" BeginTime="0:0:0.7" Duration="0:0:1"
                              EasingFunction="{StaticResource EaseOut}"/>
@@ -102,7 +102,7 @@
           </Canvas>
         </Grid>
 
-        <TextBlock x:Name="Title" Text="IsshinAsshina" Margin="0,16,0,0"
+        <TextBlock x:Name="SplashTitle" Text="IsshinAsshina" Margin="0,16,0,0"
                            FontFamily="Segoe UI" FontSize="44" FontWeight="SemiBold"
                            Foreground="#F1F5F9" HorizontalAlignment="Center" Opacity="0">
           <TextBlock.Effect>

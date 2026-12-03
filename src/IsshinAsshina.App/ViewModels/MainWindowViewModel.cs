@@ -1,14 +1,19 @@
 using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Net.Http;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
+using IsshinAsshina.Core.Reservations.Services;
+using IsshinAsshina.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Billet = IsshinAsshina.Core.Reservations.Domain.Billet;
 
 namespace IsshinAsshina.App.ViewModels;
 
@@ -37,6 +42,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _assistantQuestion = string.Empty;
     private string _assistantResponse = "Demandez à l'assistant des informations agrégées sur les départs, le remplissage ou les revenus.";
     private bool _isAssistantThinking;
+    private string _lastGeneratedTicketPath = string.Empty;
+    private TravelClass? _selectedTravelClass;
+    private Billet? _selectedBillet;
 
     public MainWindowViewModel(
         IServiceScopeFactory scopeFactory,
@@ -60,12 +68,41 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool IsAuthenticated => _session is not null;
     public bool CanManageFleet => _session?.Role == UserRole.Administrator;
     public bool CanManageReservations => _session?.Role is UserRole.Administrator or UserRole.Cashier or UserRole.Controller;
+    public bool CanSellSeats => _session?.Role is UserRole.Administrator or UserRole.Cashier;
     public ObservableCollection<BusListItem> Buses { get; } = [];
     public ObservableCollection<RouteListItem> Routes { get; } = [];
     public ObservableCollection<DepartureListItem> Departures { get; } = [];
     public ObservableCollection<DepartureListItem> SaleDepartures { get; } = [];
     public ObservableCollection<string> AvailableSeatNumbers { get; } = [];
     public ObservableCollection<ReservationListItem> Reservations { get; } = [];
+    public ObservableCollection<TravelClass> TravelClasses { get; } = [];
+    public ObservableCollection<Billet> IssuedBillets { get; } = [];
+
+    public TravelClass? SelectedTravelClass
+    {
+        get => _selectedTravelClass;
+        set => SetProperty(ref _selectedTravelClass, value);
+    }
+
+    public Billet? SelectedBillet
+    {
+        get => _selectedBillet;
+        set => SetProperty(ref _selectedBillet, value);
+    }
+
+    public string LastGeneratedTicketPath
+    {
+        get => _lastGeneratedTicketPath;
+        private set
+        {
+            if (SetProperty(ref _lastGeneratedTicketPath, value))
+            {
+                OnPropertyChanged(nameof(HasGeneratedTicket));
+            }
+        }
+    }
+
+    public bool HasGeneratedTicket => !string.IsNullOrWhiteSpace(LastGeneratedTicketPath) && File.Exists(LastGeneratedTicketPath);
 
     public BusListItem? SelectedBus
     {
@@ -219,6 +256,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             StatusMessage = RequiresSetup
                 ? "Créez le compte administrateur initial. Aucun mot de passe par défaut n'est configuré."
                 : string.Empty;
+            await LoadTravelClassesAsync(cancellationToken);
+            await LoadIssuedBilletsAsync();
         }
         catch (Exception exception)
         {
@@ -303,10 +342,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsLoginVisible));
             OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CanManageReservations));
+            OnPropertyChanged(nameof(CanSellSeats));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = string.Empty;
             await LoadFleetAsync(cancellationToken);
             await LoadReservationsAsync(cancellationToken);
+            await LoadTravelClassesAsync(cancellationToken);
+            await LoadIssuedBilletsAsync();
         }
         catch (Exception exception)
         {
@@ -349,6 +391,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsLoginVisible));
             OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CanManageReservations));
+            OnPropertyChanged(nameof(CanSellSeats));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = "Votre session a expiré. Veuillez vous reconnecter.";
             Buses.Clear();
@@ -499,6 +542,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             using var scope = _scopeFactory.CreateScope();
             var pdfService = scope.ServiceProvider.GetRequiredService<IBilletPdfService>();
+            var tarification = scope.ServiceProvider.GetService<ITarificationService>();
+            var travelClass = SelectedTravelClass ?? TravelClasses.FirstOrDefault() ?? new TravelClass("Simple", 5000m);
+            var fare = tarification?.Calculate(travelClass, 0m, 0m) ?? travelClass.BaseFare;
             var ticketNumber = $"ISS-{reservation.Id.ToString("N")[..12].ToUpperInvariant()}";
             var ticket = new TicketPdfRequest(
                 reservation.Id,
@@ -509,11 +555,263 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 reservation.SeatNumber,
                 departure.DepartureAt,
                 departure.ArrivalAt,
-                0,
+                fare,
                 ticketNumber);
             var path = await pdfService.GenerateAsync(ticket, cancellationToken);
+            LastGeneratedTicketPath = path;
+
+            var billetService = scope.ServiceProvider.GetService<BilletService>();
+            if (billetService is not null)
+            {
+                var seatInt = int.TryParse(new string(reservation.SeatNumber.Where(char.IsDigit).ToArray()), out var parsed)
+                    ? parsed
+                    : 1;
+                await billetService.CreateAsync(0, reservation.PassengerName, seatInt, 1, fare);
+                await LoadIssuedBilletsAsync();
+            }
+
             StatusMessage = $"Billet recto-verso généré : {path}";
         }, cancellationToken);
+    }
+
+    public async Task<string?> GenerateCustomTicketPdfAsync(
+        string passengerName,
+        string origin,
+        string destination,
+        string busRegistration,
+        string seatNumber,
+        DateTimeOffset departureAt,
+        DateTimeOffset arrivalAt,
+        TravelClass travelClass,
+        decimal surcharge,
+        decimal discount,
+        CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return null;
+        }
+
+        IsBusy = true;
+        try
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(passengerName);
+            ArgumentException.ThrowIfNullOrWhiteSpace(origin);
+            ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+            ArgumentException.ThrowIfNullOrWhiteSpace(busRegistration);
+            ArgumentException.ThrowIfNullOrWhiteSpace(seatNumber);
+
+            using var scope = _scopeFactory.CreateScope();
+            var pdfService = scope.ServiceProvider.GetRequiredService<IBilletPdfService>();
+            var tarification = scope.ServiceProvider.GetRequiredService<ITarificationService>();
+            var fare = tarification.Calculate(travelClass, surcharge, discount);
+
+            var reservationId = Guid.NewGuid();
+            var ticketNumber = $"ISS-{reservationId.ToString("N")[..12].ToUpperInvariant()}";
+            var normalizedSeat = seatNumber.Trim().ToUpperInvariant();
+            var request = new TicketPdfRequest(
+                reservationId,
+                passengerName.Trim(),
+                origin.Trim(),
+                destination.Trim(),
+                busRegistration.Trim().ToUpperInvariant(),
+                normalizedSeat,
+                departureAt.ToUniversalTime(),
+                arrivalAt.ToUniversalTime(),
+                fare,
+                ticketNumber);
+
+            var path = await pdfService.GenerateAsync(request, cancellationToken);
+            LastGeneratedTicketPath = path;
+
+            var billetService = scope.ServiceProvider.GetService<BilletService>();
+            if (billetService is not null)
+            {
+                var seatInt = int.TryParse(new string(normalizedSeat.Where(char.IsDigit).ToArray()), out var parsed)
+                    ? parsed
+                    : 1;
+                await billetService.CreateAsync(0, passengerName.Trim(), seatInt, 1, fare);
+                await LoadIssuedBilletsAsync();
+            }
+
+            StatusMessage = $"Billet recto-verso généré ({fare:N0} FCFA) : {path}";
+            return path;
+        }
+        catch (ArgumentException ex)
+        {
+            StatusMessage = ex.Message;
+            return null;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Erreur lors de la génération du billet PDF.");
+            StatusMessage = "Impossible de générer le billet PDF.";
+            return null;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task DeleteIssuedBilletAsync(int billetId)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var billetService = scope.ServiceProvider.GetService<BilletService>();
+            if (billetService is null)
+            {
+                return;
+            }
+
+            await billetService.DeleteAsync(billetId);
+            await LoadIssuedBilletsAsync();
+            StatusMessage = $"Billet #{billetId} supprimé de l'historique.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Erreur lors de la suppression du billet.");
+            StatusMessage = "Impossible de supprimer le billet.";
+        }
+    }
+
+    public async Task<bool> CreateUserAccountAsync(
+        string username,
+        string password,
+        UserRole role,
+        CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return false;
+        }
+
+        if (_session?.Role != UserRole.Administrator)
+        {
+            StatusMessage = "Seul un administrateur connecté peut créer de nouveaux comptes.";
+            return false;
+        }
+
+        IsBusy = true;
+        try
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(username);
+            ArgumentNullException.ThrowIfNull(password);
+            if (password.Length < 12 || Encoding.UTF8.GetByteCount(password) > 1024)
+            {
+                StatusMessage = "Le mot de passe doit contenir au moins 12 caractères.";
+                return false;
+            }
+
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IsshinDbContext>();
+            var hasher = scope.ServiceProvider.GetRequiredService<IUserPasswordHasher>();
+            var normalized = username.Trim();
+            if (await db.Users.AnyAsync(u => u.Username == normalized, cancellationToken))
+            {
+                StatusMessage = "Ce nom d'utilisateur existe déjà.";
+                return false;
+            }
+
+            var account = new UserAccount(normalized, hasher.Hash(password), role);
+            db.Users.Add(account);
+            await db.SaveChangesAsync(cancellationToken);
+            StatusMessage = $"Compte '{normalized}' ({GetRoleDisplayName(role)}) créé.";
+            return true;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "La création du compte utilisateur a échoué.");
+            StatusMessage = "Impossible de créer ce compte utilisateur.";
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public decimal CalculateTicketFare(TravelClass travelClass, decimal surcharge, decimal discount)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var tarification = scope.ServiceProvider.GetRequiredService<ITarificationService>();
+        return tarification.Calculate(travelClass, surcharge, discount);
+    }
+
+    public async Task<int> GetBusCapacityForDepartureAsync(Guid departureId, CancellationToken cancellationToken = default)
+    {
+        var busId = SaleDepartures.FirstOrDefault(d => d.Id == departureId)?.BusId;
+        if (busId is null)
+        {
+            return 40;
+        }
+
+        var loadedBus = Buses.FirstOrDefault(b => b.Id == busId.Value);
+        if (loadedBus is not null)
+        {
+            return loadedBus.SeatCapacity;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IsshinDbContext>();
+        return await db.Buses.AsNoTracking()
+            .Where(b => b.Id == busId.Value)
+            .Select(b => b.SeatCapacity)
+            .FirstOrDefaultAsync(cancellationToken) is > 0 and var cap
+                ? cap
+                : 40;
+    }
+
+    public async Task LoadTravelClassesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IsshinDbContext>();
+            var classes = await db.TravelClasses.AsNoTracking()
+                .OrderBy(c => c.BaseFare)
+                .ToListAsync(cancellationToken);
+            if (classes.Count == 0)
+            {
+                classes =
+                [
+                    new TravelClass("Simple", 5000m),
+                    new TravelClass("Confort", 8500m),
+                    new TravelClass("VIP", 12000m)
+                ];
+            }
+
+            var selectedId = SelectedTravelClass?.Id;
+            ReplaceItems(TravelClasses, classes);
+            SelectedTravelClass = TravelClasses.FirstOrDefault(c => c.Id == selectedId) ?? TravelClasses.FirstOrDefault();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de charger les classes de voyage.");
+        }
+    }
+
+    public async Task LoadIssuedBilletsAsync()
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var billetService = scope.ServiceProvider.GetService<BilletService>();
+            if (billetService is null)
+            {
+                return;
+            }
+
+            var billets = (await billetService.GetAllAsync())
+                .OrderByDescending(b => b.DateEmission)
+                .ToList();
+            ReplaceItems(IssuedBillets, billets);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de charger l'historique des billets.");
+        }
     }
 
     public async Task AskAssistantAsync(CancellationToken cancellationToken = default)
@@ -606,12 +904,22 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
+        var selectedDepartureId = SelectedSaleDeparture?.Id;
         using var scope = _scopeFactory.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
         ReplaceItems(SaleDepartures, await service.GetDeparturesAsync(cancellationToken));
-        if (SelectedSaleDeparture is not null)
+        var nextSelection = SaleDepartures.FirstOrDefault(d => d.Id == selectedDepartureId)
+            ?? SaleDepartures.FirstOrDefault();
+        if (nextSelection is not null)
         {
-            await LoadSelectedDepartureAsync(cancellationToken);
+            if (ReferenceEquals(SelectedSaleDeparture, nextSelection))
+            {
+                await LoadSelectedDepartureAsync(cancellationToken);
+            }
+            else
+            {
+                SelectedSaleDeparture = nextSelection;
+            }
         }
     }
 
@@ -628,9 +936,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             using var scope = _scopeFactory.CreateScope();
             var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
-            ReplaceItems(
-                AvailableSeatNumbers,
-                await service.GetAvailableSeatNumbersAsync(departure.Id, cancellationToken));
+            if (CanSellSeats)
+            {
+                ReplaceItems(
+                    AvailableSeatNumbers,
+                    await service.GetAvailableSeatNumbersAsync(departure.Id, cancellationToken));
+            }
+            else
+            {
+                AvailableSeatNumbers.Clear();
+            }
+
             ReplaceItems(
                 Reservations,
                 await service.GetReservationsAsync(departure.Id, cancellationToken));
@@ -694,11 +1010,15 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
+        var selectedBusId = SelectedBus?.Id;
+        var selectedRouteId = SelectedRoute?.Id;
         using var scope = _scopeFactory.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IFleetManagementService>();
         ReplaceItems(Buses, await service.GetBusesAsync(cancellationToken));
         ReplaceItems(Routes, await service.GetRoutesAsync(cancellationToken));
         ReplaceItems(Departures, await service.GetDeparturesAsync(cancellationToken));
+        SelectedBus = Buses.FirstOrDefault(b => b.Id == selectedBusId);
+        SelectedRoute = Routes.FirstOrDefault(r => r.Id == selectedRouteId);
     }
 
     private async Task RunFleetActionAsync(

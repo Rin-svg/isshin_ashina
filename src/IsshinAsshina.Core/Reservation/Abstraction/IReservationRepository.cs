@@ -1,6 +1,6 @@
-using IsshinAsshina.Core.Reservation.Domain;
+using IsshinAsshina.Core.Reservations.Domain;
 
-namespace IsshinAsshina.Core.Reservation.Abstraction;
+namespace IsshinAsshina.Core.Reservations.Abstractions;
 
 public interface IReservationRepository
 {

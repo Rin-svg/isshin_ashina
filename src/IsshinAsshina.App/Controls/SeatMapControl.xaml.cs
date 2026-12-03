@@ -19,25 +19,28 @@ public partial class SeatMapControl : UserControl
     private readonly Dictionary<int, ToggleButton> _buttons = new();
     private bool _busy;
 
+    private int _totalSeats = 40;
+
     // Nombre max de sièges sélectionnables (ex. NombrePlaces de la réservation)
     public int MaxSelectable { get; set; } = 1;
     public IReadOnlyList<int> SelectedSeats => _selected;
     public event EventHandler? SelectionChanged;
 
-    public SeatMapControl() { InitializeComponent(); Build(10); }
+    public SeatMapControl() { InitializeComponent(); Build(10, 40); }
 
     // Recharge le plan : nombre de rangées + numéros de sièges déjà pris
-    public void Load(int rows, IEnumerable<int> occupiedSeats)
+    public void Load(int rows, IEnumerable<int> occupiedSeats, int? totalSeats = null)
     {
         _occupied.Clear();
         foreach (var s in occupiedSeats) _occupied.Add(s);
         _selected.Clear();
-        Build(rows);
+        _totalSeats = totalSeats ?? rows * Lanes;
+        Build(rows, _totalSeats);
         Refresh();
     }
 
     // Construit la grille : rangée r, couloir l -> numéro = r*4 + l + 1
-    private void Build(int rows)
+    private void Build(int rows, int totalSeats)
     {
         SeatGrid.Children.Clear();
         SeatGrid.RowDefinitions.Clear();
@@ -53,6 +56,11 @@ public partial class SeatMapControl : UserControl
             for (int l = 0; l < Lanes; l++)
             {
                 int number = r * Lanes + l + 1;
+                if (number > totalSeats)
+                {
+                    continue;
+                }
+
                 var btn = new ToggleButton
                 {
                     Style = (Style)Resources["SeatToggle"],
@@ -75,7 +83,16 @@ public partial class SeatMapControl : UserControl
     private void OnSeatChecked(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        int number = (int)((ToggleButton)sender).Tag;
+        var button = (ToggleButton)sender;
+        if (MaxSelectable <= 0)
+        {
+            _busy = true;
+            button.IsChecked = false;
+            _busy = false;
+            return;
+        }
+
+        int number = (int)button.Tag;
 
         _busy = true;
         // Limite atteinte : on décoche le plus ancien siège choisi
