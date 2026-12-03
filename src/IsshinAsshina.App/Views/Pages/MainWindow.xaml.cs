@@ -43,7 +43,7 @@ namespace IsshinAsshina.App
                 "Reservations" => new PlaceholderPage("Réservations"),
                 "Billets" => new PlaceholderPage("Billets"),
                 "PlanBus" => new SeatSelectionPage(),
-                "Flotte" => new PlaceholderPage("Flotte et trajets"),
+                "Flotte" => new ManagementPage(),
                 "Parametres" => new PlaceholderPage("Paramètres"),
                 _ => new PlaceholderPage("Page introuvable")
             };
