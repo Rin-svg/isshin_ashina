@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace IsshinAsshina.App.ViewModels;
 
 public sealed record DashboardPeriodOption(int Days, string DisplayName);
+public sealed record TicketCategoryOption(TicketCategory Category, string DisplayName);
 
 public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
@@ -26,8 +27,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _routeOriginInput = string.Empty;
     private string _routeDestinationInput = string.Empty;
     private string _routeDurationInput = "120";
+    private string _routeOriginLatitudeInput = string.Empty;
+    private string _routeOriginLongitudeInput = string.Empty;
+    private string _routeDestinationLatitudeInput = string.Empty;
+    private string _routeDestinationLongitudeInput = string.Empty;
     private string _travelClassNameInput = string.Empty;
     private string _travelClassBaseFareInput = "5000";
+    private string _travelClassBaggageInput = "0";
+    private TicketCategory _travelClassCategoryInput;
     private string _departureAtInput = string.Empty;
     private string _busMaintenanceDueInput = string.Empty;
     private BusListItem? _selectedBus;
@@ -36,6 +43,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private DepartureListItem? _selectedSaleDeparture;
     private ReservationListItem? _selectedReservation;
     private string _passengerNameInput = string.Empty;
+    private string _invoiceEmailInput = string.Empty;
     private string _loyaltyProfileDisplay = string.Empty;
     private string _boardingTicketCodeInput = string.Empty;
     private string? _selectedSeatNumber;
@@ -127,6 +135,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public ObservableCollection<DashboardTravelClassSales> TopTravelClasses { get; } = [];
     public ObservableCollection<DashboardAnomaly> DashboardAnomalies { get; } = [];
     public ObservableCollection<DashboardRouteFilter> DashboardRoutes { get; } = [];
+    public IReadOnlyList<TicketCategoryOption> TicketCategoryOptions { get; } =
+    [
+        new(TicketCategory.Standard, "Simple"),
+        new(TicketCategory.Vip, "VIP"),
+        new(TicketCategory.Child, "Enfant")
+    ];
     public IReadOnlyList<DashboardPeriodOption> DashboardPeriodOptions { get; } =
     [
         new(7, "7 derniers jours"),
@@ -221,8 +235,16 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             {
                 TravelClassNameInput = value.Name;
                 TravelClassBaseFareInput = value.BaseFare.ToString(CultureInfo.CurrentCulture);
+                TravelClassCategoryInput = value.Category;
+                TravelClassBaggageInput = value.IncludedBaggageKg.ToString(CultureInfo.InvariantCulture);
             }
         }
+    }
+
+    public TicketCategory TravelClassCategoryInput
+    {
+        get => _travelClassCategoryInput;
+        set => SetProperty(ref _travelClassCategoryInput, value);
     }
 
     public DepartureListItem? SelectedSaleDeparture
@@ -247,6 +269,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _passengerNameInput;
         set => SetProperty(ref _passengerNameInput, value);
+    }
+
+    public string InvoiceEmailInput
+    {
+        get => _invoiceEmailInput;
+        set => SetProperty(ref _invoiceEmailInput, value);
     }
 
     public string? SelectedSeatNumber
@@ -311,6 +339,30 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         set => SetProperty(ref _routeDurationInput, value);
     }
 
+    public string RouteOriginLatitudeInput
+    {
+        get => _routeOriginLatitudeInput;
+        set => SetProperty(ref _routeOriginLatitudeInput, value);
+    }
+
+    public string RouteOriginLongitudeInput
+    {
+        get => _routeOriginLongitudeInput;
+        set => SetProperty(ref _routeOriginLongitudeInput, value);
+    }
+
+    public string RouteDestinationLatitudeInput
+    {
+        get => _routeDestinationLatitudeInput;
+        set => SetProperty(ref _routeDestinationLatitudeInput, value);
+    }
+
+    public string RouteDestinationLongitudeInput
+    {
+        get => _routeDestinationLongitudeInput;
+        set => SetProperty(ref _routeDestinationLongitudeInput, value);
+    }
+
     public string TravelClassNameInput
     {
         get => _travelClassNameInput;
@@ -321,6 +373,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _travelClassBaseFareInput;
         set => SetProperty(ref _travelClassBaseFareInput, value);
+    }
+
+    public string TravelClassBaggageInput
+    {
+        get => _travelClassBaggageInput;
+        set => SetProperty(ref _travelClassBaggageInput, value);
     }
 
     public string DepartureAtInput
@@ -609,26 +667,55 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (!TryParseCoordinate(RouteOriginLatitudeInput, RouteOriginLongitudeInput, out var originLatitude, out var originLongitude)
+            || !TryParseCoordinate(
+                RouteDestinationLatitudeInput,
+                RouteDestinationLongitudeInput,
+                out var destinationLatitude,
+                out var destinationLongitude))
+        {
+            StatusMessage = "Saisissez latitude et longitude ensemble avec des coordonnées valides, ou laissez les deux champs vides.";
+            return;
+        }
+
         await RunFleetActionAsync(async service =>
         {
-            await service.AddRouteAsync(RouteOriginInput, RouteDestinationInput, duration, cancellationToken);
+            await service.AddRouteAsync(
+                RouteOriginInput,
+                RouteDestinationInput,
+                duration,
+                cancellationToken,
+                originLatitude,
+                originLongitude,
+                destinationLatitude,
+                destinationLongitude);
             RouteOriginInput = string.Empty;
             RouteDestinationInput = string.Empty;
+            RouteOriginLatitudeInput = string.Empty;
+            RouteOriginLongitudeInput = string.Empty;
+            RouteDestinationLatitudeInput = string.Empty;
+            RouteDestinationLongitudeInput = string.Empty;
             StatusMessage = "Trajet ajouté.";
         }, cancellationToken);
     }
 
     public async Task AddTravelClassAsync(CancellationToken cancellationToken = default)
     {
-        if (!TryParseTravelClassFare(out var baseFare))
+        if (!TryParseTravelClassFare(out var baseFare)
+            || !TryParseBaggageAllowance(out var baggageKg))
         {
-            StatusMessage = "Le tarif doit être un nombre positif ou nul.";
+            StatusMessage = "Le tarif doit être positif ou nul et la franchise bagage comprise entre 0 et 100 kg.";
             return;
         }
 
         await RunTravelClassActionAsync(async service =>
         {
-            await service.AddTravelClassAsync(TravelClassNameInput, baseFare, cancellationToken);
+            await service.AddTravelClassAsync(
+                TravelClassNameInput,
+                baseFare,
+                cancellationToken,
+                TravelClassCategoryInput,
+                baggageKg);
             ClearTravelClassEditor();
             StatusMessage = "Classe de voyage ajoutée.";
         }, cancellationToken);
@@ -642,9 +729,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (!TryParseTravelClassFare(out var baseFare))
+        if (!TryParseTravelClassFare(out var baseFare)
+            || !TryParseBaggageAllowance(out var baggageKg))
         {
-            StatusMessage = "Le tarif doit être un nombre positif ou nul.";
+            StatusMessage = "Le tarif doit être positif ou nul et la franchise bagage comprise entre 0 et 100 kg.";
             return;
         }
 
@@ -654,7 +742,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 travelClass.Id,
                 TravelClassNameInput,
                 baseFare,
-                cancellationToken);
+                cancellationToken,
+                TravelClassCategoryInput,
+                baggageKg);
             ClearTravelClassEditor();
             StatusMessage = "Classe de voyage mise à jour.";
         }, cancellationToken);
@@ -900,10 +990,95 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 departure.DepartureAt,
                 departure.ArrivalAt,
                 reservation.FareAmount,
-                ticketNumber);
+                ticketNumber,
+                GetTicketCategoryDisplayName(reservation.TicketCategory),
+                reservation.IncludedBaggageKg);
             var path = await pdfService.GenerateAsync(ticket, cancellationToken);
             StatusMessage = $"Billet recto-verso généré : {path}";
         }, cancellationToken);
+    }
+
+    public async Task EmailSelectedInvoiceAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanManageReservationPayments)
+        {
+            StatusMessage = "Votre rôle ne permet pas l'envoi de factures.";
+            return;
+        }
+
+        if (SelectedReservation is not { } reservation)
+        {
+            StatusMessage = "Sélectionnez une réservation payée.";
+            return;
+        }
+
+        if (reservation.Status is not (ReservationStatus.Paid or ReservationStatus.Boarded))
+        {
+            StatusMessage = "La facture ne peut être envoyée qu'après le paiement.";
+            return;
+        }
+
+        if (SelectedSaleDeparture is not { } departure || departure.Id != reservation.DepartureId)
+        {
+            StatusMessage = "Sélectionnez le départ associé à cette réservation.";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var invoiceNumber = $"FACT-{reservation.Id:N}".ToUpperInvariant();
+            using var scope = _scopeFactory.CreateScope();
+            var pdfService = scope.ServiceProvider.GetRequiredService<IInvoicePdfService>();
+            var emailService = scope.ServiceProvider.GetRequiredService<IInvoiceEmailService>();
+            var invoicePdf = await pdfService.GenerateAsync(
+                new InvoicePdfRequest(
+                    invoiceNumber,
+                    DateTimeOffset.UtcNow,
+                    reservation.PassengerName,
+                    departure.Origin,
+                    departure.Destination,
+                    departure.BusRegistration,
+                    reservation.SeatNumber,
+                    reservation.TravelClassName,
+                    reservation.TicketCategory,
+                    reservation.IncludedBaggageKg,
+                    reservation.FareAmount),
+                cancellationToken);
+            await emailService.SendInvoiceAsync(
+                InvoiceEmailInput,
+                invoiceNumber,
+                invoicePdf,
+                cancellationToken);
+            StatusMessage = $"Facture {invoiceNumber} envoyée à l'adresse indiquée.";
+        }
+        catch (ArgumentException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session ne permet pas l'envoi de factures.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "L'envoi de la facture a échoué.");
+            StatusMessage = "La facture n'a pas pu être envoyée. Vérifiez la configuration SMTP ou réessayez plus tard.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     public async Task AskAssistantAsync(CancellationToken cancellationToken = default)
@@ -1333,11 +1508,45 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             CultureInfo.CurrentCulture,
             out baseFare);
 
+    private bool TryParseBaggageAllowance(out int baggageKg) =>
+        int.TryParse(TravelClassBaggageInput, NumberStyles.None, CultureInfo.InvariantCulture, out baggageKg)
+        && baggageKg is >= 0 and <= 100;
+
+    private static bool TryParseCoordinate(
+        string latitudeInput,
+        string longitudeInput,
+        out double? latitude,
+        out double? longitude)
+    {
+        latitude = null;
+        longitude = null;
+        if (string.IsNullOrWhiteSpace(latitudeInput) && string.IsNullOrWhiteSpace(longitudeInput))
+        {
+            return true;
+        }
+
+        if (!double.TryParse(latitudeInput, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedLatitude)
+            || !double.TryParse(longitudeInput, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedLongitude)
+            || !double.IsFinite(parsedLatitude)
+            || !double.IsFinite(parsedLongitude)
+            || parsedLatitude is < -90 or > 90
+            || parsedLongitude is < -180 or > 180)
+        {
+            return false;
+        }
+
+        latitude = parsedLatitude;
+        longitude = parsedLongitude;
+        return true;
+    }
+
     private void ClearTravelClassEditor()
     {
         SelectedTravelClass = null;
         TravelClassNameInput = string.Empty;
         TravelClassBaseFareInput = "5000";
+        TravelClassCategoryInput = TicketCategory.Standard;
+        TravelClassBaggageInput = "0";
     }
 
     private static void ReplaceItems<T>(ObservableCollection<T> collection, IEnumerable<T> items)
@@ -1390,6 +1599,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         UserRole.Cashier => "Caissier",
         UserRole.Controller => "Contrôleur",
         _ => "Rôle inconnu"
+    };
+
+    private static string GetTicketCategoryDisplayName(TicketCategory category) => category switch
+    {
+        TicketCategory.Standard => "Simple",
+        TicketCategory.Vip => "VIP",
+        TicketCategory.Child => "Enfant",
+        _ => "Inconnue"
     };
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

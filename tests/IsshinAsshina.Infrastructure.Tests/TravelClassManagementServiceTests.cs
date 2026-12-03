@@ -32,6 +32,35 @@ public sealed class TravelClassManagementServiceTests
     }
 
     [Fact]
+    public async Task TravelClass_CanStoreChildCategoryAndBaggageAllowance()
+    {
+        await using var fixture = await CreateFixtureAsync();
+
+        var classId = await fixture.Service.AddTravelClassAsync(
+            "Enfant avec bagage",
+            3000m,
+            category: TicketCategory.Child,
+            includedBaggageKg: 10);
+        var travelClass = Assert.Single(await fixture.Service.GetTravelClassesAsync());
+
+        Assert.Equal(classId, travelClass.Id);
+        Assert.Equal(TicketCategory.Child, travelClass.Category);
+        Assert.Equal(10, travelClass.IncludedBaggageKg);
+        Assert.Contains("10 kg", travelClass.DisplayName);
+
+        await fixture.Service.UpdateTravelClassAsync(
+            classId,
+            "Enfant sans bagage",
+            2500m,
+            category: TicketCategory.Child,
+            includedBaggageKg: 0);
+
+        var updated = Assert.Single(await fixture.Service.GetTravelClassesAsync());
+        Assert.Equal(TicketCategory.Child, updated.Category);
+        Assert.Equal(0, updated.IncludedBaggageKg);
+    }
+
+    [Fact]
     public async Task AddTravelClassAsync_RejectsCaseInsensitiveDuplicateName()
     {
         await using var fixture = await CreateFixtureAsync();

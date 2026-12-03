@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -88,6 +89,29 @@ public partial class MainWindow : Window
     private async void OnAddRoute(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).AddRouteAsync();
 
+    private void OnOpenRouteInGoogleMaps(object sender, RoutedEventArgs e)
+    {
+        var route = ((MainWindowViewModel)DataContext).SelectedRoute;
+        if (route is null)
+        {
+            MessageBox.Show(
+                "Sélectionnez un trajet pour afficher son itinéraire.",
+                "Google Maps",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        if (!Uri.TryCreate(route.GoogleMapsUrl, UriKind.Absolute, out var mapUri)
+            || mapUri.Scheme != Uri.UriSchemeHttps
+            || mapUri.Host != "www.google.com")
+        {
+            throw new InvalidOperationException("L'adresse de l'itinéraire Google Maps est invalide.");
+        }
+
+        Process.Start(new ProcessStartInfo(mapUri.AbsoluteUri) { UseShellExecute = true });
+    }
+
     private async void OnAddTravelClass(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).AddTravelClassAsync();
 
@@ -139,6 +163,9 @@ public partial class MainWindow : Window
 
     private async void OnGenerateTicketPdf(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).GenerateSelectedTicketPdfAsync();
+
+    private async void OnEmailInvoice(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).EmailSelectedInvoiceAsync();
 
     private async void OnAskAssistant(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).AskAssistantAsync();

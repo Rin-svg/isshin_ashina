@@ -148,6 +148,9 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PaidAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("IncludedBaggageKg")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("PassengerName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -159,6 +162,9 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TicketCategory")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("TravelClassName")
@@ -183,6 +189,12 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("DestinationLatitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("DestinationLongitude")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("Destination")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -191,6 +203,12 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("INTEGER");
+
+                    b.Property<double?>("OriginLatitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("OriginLongitude")
+                        .HasColumnType("REAL");
 
                     b.Property<string>("Origin")
                         .IsRequired()
@@ -220,6 +238,12 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("BaseFare")
                         .HasPrecision(12, 2)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IncludedBaggageKg")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")
                         .IsRequired()

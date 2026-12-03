@@ -42,7 +42,15 @@ public sealed class FleetManagementService : IFleetManagementService
         return await _context.Routes.AsNoTracking()
             .OrderBy(route => route.Origin)
             .ThenBy(route => route.Destination)
-            .Select(route => new RouteListItem(route.Id, route.Origin, route.Destination, route.DurationMinutes))
+            .Select(route => new RouteListItem(
+                route.Id,
+                route.Origin,
+                route.Destination,
+                route.DurationMinutes,
+                route.OriginLatitude,
+                route.OriginLongitude,
+                route.DestinationLatitude,
+                route.DestinationLongitude))
             .ToListAsync(cancellationToken);
     }
 
@@ -124,10 +132,21 @@ public sealed class FleetManagementService : IFleetManagementService
         string origin,
         string destination,
         int durationMinutes,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null)
     {
         RequireAdministrator();
-        var route = new Route(origin, destination, durationMinutes);
+        var route = new Route(
+            origin,
+            destination,
+            durationMinutes,
+            originLatitude,
+            originLongitude,
+            destinationLatitude,
+            destinationLongitude);
         _context.Routes.Add(route);
         await _context.SaveChangesAsync(cancellationToken);
         return route.Id;

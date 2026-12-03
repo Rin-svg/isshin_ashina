@@ -8,10 +8,21 @@ public sealed record ReservationListItem(
     ReservationStatus Status,
     DateTimeOffset CreatedAt,
     string TravelClassName = "Non renseignée",
-    decimal FareAmount = 0)
+    decimal FareAmount = 0,
+    TicketCategory TicketCategory = TicketCategory.Standard,
+    int IncludedBaggageKg = 0)
 {
     public string DisplayName =>
-        $"{SeatNumber} — {PassengerName} — {TravelClassName} — {FareAmount:N0} FCFA — {GetStatusDisplayName(Status)}";
+        $"{SeatNumber} — {PassengerName} — {GetCategoryDisplayName(TicketCategory)} / {TravelClassName} "
+        + $"({IncludedBaggageKg} kg) — {FareAmount:N0} FCFA — {GetStatusDisplayName(Status)}";
+
+    private static string GetCategoryDisplayName(TicketCategory category) => category switch
+    {
+        TicketCategory.Standard => "Simple",
+        TicketCategory.Vip => "VIP",
+        TicketCategory.Child => "Enfant",
+        _ => "Inconnue"
+    };
 
     private static string GetStatusDisplayName(ReservationStatus status) => status switch
     {

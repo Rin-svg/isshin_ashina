@@ -4,7 +4,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
-> **État actuel :** le socle SQLite, l'authentification avec rôles, la gestion de flotte et d'horaires, les réservations avec contrainte anti-doublon, le tableau de bord et l'assistant Ollama local sont présents. Le billet est un PDF d'une page de 200 × 82 mm; son QR porte une signature HMAC dont la clé est protégée par DPAPI sur Windows, et le contrôle peut valider l'embarquement. Les tests de réservation concurrente couvrent deux contextes SQLite locaux. Le tableau de bord signale les départs sous-remplis, la maintenance à venir et les écarts de revenus; la fidélité attribue des points et applique des remises; l'administrateur peut exporter un rapport HTML journalier ou hebdomadaire. Les connexions et le cycle de vie des réservations alimentent un audit chaîné. Les noms des passagers sont chiffrés par AES-GCM avec une clé protégée par DPAPI, et les anciens noms en clair sont chiffrés au démarrage. La revue de sécurité finale, les tests de matériel, de restauration et d'installation sur machine vierge restent à faire : le projet n'est pas qualifié pour la production ni pour plusieurs postes simultanés.
+> **État actuel :** le socle SQLite, l'authentification avec rôles, la gestion de flotte et d'horaires, les réservations avec contrainte anti-doublon, le tableau de bord et l'assistant Ollama local sont présents. Le billet est un PDF d'une page de 200 × 82 mm; son QR porte une signature HMAC dont la clé est protégée par DPAPI sur Windows, et le contrôle peut valider l'embarquement. Les tests de réservation concurrente couvrent deux contextes SQLite locaux. Le tableau de bord signale les départs sous-remplis, la maintenance à venir et les écarts de revenus; la fidélité attribue des points et applique des remises; l'administrateur peut exporter un rapport HTML journalier ou hebdomadaire. Les connexions et le cycle de vie des réservations alimentent un audit chaîné. Les noms des passagers sont chiffrés par AES-GCM avec une clé protégée par DPAPI, et les anciens noms en clair sont chiffrés au démarrage. Les trajets prennent en charge les coordonnées GPS des arrêts et les liens d'itinéraire Google Maps; les offres de billets configurent catégorie et franchise bagage, instantanées sur la réservation. Une facture PDF peut maintenant être envoyée par SMTP pour une réservation payée ou embarquée. La revue de sécurité finale, les tests de matériel, de restauration et d'installation sur machine vierge restent à faire : le projet n'est pas qualifié pour la production ni pour plusieurs postes simultanés.
 >
 > **Jalon J1 — terminé pour M1 et M2 :** migrations, données d'exemple, services de flotte et d'horaires, première configuration administrateur, hachage PBKDF2-SHA512, verrouillage progressif, sessions avec expiration et politique centralisée des rôles sont implémentés et testés.
 
@@ -77,7 +77,7 @@ IsshinAsshina.sln
 
 **Règle d'or : la logique ne vit jamais dans une fenêtre.** Le code-behind ne contient que le transfert d'événements et de saisies sensibles (comme les contrôles `PasswordBox`) vers un ViewModel. Tout le reste est dans `Core` ou un ViewModel, parce que seul ce code est testable automatiquement.
 
-Les décisions et règles métier détaillées sont documentées dans [`docs/schema-bdd.md`](docs/schema-bdd.md), [`docs/regles-metier.md`](docs/regles-metier.md) et [`docs/securite.md`](docs/securite.md).
+Les décisions et règles métier détaillées sont documentées dans [`docs/schema-bdd.md`](docs/schema-bdd.md), [`docs/regles-metier.md`](docs/regles-metier.md), [`docs/securite.md`](docs/securite.md), [GPS et Google Maps](docs/gps-google-maps.md), [catégories et bagages](docs/classes-billets.md) et [factures par courriel](docs/factures-courriel.md).
 
 ---
 
@@ -264,6 +264,26 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 - [x] Tous les tests automatisés disponibles sont verts ; aucun TODO ou NotImplementedException repéré dans le code source.
 - [ ] Les écrans de démonstration isolés ne sont pas une fonctionnalité de vente simulée ; la base neuve contient explicitement des données synthétiques documentées.
 - [x] Version `v1.0.0` publiée sur GitHub (Releases).
+
+---
+
+### J7 — Localisation, offres tarifaires et facturation électronique
+
+**But :** renseigner les arrêts, configurer les produits tarifaires et transmettre les justificatifs aux clients.
+
+| Fonctionnalité | Portée et limites |
+|---|---|
+| **Coordonnées GPS et Google Maps** | L'administrateur peut saisir les coordonnées des points de départ et d'arrivée d'un trajet. Un lien ouvre l'itinéraire routier Google Maps dans le navigateur ; aucune clé API Google n'est requise. Cela ne constitue pas un suivi GPS en temps réel des bus, qui nécessite un appareil ou une application et un service de transmission dédié. |
+| **Catégories et bagages** | Les offres portent une catégorie (simple, VIP, enfant), un tarif et une franchise bagage. Les exemples incluent simple sans bagage, simple avec bagage, VIP et enfant. La vente enregistre un instantané de la formule. L'âge et les justificatifs enfant doivent être contrôlés par l'agent ; les tarifs et franchises doivent être confirmés par l'agence. |
+| **Factures par courriel** | Générer un PDF de facture pour une réservation payée ou embarquée et l'envoyer à l'adresse fournie par l'opérateur. SMTP exige STARTTLS (ou TLS implicite sur le port 465) ; les paramètres viennent des variables d'environnement `ISSHIN_SMTP_*`. L'envoi ne modifie pas le paiement et son résultat est affiché à l'opérateur. |
+
+✅ **État du jalon**
+- [x] Coordonnées GPS facultatives et liens d'itinéraire Google Maps implémentés.
+- [x] Catégories de billet et franchise bagage configurables, instantanées sur la réservation et visibles sur le billet.
+- [x] Génération PDF, envoi SMTP sécurisé et interface opérateur réservés aux ventes payées/embarquées.
+- [x] Tests du PDF et du service d'envoi avec transport SMTP factice.
+- [x] Documentation de configuration SMTP et des limites de la facture.
+- [ ] Recette avec comptes SMTP de test, vérification de délivrabilité et scénario d'échec/reprise.
 
 ---
 

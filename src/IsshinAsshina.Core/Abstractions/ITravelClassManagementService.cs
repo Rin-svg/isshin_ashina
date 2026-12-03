@@ -10,13 +10,17 @@ public interface ITravelClassManagementService
     Task<Guid> AddTravelClassAsync(
         string name,
         decimal baseFare,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        TicketCategory category = TicketCategory.Standard,
+        int includedBaggageKg = 0);
 
     Task UpdateTravelClassAsync(
         Guid travelClassId,
         string name,
         decimal baseFare,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        TicketCategory category = TicketCategory.Standard,
+        int includedBaggageKg = 0);
 
     Task DeleteTravelClassAsync(
         Guid travelClassId,

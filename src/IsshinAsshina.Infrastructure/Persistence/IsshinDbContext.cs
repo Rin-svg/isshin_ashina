@@ -43,6 +43,7 @@ public sealed class IsshinDbContext(
                 .IsRequired();
             entity.HasIndex(travelClass => travelClass.Name).IsUnique();
             entity.Property(travelClass => travelClass.BaseFare).HasPrecision(12, 2);
+            entity.Property(travelClass => travelClass.Category).HasConversion<int>();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_TravelClass_BaseFare",
                 "\"BaseFare\" >= 0"));
@@ -89,6 +90,7 @@ public sealed class IsshinDbContext(
                     value => passengerDataProtector.Unprotect(value)))
                 .IsRequired();
             entity.Property(reservation => reservation.Status).HasConversion<int>();
+            entity.Property(reservation => reservation.TicketCategory).HasConversion<int>();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Reservation_Status",
                 "\"Status\" BETWEEN 0 AND 3"));

@@ -12,7 +12,9 @@ public sealed class Reservation
         string passengerName,
         DateTimeOffset createdAt,
         string travelClassName = "Non renseignée",
-        decimal fareAmount = 0)
+        decimal fareAmount = 0,
+        TicketCategory ticketCategory = TicketCategory.Standard,
+        int includedBaggageKg = 0)
     {
         if (departureId == Guid.Empty)
         {
@@ -44,6 +46,16 @@ public sealed class Reservation
             throw new ArgumentOutOfRangeException(nameof(fareAmount), "Le tarif ne peut pas être négatif.");
         }
 
+        if (!Enum.IsDefined(ticketCategory))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ticketCategory));
+        }
+
+        if (includedBaggageKg is < 0 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(includedBaggageKg));
+        }
+
         Id = Guid.NewGuid();
         DepartureId = departureId;
         SeatNumber = normalizedSeatNumber;
@@ -51,6 +63,8 @@ public sealed class Reservation
         CreatedAt = createdAt;
         TravelClassName = travelClassName.Trim();
         FareAmount = decimal.Round(fareAmount, 2, MidpointRounding.AwayFromZero);
+        TicketCategory = ticketCategory;
+        IncludedBaggageKg = includedBaggageKg;
         Status = ReservationStatus.Reserved;
     }
 
@@ -61,6 +75,8 @@ public sealed class Reservation
     public DateTimeOffset CreatedAt { get; private set; }
     public string TravelClassName { get; private set; } = "Non renseignée";
     public decimal FareAmount { get; private set; }
+    public TicketCategory TicketCategory { get; private set; }
+    public int IncludedBaggageKg { get; private set; }
     public DateTimeOffset? PaidAtUtc { get; private set; }
     public ReservationStatus Status { get; private set; }
 
