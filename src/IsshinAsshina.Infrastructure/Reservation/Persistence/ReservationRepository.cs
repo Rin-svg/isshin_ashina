@@ -4,41 +4,60 @@ namespace IsshinAsshina.Infrastructure.Reservations.Persistence;
 
 using IsshinAsshina.Core.Reservations.Abstractions;
 using IsshinAsshina.Core.Reservations.Domain;
-using Microsoft.EntityFrameworkCore;
 
 public class ReservationRepository : IReservationRepository
 {
-    private readonly ReservationDbContext _context;
+    private readonly string _filePath;
+    private static readonly object _lock = new();
 
-    public ReservationRepository(ReservationDbContext context)
+    public ReservationRepository(string? dataFolder = null)
     {
-        _context = context;
+        var folder = dataFolder ?? Path.Combine(AppContext.BaseDirectory, "Data", "Reservations");
+        _filePath = Path.Combine(folder, "reservations.json");
     }
 
     public async Task<Reservation?> GetByIdAsync(int id)
-        => await _context.Reservations.FindAsync(id);
+    {
+        var list = await JsonFileStore.LoadAsync<Reservation>(_filePath);
+        return list.FirstOrDefault(r => r.Id == id);
+    }
 
     public async Task<IEnumerable<Reservation>> GetAllAsync()
-        => await _context.Reservations.ToListAsync();
+        => await JsonFileStore.LoadAsync<Reservation>(_filePath);
 
     public async Task<Reservation> AddAsync(Reservation reservation)
     {
-        _context.Reservations.Add(reservation);
-        await _context.SaveChangesAsync();
+        lock (_lock)
+        {
+            var list = JsonFileStore.LoadAsync<Reservation>(_filePath).GetAwaiter().GetResult();
+            reservation.Id = list.Count == 0 ? 1 : list.Max(r => r.Id) + 1;
+            list.Add(reservation);
+            JsonFileStore.SaveAsync(_filePath, list).GetAwaiter().GetResult();
+        }
         return reservation;
     }
 
     public async Task UpdateAsync(Reservation reservation)
     {
-        _context.Reservations.Update(reservation);
-        await _context.SaveChangesAsync();
+        lock (_lock)
+        {
+            var list = JsonFileStore.LoadAsync<Reservation>(_filePath).GetAwaiter().GetResult();
+            var index = list.FindIndex(r => r.Id == reservation.Id);
+            if (index >= 0)
+            {
+                list[index] = reservation;
+                JsonFileStore.SaveAsync(_filePath, list).GetAwaiter().GetResult();
+            }
+        }
     }
 
     public async Task DeleteAsync(int id)
     {
-        var entity = await _context.Reservations.FindAsync(id);
-        if (entity is null) return;
-        _context.Reservations.Remove(entity);
-        await _context.SaveChangesAsync();
+        lock (_lock)
+        {
+            var list = JsonFileStore.LoadAsync<Reservation>(_filePath).GetAwaiter().GetResult();
+            list.RemoveAll(r => r.Id == id);
+            JsonFileStore.SaveAsync(_filePath, list).GetAwaiter().GetResult();
+        }
     }
 }
