@@ -19,21 +19,28 @@ public partial class SplashWindow : Window
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
-        LoadingBar.BeginAnimation(WidthProperty,
-            new DoubleAnimation(260, TimeSpan.FromMilliseconds(2600))
+        LoadingLine.BeginAnimation(WidthProperty,
+            new DoubleAnimation(128, TimeSpan.FromMilliseconds(1800))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
             });
 
-        var pulse = new DoubleAnimation(0.82, 1.08, TimeSpan.FromMilliseconds(900))
+        var glow = new DoubleAnimation(0.28, 0.48, TimeSpan.FromMilliseconds(1000))
         {
             AutoReverse = true,
             RepeatBehavior = RepeatBehavior.Forever,
             EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
         };
-        LogoPulse.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, pulse);
+        LogoGlow.BeginAnimation(OpacityProperty, glow);
+        LogoPulse.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(0.98, 1.02, TimeSpan.FromMilliseconds(1000))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            });
         LogoPulse.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(0.82, 1.08, TimeSpan.FromMilliseconds(900))
+            new DoubleAnimation(0.98, 1.02, TimeSpan.FromMilliseconds(1000))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,

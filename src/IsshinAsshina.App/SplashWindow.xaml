@@ -10,54 +10,100 @@
         WindowStartupLocation="CenterScreen"
         ShowInTaskbar="False"
         Topmost="True">
-    <Border x:Name="Root" CornerRadius="26" ClipToBounds="True">
+    <Border x:Name="Root" CornerRadius="16" ClipToBounds="True">
         <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#05070D" Offset="0" />
-                <GradientStop Color="#0A1230" Offset="0.58" />
-                <GradientStop Color="#1D4ED8" Offset="1" />
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#07101F" Offset="0" />
+                <GradientStop Color="#063B83" Offset="0.55" />
+                <GradientStop Color="#087FE8" Offset="1" />
             </LinearGradientBrush>
         </Border.Background>
         <Grid>
-            <Ellipse Width="420" Height="420" Opacity="0.12"
-                     HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                     Margin="0,0,-270,-260">
+            <Ellipse Width="390" Height="230" Opacity="0.3"
+                     HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                     Margin="0,0,0,-130">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#FFFFFF" Offset="0" />
-                        <GradientStop Color="#3B82F6" Offset="1" />
+                        <GradientStop Color="#35B8FF" Offset="0" />
+                        <GradientStop Color="#087FE8" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
 
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Grid Width="126" Height="126" Margin="0,0,0,18">
-                    <Ellipse Stroke="#60A5FA" StrokeThickness="2" Opacity="0.85">
-                        <Ellipse.RenderTransform>
-                            <ScaleTransform x:Name="LogoPulse" ScaleX="1" ScaleY="1" CenterX="63" CenterY="63" />
-                        </Ellipse.RenderTransform>
-                    </Ellipse>
-                    <Ellipse Width="84" Height="84" Fill="#FFFFFF" Opacity="0.96">
+                <Grid Width="174" Height="122" Margin="0,0,0,12">
+                    <Ellipse x:Name="LogoGlow" Width="150" Height="72"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                             Margin="0,20,0,0" Opacity="0.38">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#39B8FF" Offset="0" />
+                                <GradientStop Color="#087FE8" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
                         <Ellipse.Effect>
-                            <DropShadowEffect Color="#3B82F6" BlurRadius="28" ShadowDepth="0" Opacity="0.75" />
+                            <BlurEffect Radius="20" />
                         </Ellipse.Effect>
                     </Ellipse>
-                    <TextBlock Text="I" FontSize="54" FontWeight="Bold" Foreground="#0B0F19"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Grid>
-                <TextBlock Text="ISSHIN ASSHINA" Foreground="White" FontSize="24"
-                           FontWeight="Bold" HorizontalAlignment="Center" />
-                <TextBlock Text="Gestion intelligente de transport"
-                           Foreground="#CBD5E1" FontSize="12" Margin="0,8,0,24"
-                           HorizontalAlignment="Center" />
 
-                <Border Width="260" Height="5" CornerRadius="3" Background="#1E293B">
-                    <Border x:Name="LoadingBar" Width="0" Height="5" CornerRadius="3"
-                            HorizontalAlignment="Left" Background="#60A5FA" />
-                </Border>
-                <TextBlock x:Name="LoadingText" Text="Initialisation de l'agence..."
-                           Foreground="#E2E8F0" FontSize="10" Margin="0,10,0,0"
+                    <Canvas x:Name="LogoMark" Width="166" Height="108"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Canvas.RenderTransform>
+                            <ScaleTransform x:Name="LogoPulse" ScaleX="1" ScaleY="1" />
+                        </Canvas.RenderTransform>
+
+                        <Polygon Points="8,42 85,82 85,105 8,65"
+                                 Fill="#0750B6" Stroke="#1688FF" StrokeThickness="1.5" />
+                        <Polygon Points="85,82 162,42 162,65 85,105"
+                                 Fill="#0878E8" Stroke="#1688FF" StrokeThickness="1.5" />
+
+                        <Polygon Points="85,5 162,44 123,44 85,25"
+                                 Stroke="#45C4FF" StrokeThickness="1.5">
+                            <Polygon.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#69D4FF" Offset="0" />
+                                    <GradientStop Color="#0878E8" Offset="1" />
+                                </LinearGradientBrush>
+                            </Polygon.Fill>
+                        </Polygon>
+                        <Polygon Points="162,44 85,83 85,64 123,44"
+                                 Stroke="#31B5FF" StrokeThickness="1.5">
+                            <Polygon.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#159BFF" Offset="0" />
+                                    <GradientStop Color="#0562D0" Offset="1" />
+                                </LinearGradientBrush>
+                            </Polygon.Fill>
+                        </Polygon>
+                        <Polygon Points="85,83 8,44 47,44 85,64"
+                                 Stroke="#42C4FF" StrokeThickness="1.5">
+                            <Polygon.Fill>
+                                <LinearGradientBrush StartPoint="1,0" EndPoint="0,1">
+                                    <GradientStop Color="#168FFF" Offset="0" />
+                                    <GradientStop Color="#0561CE" Offset="1" />
+                                </LinearGradientBrush>
+                            </Polygon.Fill>
+                        </Polygon>
+                        <Polygon Points="8,44 85,5 85,25 47,44"
+                                 Stroke="#73D9FF" StrokeThickness="1.5">
+                            <Polygon.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#8CE2FF" Offset="0" />
+                                    <GradientStop Color="#178FFF" Offset="1" />
+                                </LinearGradientBrush>
+                            </Polygon.Fill>
+                        </Polygon>
+                    </Canvas>
+                </Grid>
+
+                <TextBlock Text="IsshinAsshina" Foreground="#F5FAFF" FontSize="26"
+                           FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Text="Gestion d'agence de voyage routier"
+                           Foreground="#BBDFFF" FontSize="11" Margin="0,5,0,12"
                            HorizontalAlignment="Center" />
+                <Border x:Name="LoadingLine" Width="0" Height="1"
+                        HorizontalAlignment="Center" Background="#B5E5FF" Opacity="0.8" />
             </StackPanel>
         </Grid>
     </Border>
