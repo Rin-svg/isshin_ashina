@@ -80,6 +80,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool CanManageFleet => _session?.Role == UserRole.Administrator;
     public bool CanManageReservations => _session?.Role is UserRole.Administrator or UserRole.Cashier or UserRole.Controller;
     public bool CanSellTickets => _session?.Role is UserRole.Administrator or UserRole.Cashier;
+    public bool CanManageReservationPayments => _session?.Role is UserRole.Administrator or UserRole.Cashier;
+    public bool CanBoardPassengers => _session?.Role is UserRole.Administrator or UserRole.Controller;
     public bool CanManageAccounts => _session?.Role == UserRole.Administrator;
     public string NewAccountUsername
     {
@@ -448,6 +450,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CanManageReservations));
             OnPropertyChanged(nameof(CanSellTickets));
+            OnPropertyChanged(nameof(CanManageReservationPayments));
+            OnPropertyChanged(nameof(CanBoardPassengers));
             OnPropertyChanged(nameof(CanManageAccounts));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = string.Empty;
@@ -476,6 +480,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CanManageFleet));
         OnPropertyChanged(nameof(CanManageReservations));
         OnPropertyChanged(nameof(CanSellTickets));
+        OnPropertyChanged(nameof(CanManageReservationPayments));
+        OnPropertyChanged(nameof(CanBoardPassengers));
         OnPropertyChanged(nameof(CanManageAccounts));
         OnPropertyChanged(nameof(CurrentUserDisplay));
         StatusMessage = "Session fermée.";
@@ -552,6 +558,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(CanManageFleet));
             OnPropertyChanged(nameof(CanManageReservations));
             OnPropertyChanged(nameof(CanSellTickets));
+            OnPropertyChanged(nameof(CanManageReservationPayments));
+            OnPropertyChanged(nameof(CanBoardPassengers));
+            OnPropertyChanged(nameof(CanManageAccounts));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = "Votre session a expiré. Veuillez vous reconnecter.";
             Buses.Clear();
