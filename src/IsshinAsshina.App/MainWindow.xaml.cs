@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -17,6 +19,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _busTimer;
     private readonly AxisAngleRotation3D _busRotation = new(new Vector3D(0, 1, 0), -18);
     private readonly RotateTransform3D _busTransform;
+    private bool _isSynchronizingSeatMap;
 
     public MainWindow(MainWindowViewModel viewModel)
     {
@@ -145,6 +148,9 @@ public partial class MainWindow : Window
 
     private void OnNavigateReservations(object sender, RoutedEventArgs e) =>
         ScrollToSection(ReservationSection);
+
+    private void OnNavigateSeatPlan(object sender, RoutedEventArgs e) =>
+        ScrollToSection(SeatPlanSection);
 
     private void OnNavigateAssistant(object sender, RoutedEventArgs e) =>
         ScrollToSection(AssistantSection);
@@ -323,6 +329,17 @@ public partial class MainWindow : Window
                 : new GridLength(0);
         }
 
+        if (e.PropertyName is nameof(MainWindowViewModel.SelectedSaleDeparture)
+            or nameof(MainWindowViewModel.AvailableSeatNumbers))
+        {
+            RefreshSeatMap();
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.SelectedSeatNumber)
+                 && !_isSynchronizingSeatMap)
+        {
+            SeatMap.SelectSeat(ParseSeatNumber(((MainWindowViewModel)DataContext).SelectedSeatNumber));
+        }
+
         if (e.PropertyName is nameof(MainWindowViewModel.IsAuthenticated)
             or nameof(MainWindowViewModel.RequiresSetup))
         {
@@ -354,4 +371,70 @@ public partial class MainWindow : Window
 
     private void OnUserActivity(object sender, InputEventArgs e) =>
         ((MainWindowViewModel)DataContext).RecordActivity();
+
+    private void OnSeatMapSelectionChanged(object? sender, EventArgs e)
+    {
+        if (_isSynchronizingSeatMap)
+        {
+            return;
+        }
+
+        var seatNumber = SeatMap.SelectedSeats.SingleOrDefault();
+        ((MainWindowViewModel)DataContext).SelectedSeatNumber =
+            seatNumber == 0 ? null : $"A{seatNumber.ToString("D2", CultureInfo.InvariantCulture)}";
+    }
+
+    private void RefreshSeatMap()
+    {
+        var viewModel = (MainWindowViewModel)DataContext;
+        if (viewModel.SelectedSaleDeparture is not { } departure || !viewModel.CanSellTickets)
+        {
+            SeatMap.Visibility = Visibility.Collapsed;
+            SeatMapHint.Visibility = Visibility.Visible;
+            SeatMapHint.Text = "Sélectionnez un départ pour afficher le plan.";
+            viewModel.SelectedSeatNumber = null;
+            return;
+        }
+
+        var availableSeats = new HashSet<int>();
+        foreach (var seat in viewModel.AvailableSeatNumbers)
+        {
+            var seatNumber = ParseSeatNumber(seat);
+            if (seatNumber.HasValue)
+            {
+                availableSeats.Add(seatNumber.Value);
+            }
+        }
+
+        var occupiedSeats = Enumerable.Range(1, departure.SeatCapacity)
+            .Where(seatNumber => !availableSeats.Contains(seatNumber));
+        _isSynchronizingSeatMap = true;
+        try
+        {
+            SeatMap.Load((departure.SeatCapacity + 3) / 4, occupiedSeats, departure.SeatCapacity);
+            SeatMap.Visibility = Visibility.Visible;
+            SeatMapHint.Visibility = Visibility.Visible;
+            SeatMapHint.Text = departure.DisplayName;
+
+            var selectedSeat = ParseSeatNumber(viewModel.SelectedSeatNumber);
+            if (selectedSeat.HasValue && availableSeats.Contains(selectedSeat.Value))
+            {
+                SeatMap.SelectSeat(selectedSeat);
+            }
+            else
+            {
+                viewModel.SelectedSeatNumber = null;
+            }
+        }
+        finally
+        {
+            _isSynchronizingSeatMap = false;
+        }
+    }
+
+    private static int? ParseSeatNumber(string? seatNumber) =>
+        seatNumber is { Length: > 1 }
+        && int.TryParse(seatNumber.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            ? number
+            : null;
 }

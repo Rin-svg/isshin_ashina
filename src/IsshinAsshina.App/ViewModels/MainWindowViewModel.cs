@@ -983,17 +983,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         if (SelectedSaleDeparture is not { } departure || !CanManageReservations)
         {
             AvailableSeatNumbers.Clear();
+            OnPropertyChanged(nameof(AvailableSeatNumbers));
             Reservations.Clear();
             return;
         }
 
         try
         {
+            AvailableSeatNumbers.Clear();
+            OnPropertyChanged(nameof(AvailableSeatNumbers));
             using var scope = _scopeFactory.CreateScope();
             var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
             ReplaceItems(
                 AvailableSeatNumbers,
                 await service.GetAvailableSeatNumbersAsync(departure.Id, cancellationToken));
+            OnPropertyChanged(nameof(AvailableSeatNumbers));
             ReplaceItems(
                 Reservations,
                 await service.GetReservationsAsync(departure.Id, cancellationToken));
