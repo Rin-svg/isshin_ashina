@@ -47,7 +47,7 @@
           <TextBlock Text="REMPLISSAGE MOYEN" FontSize="11" FontWeight="SemiBold"
                                Foreground="{StaticResource TextSecondaryBrush}"/>
           <TextBlock x:Name="KpiOccupancy" FontSize="36" FontWeight="Bold" Margin="0,8,0,0"
-                               Foreground="{StaticResource AccentGlow}"/>
+                               Foreground="{StaticResource AccentGlowBrush}"/>
         </StackPanel>
       </Border>
 
