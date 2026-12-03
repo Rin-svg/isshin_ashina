@@ -1,0 +1,165 @@
+<UserControl x:Class="IsshinAsshina.App.Controls.SeatMapControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <UserControl.Resources>
+    <!-- Siège pseudo-3D : ombre, dossier, survol qui se soulève -->
+    <Style x:Key="SeatToggle" TargetType="ToggleButton">
+      <Setter Property="Width" Value="40"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Grid RenderTransformOrigin="0.5,0.5">
+              <Grid.RenderTransform>
+                <TranslateTransform x:Name="Lift"/>
+              </Grid.RenderTransform>
+              <!-- Ombre portée -->
+              <Border Margin="3,8,3,-4" CornerRadius="9" Background="#99000000" Opacity="0.6"/>
+              <Border x:Name="Seat" CornerRadius="9" BorderThickness="1"
+                                    Background="{StaticResource SurfaceElevatedBrush}" BorderBrush="#553B82F6">
+                <Grid>
+                  <!-- Reflet du dossier -->
+                  <Border CornerRadius="8,8,3,3" VerticalAlignment="Top" Height="14" Background="#22FFFFFF"/>
+                  <TextBlock x:Name="Num" Text="{TemplateBinding Content}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{TemplateBinding Foreground}"/>
+                </Grid>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="IsMouseOver" Value="True"/>
+                  <Condition Property="IsEnabled" Value="True"/>
+                </MultiTrigger.Conditions>
+                <MultiTrigger.EnterActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Lift" Storyboard.TargetProperty="Y"
+                                                             To="-4" Duration="0:0:0.12"/>
+                    </Storyboard>
+                  </BeginStoryboard>
+                </MultiTrigger.EnterActions>
+                <MultiTrigger.ExitActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Lift" Storyboard.TargetProperty="Y"
+                                                             To="0" Duration="0.12"/>
+                    </Storyboard>
+                  </BeginStoryboard>
+                </MultiTrigger.ExitActions>
+              </MultiTrigger>
+
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Seat" Property="Background" Value="{StaticResource AccentPrimaryBrush}"/>
+                <Setter TargetName="Seat" Property="BorderBrush" Value="#60A5FA"/>
+                <Setter TargetName="Seat" Property="Effect">
+                  <Setter.Value>
+                    <DropShadowEffect Color="#60A5FA" BlurRadius="18" ShadowDepth="0" Opacity="0.9"/>
+                  </Setter.Value>
+                </Setter>
+              </Trigger>
+
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Seat" Property="Background" Value="#2A1820"/>
+                <Setter TargetName="Seat" Property="BorderBrush" Value="#55EF4444"/>
+                <Setter TargetName="Num" Property="Foreground" Value="#EF4444"/>
+                <Setter TargetName="Num" Property="Opacity" Value="0.7"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Pastille de légende -->
+    <Style x:Key="LegendDot" TargetType="Border">
+      <Setter Property="Width" Value="14"/>
+      <Setter Property="Height" Value="14"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+    </Style>
+  </UserControl.Resources>
+
+  <StackPanel>
+    <!-- Caméra en perspective : le plan du bus est incliné vers l'arrière -->
+    <Viewport3D Height="400" ClipToBounds="False">
+      <Viewport3D.Camera>
+        <PerspectiveCamera Position="0,-1.6,2.5" LookDirection="0,1.6,-2.5"
+                                   UpDirection="0,0,1" FieldOfView="60"/>
+      </Viewport3D.Camera>
+
+      <ModelVisual3D>
+        <ModelVisual3D.Content>
+          <AmbientLight Color="White"/>
+        </ModelVisual3D.Content>
+      </ModelVisual3D>
+
+      <!-- Plan 3 x 1,154 (ratio 780x300) -->
+      <Viewport2DVisual3D>
+        <Viewport2DVisual3D.Geometry>
+          <MeshGeometry3D Positions="-1.5,-0.577,0 1.5,-0.577,0 1.5,0.577,0 -1.5,0.577,0"
+                                    TextureCoordinates="0,1 1,1 1,0 0,0"
+                                    TriangleIndices="0 1 2 0 2 3"/>
+        </Viewport2DVisual3D.Geometry>
+        <Viewport2DVisual3D.Material>
+          <DiffuseMaterial Viewport2DVisual3D.IsVisualHostMaterial="True" Brush="White"/>
+        </Viewport2DVisual3D.Material>
+
+        <!-- Plancher du bus (texture interactive) -->
+        <Border Width="780" Height="300" CornerRadius="48" BorderThickness="2" BorderBrush="#663B82F6">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+              <GradientStop Color="#1C2538" Offset="0"/>
+              <GradientStop Color="#0F1626" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
+          <Grid Margin="24">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="96"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Cabine chauffeur -->
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+              <Ellipse Width="44" Height="44" Stroke="#94A3B8" StrokeThickness="4"/>
+              <TextBlock Text="CHAUFFEUR" Margin="0,10,0,0" FontSize="10"
+                                       Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+              <TextBlock Text="AVANT" FontSize="10" FontWeight="Bold" Margin="0,2,0,0"
+                                       Foreground="{StaticResource AccentPrimaryBrush}" HorizontalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Sièges (remplis par le code-behind) -->
+            <Grid x:Name="SeatGrid" Grid.Column="1" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+      </Viewport2DVisual3D>
+    </Viewport3D>
+
+    <!-- Légende + résumé -->
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+      <StackPanel Orientation="Horizontal" Margin="0,0,20,0">
+        <Border Style="{StaticResource LegendDot}" Background="{StaticResource SurfaceElevatedBrush}"
+                        BorderBrush="#553B82F6" BorderThickness="1"/>
+        <TextBlock Text="Libre" Foreground="{StaticResource TextSecondaryBrush}"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,0,20,0">
+        <Border Style="{StaticResource LegendDot}" Background="{StaticResource AccentPrimaryBrush}"/>
+        <TextBlock Text="Sélectionné" Foreground="{StaticResource TextSecondaryBrush}"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal">
+        <Border Style="{StaticResource LegendDot}" Background="#2A1820"
+                        BorderBrush="#55EF4444" BorderThickness="1"/>
+        <TextBlock Text="Occupé" Foreground="{StaticResource TextSecondaryBrush}"/>
+      </StackPanel>
+    </StackPanel>
+
+    <TextBlock x:Name="SummaryText" Margin="0,12,0,0" HorizontalAlignment="Center"
+                   FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+  </StackPanel>
+</UserControl>

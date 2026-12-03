@@ -17,10 +17,6 @@
     <ProjectReference Include="..\IsshinAsshina.Infrastructure\IsshinAsshina.Infrastructure.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Views\" />
-  </ItemGroup>
-
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

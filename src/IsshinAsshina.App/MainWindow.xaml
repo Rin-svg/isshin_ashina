@@ -21,6 +21,8 @@
           <Polygon Points="14,0 28,7 14,14 0,7" Fill="{StaticResource AccentPrimaryBrush}"
                              VerticalAlignment="Center" Margin="0,0,10,0"/>
           <TextBlock Text="IsshinAsshina" FontSize="18" FontWeight="Bold"/>
+          <RadioButton Style="{StaticResource NavItem}" GroupName="Nav"
+             Tag="PlanBus" Content="Plan du bus" Checked="OnNavChecked"/>
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Top">
