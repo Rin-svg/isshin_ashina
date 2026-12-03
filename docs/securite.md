@@ -21,7 +21,7 @@
 - `OllamaAgencyAssistant` utilise exclusivement `http://127.0.0.1:11434`, désactive les redirections, limite la question à 1 000 caractères, le prompt à 8 Kio, la réponse à 16 Kio, les demandes à une toutes les trois secondes et le délai à 12 secondes.
 - Le premier compte est créé par un écran de configuration explicite, uniquement lorsque la base ne contient aucun utilisateur. Aucun identifiant ou mot de passe par défaut n'est distribué.
 - `UserSessionService` conserve la session en mémoire uniquement et l'expire après 20 minutes sans activité de fenêtre ou après 8 heures au maximum ; fermer la session supprime immédiatement son état.
-- Aucune identité ni aucun mot de passe ne sont inclus dans les données d'exemple.
+- Les données de démonstration utilisent un libellé générique (« Passager démonstration ») ; aucune identité réelle, aucun compte ni mot de passe ne sont inclus.
 - Les dépendances EF Core/SQLite sont contrôlées contre les avis NuGet et ne doivent pas désactiver les avertissements de vulnérabilité.
 
 ## Travaux de sécurité restant à terminer

@@ -116,6 +116,9 @@ public partial class MainWindow : Window
     private async void OnSetBusOutOfService(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).SetSelectedBusStatusAsync(BusStatus.OutOfService);
 
+    private async void OnSetBusMaintenanceDue(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).SetSelectedBusMaintenanceDueAsync();
+
     private async void OnReserveSeat(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ReserveSelectedSeatAsync();
 
