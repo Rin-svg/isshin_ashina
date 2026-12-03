@@ -46,6 +46,11 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("IntegrityMac")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("OccurredAtUtc")
                         .HasColumnType("TEXT");
 

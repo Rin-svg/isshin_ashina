@@ -126,6 +126,7 @@ public sealed class IsshinDbContext(
             entity.Property(entry => entry.EntityId).HasMaxLength(100).IsRequired();
             entity.Property(entry => entry.PreviousHash).HasMaxLength(64).IsRequired();
             entity.Property(entry => entry.EntryHash).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.IntegrityMac).HasMaxLength(64).IsRequired();
             entity.HasIndex(entry => entry.PreviousHash).IsUnique();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_AuditLog_HashLengths",

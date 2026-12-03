@@ -8,7 +8,8 @@ namespace IsshinAsshina.Infrastructure.Security;
 public sealed class AuditTrailService(
     IsshinDbContext context,
     IUserSessionService sessionService,
-    TimeProvider timeProvider) : IAuditTrail
+    TimeProvider timeProvider,
+    IAuditIntegrityKey integrityKey) : IAuditTrail
 {
     public async Task AppendAsync(
         string action,
@@ -36,6 +37,7 @@ public sealed class AuditTrailService(
             entityType,
             entityId,
             previousHash);
+        entry.SetIntegrityMac(integrityKey.CreateMac(entry.EntryHash));
         context.AuditLogEntries.Add(entry);
         await context.SaveChangesAsync(cancellationToken);
     }
@@ -51,7 +53,8 @@ public sealed class AuditTrailService(
         foreach (var entry in entries)
         {
             if (!string.Equals(entry.PreviousHash, expectedPreviousHash, StringComparison.Ordinal)
-                || !entry.HasValidHash())
+                || !entry.HasValidHash()
+                || !integrityKey.VerifyMac(entry.EntryHash, entry.IntegrityMac))
             {
                 return false;
             }

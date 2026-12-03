@@ -4,7 +4,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
-> **État actuel :** le socle SQLite, l'authentification avec rôles, la gestion de flotte et d'horaires, les réservations avec contrainte anti-doublon, le tableau de bord et l'assistant Ollama local sont présents. Le billet est un PDF d'une page de 200 × 82 mm; son QR porte une signature HMAC dont la clé est protégée par DPAPI sur Windows, et le contrôle peut valider l'embarquement. Les tests de réservation concurrente couvrent deux contextes SQLite locaux. Le tableau de bord signale les départs sous-remplis, la maintenance à venir et les écarts de revenus; la fidélité attribue des points et applique des remises; l'administrateur peut exporter un rapport HTML journalier ou hebdomadaire. Les connexions et le cycle de vie des réservations alimentent un audit chaîné. Les noms des passagers sont chiffrés par AES-GCM avec une clé protégée par DPAPI, et les anciens noms en clair sont chiffrés au démarrage. Les trajets prennent en charge les coordonnées GPS des arrêts et les liens d'itinéraire Google Maps; les offres de billets configurent catégorie et franchise bagage, instantanées sur la réservation. Une facture PDF peut maintenant être envoyée par SMTP pour une réservation payée ou embarquée. La revue de sécurité finale, les tests de matériel, de restauration et d'installation sur machine vierge restent à faire : le projet n'est pas qualifié pour la production ni pour plusieurs postes simultanés.
+> **État actuel :** le socle SQLite, l'authentification avec rôles, la gestion de flotte et d'horaires, les réservations avec contrainte anti-doublon, le tableau de bord et l'assistant Ollama local sont présents. Le billet est un PDF d'une page de 200 × 82 mm; son QR porte une signature HMAC dont la clé est protégée par DPAPI sur Windows, et le contrôle peut valider l'embarquement. Les tests de réservation concurrente couvrent deux contextes SQLite locaux. Le tableau de bord signale les départs sous-remplis, la maintenance à venir et les écarts de revenus; la fidélité attribue des points et applique des remises; l'administrateur peut exporter un rapport HTML journalier ou hebdomadaire. Les connexions et le cycle de vie des réservations alimentent un audit chaîné dont les entrées sont authentifiées par HMAC avec une clé DPAPI; sa chaîne et ses signatures sont vérifiées au démarrage, et l'historique antérieur est authentifié après vérification de sa chaîne existante. Les noms des passagers sont chiffrés par AES-GCM avec une clé protégée par DPAPI, et les anciens noms en clair sont chiffrés au démarrage. Les trajets prennent en charge les coordonnées GPS des arrêts et les liens d'itinéraire Google Maps; les offres de billets configurent catégorie et franchise bagage, instantanées sur la réservation. Une facture PDF peut être générée et envoyée par SMTP pour une réservation payée ou embarquée. Le build Release passe sans avertissement et les 116 tests Core, Infrastructure et App réussissent. Le démarrage de la publication a réussi avec un dossier utilisateur isolé sur le poste de développement; ce test ne remplace pas l'installation sur une machine vierge. La revue de sécurité a relevé deux problèmes de sévérité moyenne — double validation concurrente d'un billet et exposition du tarif aux contrôleurs — corrigés et couverts par des tests; voir [`SECURITY-REVIEW.md`](SECURITY-REVIEW.md). L'authentification HMAC réduit le risque de réécriture de la base seule, mais ne détecte pas le rollback/suppression de l'historique et ne protège pas contre un attaquant ayant le même compte Windows; une ancre externe reste nécessaire pour ces scénarios. La recette SMTP réelle, l'installation sur machine vierge, la restauration de sauvegarde et les tests sur matériel réel restent à faire : le projet n'est pas qualifié pour la production ni pour plusieurs postes simultanés.
 >
 > **Jalon J1 — terminé pour M1 et M2 :** migrations, données d'exemple, services de flotte et d'horaires, première configuration administrateur, hachage PBKDF2-SHA512, verrouillage progressif, sessions avec expiration et politique centralisée des rôles sont implémentés et testés.
 
@@ -208,6 +208,8 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 - [x] Un caissier ne voit pas l'administration ; un contrôleur n'accède qu'à l'embarquement (et le service refuse même si on contourne l'UI).
 - [x] Toute l'interface métier est en français.
 
+**Vérifications automatisées ajoutées :** le contrôle du plan désactive les sièges occupés, limite la sélection et respecte la capacité configurée; les ViewModels exposent les capacités prévues pour les rôles administrateur, caissier et contrôleur. Le clic dans la vue 3D, l'affichage effectif selon le rôle, la fluidité et l'accessibilité restent à vérifier manuellement.
+
 ---
 
 ### J4 — Dashboard et IA locale
@@ -243,8 +245,8 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 
 ✅ **Critères de validation**
 - [x] Fidélité, alertes opérationnelles du tableau de bord et rapports HTML administrateur sont utilisables et testés.
-- [ ] Checklist sécurité cochée (voir §5.4).
-- [ ] Aucune alerte non justifiée des analyseurs `dotnet build`.
+- [ ] Audit de sécurité exhaustif terminé et checklist cochée (voir §5.4). Les deux constats de la revue ciblée ont été corrigés; la validation exhaustive des entrées et la protection contre la réécriture complète de la base restent à traiter.
+- [x] Build Release vérifié avec `-warnaserror` : aucune alerte ni erreur.
 
 ---
 
@@ -261,9 +263,15 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 
 ✅ **Critères de validation**
 - [ ] Installation « depuis zéro » testée sur une machine vierge en suivant uniquement le README.
-- [x] Tous les tests automatisés disponibles sont verts ; aucun TODO ou NotImplementedException repéré dans le code source.
-- [ ] Les écrans de démonstration isolés ne sont pas une fonctionnalité de vente simulée ; la base neuve contient explicitement des données synthétiques documentées.
+- [x] Tous les tests automatisés disponibles sont verts (116 tests); cela ne constitue pas encore une exécution CI indépendante.
+- [x] Première ouverture de la publication vérifiée avec `--data-directory` vers un dossier isolé sur le poste de développement; la base et la clé du profil normal sont restées inchangées.
+- [x] Aucun TODO ou `NotImplementedException` repéré dans le code source; la base neuve contient explicitement des données synthétiques documentées.
+- [ ] Recette croisée et essais sur l'imprimante et le lecteur QR cibles terminés.
+- [ ] Restauration d'une sauvegarde vérifiée sur l'environnement prévu.
 - [x] Version `v1.0.0` publiée sur GitHub (Releases).
+- [ ] Les écrans de démonstration isolés ne constituent pas une vente simulée; les données de démonstration sont documentées.
+
+**État de préparation :** une publication candidate `win-x64` framework-dependent a été produite localement avec `dotnet publish`. Elle requiert le runtime .NET correspondant et n'a pas encore été installée sur une machine vierge; ce n'est ni un installateur ni une release qualifiée.
 
 ---
 
@@ -283,7 +291,7 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 - [x] Génération PDF, envoi SMTP sécurisé et interface opérateur réservés aux ventes payées/embarquées.
 - [x] Tests du PDF et du service d'envoi avec transport SMTP factice.
 - [x] Documentation de configuration SMTP et des limites de la facture.
-- [ ] Recette avec comptes SMTP de test, vérification de délivrabilité et scénario d'échec/reprise.
+- [ ] Recette sur un serveur SMTP de test avec configuration et destinataire dédiés, délivrabilité vérifiée et scénarios d'échec/reprise. Aucun compte de test n'est configuré dans l'environnement de développement; le transport réel n'a donc pas été essayé.
 
 ---
 

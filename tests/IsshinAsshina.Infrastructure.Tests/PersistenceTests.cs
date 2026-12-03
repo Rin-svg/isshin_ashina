@@ -42,7 +42,8 @@ public sealed class PersistenceTests
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var context = CreateContext(connection);
-        var initializer = new DatabaseInitializer(context);
+        using var integrityKey = new TestAuditIntegrityKey();
+        var initializer = new DatabaseInitializer(context, integrityKey);
 
         await initializer.InitializeAsync();
         await initializer.InitializeAsync();

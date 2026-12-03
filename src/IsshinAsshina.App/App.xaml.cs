@@ -35,12 +35,10 @@ public partial class App : Application
 
         try
         {
+            var dataDirectory = ApplicationDataDirectory.Resolve(e.Args);
             _host = Host.CreateDefaultBuilder()
                 .ConfigureServices((_, services) =>
                 {
-                    var dataDirectory = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "IsshinAsshina");
                     Directory.CreateDirectory(dataDirectory);
                     var databasePath = Path.Combine(dataDirectory, "IsshinAsshina.db");
 
@@ -51,6 +49,8 @@ public partial class App : Application
                     }.ToString();
                     services.AddSingleton<IPassengerDataProtector>(_ =>
                         new DpapiPassengerDataProtector(Path.Combine(dataDirectory, "passenger-data-key.bin")));
+                    services.AddSingleton<IAuditIntegrityKey>(_ =>
+                        new DpapiAuditIntegrityKey(Path.Combine(dataDirectory, "audit-integrity-key.bin")));
                     services.AddDbContext<IsshinDbContext>(options => options.UseSqlite(connectionString));
                     services.AddSingleton(TimeProvider.System);
                     services.AddSingleton<IUserSessionService, UserSessionService>();
@@ -111,7 +111,9 @@ public partial class App : Application
         {
             _logger?.LogCritical(exception, "L'application n'a pas pu démarrer.");
             MessageBox.Show(
-                "Isshin Asshina n'a pas pu démarrer. Vérifiez les permissions du dossier de données. Si le problème persiste, contactez l'administrateur.",
+                exception is AuditIntegrityException
+                    ? "L'intégrité du journal d'audit n'a pas pu être vérifiée. Le démarrage est bloqué pour protéger les données. Contactez l'administrateur."
+                    : "Isshin Asshina n'a pas pu démarrer. Vérifiez les permissions du dossier de données. Si le problème persiste, contactez l'administrateur.",
                 "Erreur de démarrage",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);

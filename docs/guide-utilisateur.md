@@ -31,8 +31,10 @@ Sur une base neuve, l'application ajoute des données de démonstration. Elles s
 3. Sélectionner un siège libre sur le plan, puis choisir « Réserver le siège ».
 4. Sélectionner la réservation et choisir « Marquer payé » après encaissement.
 5. Choisir « Générer le billet PDF ». Le PDF est au format horizontal **200 × 82 mm**, et non sur une page A4.
+6. Pour une réservation payée ou embarquée, saisir l'adresse du client dans « Envoyer la facture par courriel » et lancer l'envoi. La configuration SMTP doit être fournie par l'administrateur de l'installation ; un message confirme l'envoi ou signale l'échec.
 
 Le tarif et la classe sont enregistrés comme instantané de vente. La remise de fidélité est calculée lors de la réservation.
+Les factures sont en A4 et les informations légales doivent être complétées par l'agence. Voir [la configuration SMTP et les limites](factures-courriel.md).
 
 ## Contrôler l'embarquement
 

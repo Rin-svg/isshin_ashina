@@ -10,11 +10,13 @@ public sealed record ReservationListItem(
     string TravelClassName = "Non renseignée",
     decimal FareAmount = 0,
     TicketCategory TicketCategory = TicketCategory.Standard,
-    int IncludedBaggageKg = 0)
+    int IncludedBaggageKg = 0,
+    bool CanViewFare = true)
 {
     public string DisplayName =>
         $"{SeatNumber} — {PassengerName} — {GetCategoryDisplayName(TicketCategory)} / {TravelClassName} "
-        + $"({IncludedBaggageKg} kg) — {FareAmount:N0} FCFA — {GetStatusDisplayName(Status)}";
+        + $"({IncludedBaggageKg} kg){(CanViewFare ? $" — {FareAmount:N0} FCFA" : string.Empty)} "
+        + $"— {GetStatusDisplayName(Status)}";
 
     private static string GetCategoryDisplayName(TicketCategory category) => category switch
     {

@@ -86,6 +86,7 @@ public sealed class ReservationService : IReservationService
     {
         RequireRole(UserRole.Administrator, UserRole.Cashier, UserRole.Controller);
         await GetDepartureAsync(departureId, cancellationToken);
+        var canViewFare = !_authorizationService.IsInRole(UserRole.Controller);
 
         return await _context.Reservations
             .AsNoTracking()
@@ -99,9 +100,10 @@ public sealed class ReservationService : IReservationService
                 reservation.Status,
                 reservation.CreatedAt,
                 reservation.TravelClassName,
-                reservation.FareAmount,
+                canViewFare ? reservation.FareAmount : 0m,
                 reservation.TicketCategory,
-                reservation.IncludedBaggageKg))
+                reservation.IncludedBaggageKg,
+                canViewFare))
             .ToListAsync(cancellationToken);
     }
 
@@ -365,13 +367,67 @@ public sealed class ReservationService : IReservationService
                 cancellationToken);
         }
 
-        reservation.MarkBoarded();
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        int updatedRows;
+        try
+        {
+            updatedRows = await _context.Reservations
+                .Where(candidate =>
+                    candidate.Id == reservation.Id
+                    && candidate.Status == ReservationStatus.Paid)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(
+                        candidate => candidate.Status,
+                        ReservationStatus.Boarded),
+                    cancellationToken);
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode is 5 or 6)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return await ResolveConcurrentBoardingAsync(reservation.Id, cancellationToken);
+        }
+
+        if (updatedRows != 1)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return await ResolveConcurrentBoardingAsync(reservation.Id, cancellationToken);
+        }
+
+        _context.Entry(reservation).State = EntityState.Detached;
         await _auditTrail.AppendAsync(
             "ticket.boarding.succeeded",
             "Reservation",
             reservation.Id.ToString("N"),
             cancellationToken: cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return "Billet valide. Embarquement confirmé.";
+    }
+
+    private async Task<string> ResolveConcurrentBoardingAsync(
+        Guid reservationId,
+        CancellationToken cancellationToken)
+    {
+        var status = await _context.Reservations
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == reservationId)
+            .Select(candidate => (ReservationStatus?)candidate.Status)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (status == ReservationStatus.Boarded)
+        {
+            return await RejectTicketAsync(
+                reservationId.ToString("N"),
+                "Billet déjà utilisé : ce passager a déjà été embarqué.",
+                cancellationToken,
+                "ticket.boarding.duplicate");
+        }
+
+        return await RejectTicketAsync(
+            reservationId.ToString("N"),
+            status is null or ReservationStatus.Cancelled
+                ? "Billet refusé : la réservation n'est pas payée ou a été annulée."
+                : "La validation est en cours. Réessayez dans quelques secondes.",
+            cancellationToken);
     }
 
     private async Task<string> RejectTicketAsync(
