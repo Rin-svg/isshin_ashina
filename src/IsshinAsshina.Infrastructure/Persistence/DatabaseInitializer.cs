@@ -1,5 +1,6 @@
 using IsshinAsshina.Core.Domain;
 using Microsoft.EntityFrameworkCore;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure.Persistence;
 
@@ -36,6 +37,9 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
         await context.Database.MigrateAsync(cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var isUnconfiguredDemoDatabase =
+            !await context.Users.AnyAsync(cancellationToken)
+            && !await context.Reservations.AnyAsync(cancellationToken);
 
         if (!await context.Buses.AnyAsync(cancellationToken))
         {
@@ -77,6 +81,77 @@ public sealed class DatabaseInitializer(IsshinDbContext context)
             await context.SaveChangesAsync(cancellationToken);
         }
 
+        if (isUnconfiguredDemoDatabase)
+        {
+            await SeedHistoricalDashboardDataAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task SeedHistoricalDashboardDataAsync(CancellationToken cancellationToken)
+    {
+        var buses = await context.Buses.OrderBy(bus => bus.Registration).ToListAsync(cancellationToken);
+        var routes = await context.Routes
+            .OrderBy(route => route.Origin)
+            .ThenBy(route => route.Destination)
+            .ToListAsync(cancellationToken);
+        var travelClasses = await context.TravelClasses.OrderBy(travelClass => travelClass.Name)
+            .ToListAsync(cancellationToken);
+        if (buses.Count == 0 || routes.Count == 0 || travelClasses.Count == 0)
+        {
+            return;
+        }
+
+        var today = DateTimeOffset.UtcNow.Date;
+        var historicalDataExists = await context.Departures
+            .FromSqlInterpolated($"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" < {today}")
+            .AsNoTracking()
+            .AnyAsync(cancellationToken);
+        if (historicalDataExists)
+        {
+            return;
+        }
+
+        var sampleDepartures = new List<(Departure Departure, int DayIndex)>();
+        for (var dayIndex = 90; dayIndex >= 1; dayIndex--)
+        {
+            var busIndex = dayIndex % buses.Count;
+            var route = routes[dayIndex % routes.Count];
+            var departureAt = new DateTimeOffset(today.AddDays(-dayIndex).AddHours(12 + busIndex), TimeSpan.Zero);
+            var departure = new Departure(
+                route.Id,
+                buses[busIndex].Id,
+                departureAt,
+                departureAt.AddMinutes(route.DurationMinutes));
+            sampleDepartures.Add((departure, dayIndex));
+            context.Departures.Add(departure);
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        foreach (var (departure, dayIndex) in sampleDepartures)
+        {
+            for (var ticketIndex = 0; ticketIndex < 3; ticketIndex++)
+            {
+                var travelClass = travelClasses[(dayIndex + ticketIndex) % travelClasses.Count];
+                var reservation = new ReservationEntity(
+                    departure.Id,
+                    $"A{ticketIndex + 1:D2}",
+                    "Passager démonstration",
+                    departure.DepartureAt.AddDays(-2),
+                    travelClass.Name,
+                    travelClass.BaseFare);
+                reservation.MarkPaid(departure.DepartureAt.AddHours(-2));
+                if (ticketIndex == 2)
+                {
+                    reservation.Cancel();
+                }
+
+                context.Reservations.Add(reservation);
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
     }
 }
