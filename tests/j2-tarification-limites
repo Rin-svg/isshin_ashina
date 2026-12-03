@@ -1,0 +1,12 @@
+using Xunit;
+
+public class ServiceTarificationTests
+{
+    [Fact]
+    public void Prix_ne_peut_pas_etre_negatif()
+    {
+        var service = new ServiceTarification();
+
+        Assert.Throws<ArgumentException>(() => service.Calculer(-5));
+    }
+}
