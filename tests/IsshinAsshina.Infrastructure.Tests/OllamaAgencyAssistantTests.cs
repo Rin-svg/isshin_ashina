@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure;
@@ -24,8 +25,12 @@ public sealed class OllamaAgencyAssistantTests
         Assert.True(result.IsAvailable);
         Assert.Equal("Le taux d'occupation est de 25 %.", result.Message);
         Assert.Equal(new Uri("http://127.0.0.1:11434/api/generate"), handler.RequestUri);
-        Assert.Contains("25", handler.RequestBody);
-        Assert.DoesNotContain("Nom de passager", handler.RequestBody);
+        using var request = JsonDocument.Parse(handler.RequestBody);
+        var prompt = request.RootElement.GetProperty("prompt").GetString();
+        Assert.Contains("25", prompt);
+        Assert.Contains("Taux d'occupation de ces départs : 25.0 %.", prompt);
+        Assert.Equal(0, request.RootElement.GetProperty("options").GetProperty("temperature").GetInt32());
+        Assert.DoesNotContain("Nom de passager", prompt);
     }
 
     [Fact]
@@ -59,6 +64,28 @@ public sealed class OllamaAgencyAssistantTests
     }
 
     [Fact]
+    public async Task IsAvailableAsync_RequiresTheConfiguredModelToBeInstalled()
+    {
+        using var assistant = new OllamaAgencyAssistant(
+            NullLogger<OllamaAgencyAssistant>.Instance,
+            TimeProvider.System,
+            new RecordingHandler());
+
+        Assert.True(await assistant.IsAvailableAsync());
+    }
+
+    [Fact]
+    public async Task IsAvailableAsync_ReportsUnavailableWhenTheConfiguredModelIsMissing()
+    {
+        using var assistant = new OllamaAgencyAssistant(
+            NullLogger<OllamaAgencyAssistant>.Instance,
+            TimeProvider.System,
+            new RecordingHandler(modelInstalled: false));
+
+        Assert.False(await assistant.IsAvailableAsync());
+    }
+
+    [Fact]
     public void Assistant_CanBeResolvedFromTheApplicationServiceProvider()
     {
         var services = new ServiceCollection();
@@ -81,7 +108,9 @@ public sealed class OllamaAgencyAssistantTests
         [],
         []);
 
-    private sealed class RecordingHandler(HttpStatusCode statusCode = HttpStatusCode.OK) : HttpMessageHandler
+    private sealed class RecordingHandler(
+        HttpStatusCode statusCode = HttpStatusCode.OK,
+        bool modelInstalled = true) : HttpMessageHandler
     {
         public Uri? RequestUri { get; private set; }
         public string RequestBody { get; private set; } = string.Empty;
@@ -99,7 +128,9 @@ public sealed class OllamaAgencyAssistantTests
             }
 
             var body = request.RequestUri?.AbsolutePath == "/api/tags"
-                ? "{}"
+                ? modelInstalled
+                    ? """{"models":[{"name":"llama3.2:1b"}]}"""
+                    : """{"models":[{"name":"qwen2.5:7b"}]}"""
                 : """{"response":"Le taux d'occupation est de 25 %."}""";
             return new HttpResponseMessage(statusCode)
             {

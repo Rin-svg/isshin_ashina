@@ -548,7 +548,7 @@ dotnet publish src/IsshinAsshina.App -c Release -r win-x64 --self-contained fals
 **IA locale (facultatif) :**
 
 ```bash
-ollama pull llama3.2:3b       # modèle léger recommandé pour l'assistant local
+ollama pull llama3.2:1b       # modèle léger recommandé pour l'assistant local
 ollama serve                  # écoute sur http://localhost:11434
 ```
 
