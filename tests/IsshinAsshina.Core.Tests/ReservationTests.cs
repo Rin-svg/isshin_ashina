@@ -1,4 +1,5 @@
 using IsshinAsshina.Core.Domain;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Core.Tests;
 
@@ -42,7 +43,7 @@ public sealed class ReservationTests
         Assert.Throws<InvalidOperationException>(reservation.Cancel);
     }
 
-    private static Reservation CreateReservation() => new(
+    private static ReservationEntity CreateReservation() => new(
         Guid.NewGuid(),
         " a01 ",
         " Voyageur ",

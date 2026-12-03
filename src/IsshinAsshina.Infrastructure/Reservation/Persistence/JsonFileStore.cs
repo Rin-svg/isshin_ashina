@@ -1,6 +1,6 @@
 using System;
 
-namespace IsshinAsshina.Infrastructure.Reservations.Persistence;
+namespace IsshinAsshina.Infrastructure.Reservation.Persistence;
 
 using System.Text.Json;
 

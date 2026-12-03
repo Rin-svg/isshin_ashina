@@ -2,6 +2,7 @@ using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure.Tests;
 
@@ -65,7 +66,7 @@ public sealed class PersistenceTests
         return (bus, route, departure);
     }
 
-    private static Reservation CreateReservation(Guid departureId) => new(
+    private static ReservationEntity CreateReservation(Guid departureId) => new(
         departureId,
         "A01",
         "Voyageur",

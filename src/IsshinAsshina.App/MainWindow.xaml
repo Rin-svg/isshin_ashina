@@ -195,7 +195,7 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="228" />
+            <ColumnDefinition x:Name="SidebarColumn" Width="0" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -219,7 +219,7 @@
                         </StackPanel>
                     </StackPanel>
                     <Border Background="#213B4B" CornerRadius="7" Padding="10,7" Margin="0,32,0,12">
-                        <TextBlock Text="ESPACE ADMINISTRATEUR" Foreground="#BBD0D6" FontSize="9"
+                        <TextBlock Text="AGENCE DE TRANSPORT" Foreground="#BBD0D6" FontSize="9"
                                    FontWeight="SemiBold" />
                     </Border>
                 </StackPanel>
@@ -237,7 +237,8 @@
                     </Button>
                     <Button Style="{StaticResource SecondaryButton}"
                             HorizontalAlignment="Stretch" Margin="0,0,0,7"
-                            Padding="12,0" Click="OnNavigateFleet">
+                            Padding="12,0" Click="OnNavigateFleet"
+                            Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="▰" FontSize="15" Margin="0,0,10,0" />
                             <TextBlock Text="Flotte &amp; horaires" FontSize="12" FontWeight="SemiBold" />
@@ -540,6 +541,52 @@
                                 </Grid>
                             </Border>
                         </UniformGrid>
+
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,20">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1*" />
+                                    <ColumnDefinition Width="20" />
+                                    <ColumnDefinition Width="1*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Classes de voyage" FontSize="16" FontWeight="Bold"
+                                               Foreground="{StaticResource InkBrush}" />
+                                    <TextBlock Text="Gérez les catégories et leurs tarifs de base"
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,4,0,16" />
+                                    <TextBlock Text="NOM DE LA CLASSE" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource InputBox}"
+                                             Text="{Binding TravelClassNameInput, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,12" />
+                                    <TextBlock Text="TARIF DE BASE (FCFA)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource InputBox}"
+                                             Text="{Binding TravelClassBaseFareInput, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,14" />
+                                    <WrapPanel>
+                                        <Button Content="Ajouter" Style="{StaticResource ActionButton}"
+                                                Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnAddTravelClass" />
+                                        <Button Content="Modifier la sélection" Style="{StaticResource SecondaryButton}"
+                                                Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnUpdateTravelClass" />
+                                        <Button Content="Supprimer" Style="{StaticResource SecondaryButton}"
+                                                Margin="0,0,0,8" IsEnabled="{Binding IsNotBusy}"
+                                                Click="OnDeleteTravelClass" />
+                                    </WrapPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Classes configurées" FontSize="14" FontWeight="Bold"
+                                               Foreground="{StaticResource InkBrush}" />
+                                    <TextBlock Text="Sélectionnez une classe pour modifier son nom ou son tarif."
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap" Margin="0,4,0,12" />
+                                    <ListBox ItemsSource="{Binding TravelClasses}"
+                                             SelectedItem="{Binding SelectedTravelClass}"
+                                             DisplayMemberPath="DisplayName" Height="190" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
                         <Grid Margin="0,0,0,20">
                             <Grid.ColumnDefinitions>

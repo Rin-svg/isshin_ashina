@@ -27,9 +27,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _routeOriginInput = string.Empty;
     private string _routeDestinationInput = string.Empty;
     private string _routeDurationInput = "120";
+    private string _travelClassNameInput = string.Empty;
+    private string _travelClassBaseFareInput = "5000";
     private string _departureAtInput = string.Empty;
     private BusListItem? _selectedBus;
     private RouteListItem? _selectedRoute;
+    private TravelClassListItem? _selectedTravelClass;
     private DepartureListItem? _selectedSaleDeparture;
     private ReservationListItem? _selectedReservation;
     private string _passengerNameInput = string.Empty;
@@ -61,6 +64,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool CanManageFleet => _session?.Role == UserRole.Administrator;
     public bool CanManageReservations => _session?.Role is UserRole.Administrator or UserRole.Cashier or UserRole.Controller;
     public ObservableCollection<BusListItem> Buses { get; } = [];
+    public ObservableCollection<TravelClassListItem> TravelClasses { get; } = [];
     public ObservableCollection<RouteListItem> Routes { get; } = [];
     public ObservableCollection<DepartureListItem> Departures { get; } = [];
     public ObservableCollection<DepartureListItem> SaleDepartures { get; } = [];
@@ -77,6 +81,19 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _selectedRoute;
         set => SetProperty(ref _selectedRoute, value);
+    }
+
+    public TravelClassListItem? SelectedTravelClass
+    {
+        get => _selectedTravelClass;
+        set
+        {
+            if (SetProperty(ref _selectedTravelClass, value) && value is not null)
+            {
+                TravelClassNameInput = value.Name;
+                TravelClassBaseFareInput = value.BaseFare.ToString(CultureInfo.CurrentCulture);
+            }
+        }
     }
 
     public DepartureListItem? SelectedSaleDeparture
@@ -163,6 +180,18 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _routeDurationInput;
         set => SetProperty(ref _routeDurationInput, value);
+    }
+
+    public string TravelClassNameInput
+    {
+        get => _travelClassNameInput;
+        set => SetProperty(ref _travelClassNameInput, value);
+    }
+
+    public string TravelClassBaseFareInput
+    {
+        get => _travelClassBaseFareInput;
+        set => SetProperty(ref _travelClassBaseFareInput, value);
     }
 
     public string DepartureAtInput
@@ -330,6 +359,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CurrentUserDisplay));
         StatusMessage = "Session fermée.";
         Buses.Clear();
+        TravelClasses.Clear();
         Routes.Clear();
         Departures.Clear();
         SaleDepartures.Clear();
@@ -390,6 +420,64 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             RouteOriginInput = string.Empty;
             RouteDestinationInput = string.Empty;
             StatusMessage = "Trajet ajouté.";
+        }, cancellationToken);
+    }
+
+    public async Task AddTravelClassAsync(CancellationToken cancellationToken = default)
+    {
+        if (!TryParseTravelClassFare(out var baseFare))
+        {
+            StatusMessage = "Le tarif doit être un nombre positif ou nul.";
+            return;
+        }
+
+        await RunTravelClassActionAsync(async service =>
+        {
+            await service.AddTravelClassAsync(TravelClassNameInput, baseFare, cancellationToken);
+            ClearTravelClassEditor();
+            StatusMessage = "Classe de voyage ajoutée.";
+        }, cancellationToken);
+    }
+
+    public async Task UpdateSelectedTravelClassAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedTravelClass is not { } travelClass)
+        {
+            StatusMessage = "Sélectionnez une classe de voyage à modifier.";
+            return;
+        }
+
+        if (!TryParseTravelClassFare(out var baseFare))
+        {
+            StatusMessage = "Le tarif doit être un nombre positif ou nul.";
+            return;
+        }
+
+        await RunTravelClassActionAsync(async service =>
+        {
+            await service.UpdateTravelClassAsync(
+                travelClass.Id,
+                TravelClassNameInput,
+                baseFare,
+                cancellationToken);
+            ClearTravelClassEditor();
+            StatusMessage = "Classe de voyage mise à jour.";
+        }, cancellationToken);
+    }
+
+    public async Task DeleteSelectedTravelClassAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedTravelClass is not { } travelClass)
+        {
+            StatusMessage = "Sélectionnez une classe de voyage à supprimer.";
+            return;
+        }
+
+        await RunTravelClassActionAsync(async service =>
+        {
+            await service.DeleteTravelClassAsync(travelClass.Id, cancellationToken);
+            ClearTravelClassEditor();
+            StatusMessage = "Classe de voyage supprimée.";
         }, cancellationToken);
     }
 
@@ -699,6 +787,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         ReplaceItems(Buses, await service.GetBusesAsync(cancellationToken));
         ReplaceItems(Routes, await service.GetRoutesAsync(cancellationToken));
         ReplaceItems(Departures, await service.GetDeparturesAsync(cancellationToken));
+        using var classScope = _scopeFactory.CreateScope();
+        var classService = classScope.ServiceProvider.GetRequiredService<ITravelClassManagementService>();
+        ReplaceItems(TravelClasses, await classService.GetTravelClassesAsync(cancellationToken));
     }
 
     private async Task RunFleetActionAsync(
@@ -709,7 +800,6 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             return;
         }
-
         IsBusy = true;
         try
         {
@@ -740,6 +830,61 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             IsBusy = false;
         }
+    }
+
+    private async Task RunTravelClassActionAsync(
+        Func<ITravelClassManagementService, Task> action,
+        CancellationToken cancellationToken)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<ITravelClassManagementService>();
+            await action(service);
+            ReplaceItems(TravelClasses, await service.GetTravelClassesAsync(cancellationToken));
+        }
+        catch (ArgumentException)
+        {
+            StatusMessage = "Vérifiez le nom (1 à 40 caractères) et le tarif de la classe.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session ne permet pas cette opération. Connectez-vous avec un compte administrateur.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Une opération de gestion des classes de voyage a échoué.");
+            StatusMessage = "L'opération a échoué. Vérifiez les données et réessayez.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool TryParseTravelClassFare(out decimal baseFare) =>
+        decimal.TryParse(
+            TravelClassBaseFareInput,
+            NumberStyles.AllowDecimalPoint,
+            CultureInfo.CurrentCulture,
+            out baseFare);
+
+    private void ClearTravelClassEditor()
+    {
+        SelectedTravelClass = null;
+        TravelClassNameInput = string.Empty;
+        TravelClassBaseFareInput = "5000";
     }
 
     private static void ReplaceItems<T>(ObservableCollection<T> collection, IEnumerable<T> items)

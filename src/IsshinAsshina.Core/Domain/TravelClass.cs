@@ -8,6 +8,16 @@ public sealed class TravelClass
 
     public TravelClass(string name, decimal baseFare)
     {
+        Id = Guid.NewGuid();
+        Update(name, baseFare);
+    }
+
+    public Guid Id { get; private set; }
+    public string Name { get; private set; } = string.Empty;
+    public decimal BaseFare { get; private set; }
+
+    public void Update(string name, decimal baseFare)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var normalizedName = name.Trim();
         if (normalizedName.Length > 40)
@@ -20,12 +30,7 @@ public sealed class TravelClass
             throw new ArgumentOutOfRangeException(nameof(baseFare), "Le tarif de base ne peut pas être négatif.");
         }
 
-        Id = Guid.NewGuid();
         Name = normalizedName;
         BaseFare = decimal.Round(baseFare, 2, MidpointRounding.AwayFromZero);
     }
-
-    public Guid Id { get; private set; }
-    public string Name { get; private set; } = string.Empty;
-    public decimal BaseFare { get; private set; }
 }

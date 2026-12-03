@@ -49,6 +49,7 @@ public partial class App : Application
                     services.AddScoped<IUserPasswordHasher, Pbkdf2PasswordHasher>();
                     services.AddScoped<IAuthorizationService, AuthorizationService>();
                     services.AddScoped<IFleetManagementService, FleetManagementService>();
+                    services.AddScoped<ITravelClassManagementService, TravelClassManagementService>();
                     services.AddScoped<IReservationService, ReservationService>();
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
                     services.AddSingleton<ITarificationService, TarificationService>();
