@@ -995,16 +995,20 @@
                                     <WrapPanel>
                                         <Button Content="Marquer payé" Style="{StaticResource SecondaryButton}"
                                                 Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
+                                                Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnMarkReservationPaid" />
                                         <Button Content="Annuler" Style="{StaticResource SecondaryButton}"
                                                 Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
+                                                Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnCancelReservation" />
                                         <Button Content="Embarquer" Style="{StaticResource ActionButton}"
                                                 Margin="0,0,0,8" IsEnabled="{Binding IsNotBusy}"
+                                                Visibility="{Binding CanBoardPassengers, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnMarkReservationBoarded" />
                                         <Button Content="Générer le billet PDF"
                                                 Style="{StaticResource ActionButton}"
                                                 Margin="8,0,0,8" IsEnabled="{Binding IsNotBusy}"
+                                                Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateTicketPdf" />
                                     </WrapPanel>
                                 </StackPanel>
