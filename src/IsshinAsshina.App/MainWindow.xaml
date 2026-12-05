@@ -796,7 +796,7 @@
                                               Height="42" Padding="10,7" BorderBrush="#334155"
                                               Margin="0,0,0,12" />
                                     <TextBlock Text="BAGAGES INCLUS (KG, 0 À 100)" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Style="{StaticResource InputBox}"
+                                    <TextBox Style="{StaticResource InputBox}"  MaxLength="3"
                                              Text="{Binding TravelClassBaggageInput, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="0,0,0,14" />
                                     <WrapPanel>
@@ -845,7 +845,7 @@
                                         </StackPanel>
                                         <StackPanel Width="100" Margin="0,0,12,8">
                                             <TextBlock Text="PLACES" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Style="{StaticResource InputBox}"
+                                            <TextBox Style="{StaticResource InputBox}" MaxLength="3"
                                                      Text="{Binding BusCapacityInput, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <Button Content="Ajouter un bus" Style="{StaticResource ActionButton}"
@@ -865,7 +865,7 @@
                                     <TextBlock Text="Prochaine maintenance (AAAA-MM-JJ, vide pour effacer)"
                                                Style="{StaticResource FieldLabel}" Margin="0,8,0,6" />
                                     <WrapPanel>
-                                        <TextBox Width="150" Style="{StaticResource InputBox}"
+                                        <TextBox Width="150" Style="{StaticResource InputBox}" MaxLength="10"
                                                  Text="{Binding BusMaintenanceDueInput, UpdateSourceTrigger=PropertyChanged}" />
                                         <Button Content="Enregistrer" Style="{StaticResource SecondaryButton}"
                                                 Margin="8,0,0,0" IsEnabled="{Binding IsNotBusy}"
@@ -893,7 +893,7 @@
                                         </StackPanel>
                                         <StackPanel Width="86" Margin="0,0,8,8">
                                             <TextBlock Text="MINUTES" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Style="{StaticResource InputBox}"
+                                            <TextBox Style="{StaticResource InputBox}" MaxLength="4"
                                                      Text="{Binding RouteDurationInput, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                     </WrapPanel>
@@ -963,7 +963,7 @@
                                     </StackPanel>
                                     <StackPanel Width="180" Margin="0,0,10,8">
                                         <TextBlock Text="DATE &amp; HEURE (AAAA-MM-JJ HH:mm)" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Style="{StaticResource InputBox}"
+                                        <TextBox Style="{StaticResource InputBox}" MaxLength="16"
                                                  Text="{Binding DepartureAtInput, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <Button Content="Planifier le départ" Style="{StaticResource ActionButton}"
