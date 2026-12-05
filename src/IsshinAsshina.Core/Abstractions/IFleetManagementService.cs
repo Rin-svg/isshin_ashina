@@ -35,6 +35,10 @@ public interface IFleetManagementService
         double? destinationLatitude = null,
         double? destinationLongitude = null);
 
+     Task DeleteRouteAsync(
+        Guid routeId,
+        CancellationToken cancellationToken = default);
+
     Task<Guid> ScheduleDepartureAsync(
         Guid routeId,
         Guid busId,

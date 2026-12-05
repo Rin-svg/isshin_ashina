@@ -152,6 +152,24 @@ public sealed class FleetManagementService : IFleetManagementService
         return route.Id;
     }
 
+        public async Task DeleteRouteAsync(
+        Guid routeId,
+        CancellationToken cancellationToken = default)
+    {
+        RequireAdministrator();
+        var route = await _context.Routes.SingleOrDefaultAsync(candidate => candidate.Id == routeId, cancellationToken)
+            ?? throw new KeyNotFoundException("Le trajet demandé n'existe pas.");
+        var hasDepartures = await _context.Departures
+            .AnyAsync(departure => departure.RouteId == routeId, cancellationToken);
+        if (hasDepartures)
+        {
+            throw new InvalidOperationException("Impossible de supprimer un trajet qui a des départs planifiés ou passés.");
+        }
+
+        _context.Routes.Remove(route);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<Guid> ScheduleDepartureAsync(
         Guid routeId,
         Guid busId,
