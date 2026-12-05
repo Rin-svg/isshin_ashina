@@ -36,6 +36,32 @@ public sealed class Route
         DestinationLatitude = destinationLatitude;
         DestinationLongitude = destinationLongitude;
     }
+        public void Update(
+        string origin,
+        string destination,
+        int durationMinutes,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null)
+    {
+        // On passe par le constructeur pour appliquer exactement les mêmes validations.
+        var validated = new Route(
+            origin,
+            destination,
+            durationMinutes,
+            originLatitude,
+            originLongitude,
+            destinationLatitude,
+            destinationLongitude);
+        Origin = validated.Origin;
+        Destination = validated.Destination;
+        DurationMinutes = validated.DurationMinutes;
+        OriginLatitude = validated.OriginLatitude;
+        OriginLongitude = validated.OriginLongitude;
+        DestinationLatitude = validated.DestinationLatitude;
+        DestinationLongitude = validated.DestinationLongitude;
+    }
 
     public Guid Id { get; private set; }
     public string Origin { get; private set; } = string.Empty;

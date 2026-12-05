@@ -151,6 +151,37 @@ public sealed class FleetManagementService : IFleetManagementService
         await _context.SaveChangesAsync(cancellationToken);
         return route.Id;
     }
+        public async Task UpdateRouteAsync(
+        Guid routeId,
+        string origin,
+        string destination,
+        int durationMinutes,
+        CancellationToken cancellationToken = default,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null)
+    {
+        RequireAdministrator();
+        var route = await _context.Routes.SingleOrDefaultAsync(candidate => candidate.Id == routeId, cancellationToken)
+            ?? throw new KeyNotFoundException("Le trajet demandé n'existe pas.");
+        var hasDepartures = await _context.Departures
+            .AnyAsync(departure => departure.RouteId == routeId, cancellationToken);
+        if (hasDepartures)
+        {
+            throw new InvalidOperationException("Impossible de modifier un trajet qui a des départs planifiés ou passés.");
+        }
+
+        route.Update(
+            origin,
+            destination,
+            durationMinutes,
+            originLatitude,
+            originLongitude,
+            destinationLatitude,
+            destinationLongitude);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
 
     public async Task<Guid> ScheduleDepartureAsync(
         Guid routeId,
