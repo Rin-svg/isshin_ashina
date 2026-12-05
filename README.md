@@ -272,7 +272,7 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 - [ ] Recette croisée et essais sur l'imprimante et le lecteur QR cibles terminés.
 - [ ] Restauration d'une sauvegarde vérifiée sur l'environnement prévu.
 - [x] Version `v1.0.0` publiée sur GitHub (Releases).
-- [ ] Les écrans de démonstration isolés ne constituent pas une vente simulée; les données de démonstration sont documentées.
+- [x] Les écrans de démonstration isolés ont été retirés; les données de démonstration de la base sont documentées.
 
 **État de préparation :** une publication candidate `win-x64` framework-dependent a été produite localement avec `dotnet publish`. Elle requiert le runtime .NET correspondant et n'a pas encore été installée sur une machine vierge; ce n'est ni un installateur ni une release qualifiée.
 
