@@ -17,7 +17,7 @@ public sealed class FleetManagementServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.AddBusAsync("AA-100-AA", 40));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => fixture.Service.SetBusMaintenanceDueAsync(Guid.NewGuid(), DateTimeOffset.UtcNow));
-                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.DeleteRouteAsync(Guid.NewGuid()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.DeleteRouteAsync(Guid.NewGuid()));
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class FleetManagementServiceTests
         Assert.Equal(BusStatus.OutOfService, (await fixture.Context.Buses.SingleAsync()).Status);
     }
 
-        [Fact]
+    [Fact]
     public async Task DeleteRouteAsync_RemovesRouteWithoutDepartures()
     {
         await using var fixture = await CreateFixtureAsync();

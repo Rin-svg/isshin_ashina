@@ -152,7 +152,7 @@ public sealed class FleetManagementService : IFleetManagementService
         return route.Id;
     }
 
-        public async Task DeleteRouteAsync(
+    public async Task DeleteRouteAsync(
         Guid routeId,
         CancellationToken cancellationToken = default)
     {
