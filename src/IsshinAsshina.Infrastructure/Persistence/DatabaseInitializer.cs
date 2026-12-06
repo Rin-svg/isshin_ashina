@@ -49,6 +49,7 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
             await context.Database.EnsureCreatedAsync(cancellationToken);
         }
 
+        await EnsureRefundTableAsync(cancellationToken);
         await InitializeAuditIntegrityAsync(cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -125,6 +126,42 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         }
 
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task EnsureRefundTableAsync(CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS `ReservationRefunds` (
+                    `ReservationId` char(36) NOT NULL,
+                    `Amount` decimal(12,2) NOT NULL,
+                    `ProcessedAtUtc` datetime(6) NOT NULL,
+                    CONSTRAINT `PK_ReservationRefunds` PRIMARY KEY (`ReservationId`),
+                    CONSTRAINT `CK_ReservationRefund_Amount` CHECK (`Amount` > 0)
+                ) ENGINE=InnoDB;
+                """,
+                cancellationToken);
+            return;
+        }
+
+        if (context.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS "ReservationRefunds" (
+                    "ReservationId" TEXT NOT NULL CONSTRAINT "PK_ReservationRefunds" PRIMARY KEY,
+                    "Amount" TEXT NOT NULL,
+                    "ProcessedAtUtc" TEXT NOT NULL,
+                    CONSTRAINT "CK_ReservationRefund_Amount" CHECK ("Amount" > 0)
+                );
+                """,
+                cancellationToken);
+            return;
+        }
+
+        throw new InvalidOperationException("Le fournisseur de base de données ne prend pas en charge les remboursements.");
     }
 
     private async Task InitializeAuditIntegrityAsync(CancellationToken cancellationToken)

@@ -244,6 +244,15 @@ reservations.MapGet("/departures/{id:guid}", async (
     IReservationService service,
     CancellationToken ct) =>
     Results.Ok(await service.GetReservationsAsync(id, ct)));
+reservations.MapGet("/passenger-history", async (
+    string passengerName,
+    IReservationService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.SearchPassengerHistoryAsync(passengerName, ct)));
+reservations.MapGet("/departure-notifications", async (
+    IReservationService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.GetUpcomingDepartureNotificationsAsync(ct)));
 reservations.MapGet("/classes", async (IReservationService service, CancellationToken ct) =>
     Results.Ok(await service.GetTravelClassesForSaleAsync(ct)));
 reservations.MapPost("/", async (
@@ -279,6 +288,14 @@ reservations.MapPut("/{id:guid}/cancel", async (
     CancellationToken ct) =>
 {
     await service.CancelAsync(id, ct);
+    return Results.NoContent();
+});
+reservations.MapPut("/{id:guid}/refund", async (
+    Guid id,
+    IReservationService service,
+    CancellationToken ct) =>
+{
+    await service.RefundAsync(id, ct);
     return Results.NoContent();
 });
 reservations.MapPut("/{id:guid}/boarded", async (

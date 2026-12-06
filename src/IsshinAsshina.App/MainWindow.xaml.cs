@@ -158,6 +158,29 @@ public partial class MainWindow : Window
     private async void OnCancelReservation(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).CancelSelectedReservationAsync();
 
+    private async void OnRefundReservation(object sender, RoutedEventArgs e)
+    {
+        var viewModel = (MainWindowViewModel)DataContext;
+        if (viewModel.SelectedReservation is not { } reservation)
+        {
+            return;
+        }
+
+        var confirmation = MessageBox.Show(
+            $"Confirmer le remboursement intégral de {reservation.FareAmount:N0} FCFA ? "
+            + "Le billet sera annulé et son siège libéré.",
+            "Confirmer le remboursement",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation == MessageBoxResult.Yes)
+        {
+            await viewModel.RefundSelectedReservationAsync();
+        }
+    }
+
+    private async void OnSearchPassengerHistory(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).SearchPassengerHistoryAsync();
+
     private async void OnValidateAndBoardTicket(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ValidateAndBoardTicketAsync();
 
@@ -218,6 +241,12 @@ public partial class MainWindow : Window
 
     private async void OnGenerateWeeklyReport(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).GenerateAgencyReportAsync(7);
+
+    private async void OnGenerateDailySalesCsvReport(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).GenerateSalesCsvReportAsync(1);
+
+    private async void OnGenerateWeeklySalesCsvReport(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).GenerateSalesCsvReportAsync(7);
 
     private void ScrollToSection(FrameworkElement section)
     {

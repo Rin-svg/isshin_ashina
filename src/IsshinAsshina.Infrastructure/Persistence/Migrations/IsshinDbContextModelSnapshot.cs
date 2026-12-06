@@ -17,61 +17,6 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
-            modelBuilder.Entity("IsshinAsshina.Infrastructure.Persistence.AuditLogEntry", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Action")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("ActorUserId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("EntityId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("EntityType")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("EntryHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("IntegrityMac")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTimeOffset>("OccurredAtUtc")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PreviousHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PreviousHash")
-                        .IsUnique();
-
-                    b.ToTable("AuditLogEntries", t =>
-                        {
-                            t.HasCheckConstraint(
-                                "CK_AuditLog_HashLengths",
-                                "\"EntryHash\" GLOB '[0-9A-F]*' AND length(\"EntryHash\") = 64 AND \"PreviousHash\" GLOB '[0-9A-F]*' AND length(\"PreviousHash\") = 64");
-                        });
-                });
-
             modelBuilder.Entity("IsshinAsshina.Core.Domain.Bus", b =>
                 {
                     b.Property<Guid>("Id")
@@ -150,15 +95,14 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("FareAmount")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTimeOffset?>("PaidAtUtc")
-                        .HasColumnType("TEXT");
-
                     b.Property<int>("IncludedBaggageKg")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTimeOffset?>("PaidAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PassengerName")
                         .IsRequired()
-                        .HasMaxLength(150)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SeatNumber")
@@ -188,17 +132,32 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("IsshinAsshina.Core.Domain.ReservationRefund", b =>
+                {
+                    b.Property<Guid>("ReservationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ProcessedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ReservationId");
+
+                    b.ToTable("ReservationRefunds", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReservationRefund_Amount", "\"Amount\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("IsshinAsshina.Core.Domain.Route", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
-
-                    b.Property<double?>("DestinationLatitude")
-                        .HasColumnType("REAL");
-
-                    b.Property<double?>("DestinationLongitude")
-                        .HasColumnType("REAL");
 
                     b.Property<string>("Destination")
                         .IsRequired()
@@ -206,20 +165,26 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<double?>("DestinationLatitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("DestinationLongitude")
+                        .HasColumnType("REAL");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("INTEGER");
-
-                    b.Property<double?>("OriginLatitude")
-                        .HasColumnType("REAL");
-
-                    b.Property<double?>("OriginLongitude")
-                        .HasColumnType("REAL");
 
                     b.Property<string>("Origin")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
+
+                    b.Property<double?>("OriginLatitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("OriginLongitude")
+                        .HasColumnType("REAL");
 
                     b.HasKey("Id");
 
@@ -306,6 +271,59 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_User_FailedLoginCount", "\"FailedLoginCount\" BETWEEN 0 AND 11");
 
                             t.HasCheckConstraint("CK_User_Role", "\"Role\" BETWEEN 0 AND 2");
+                        });
+                });
+
+            modelBuilder.Entity("IsshinAsshina.Infrastructure.Persistence.AuditLogEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntryHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IntegrityMac")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PreviousHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PreviousHash")
+                        .IsUnique();
+
+                    b.ToTable("AuditLogEntries", t =>
+                        {
+                            t.HasCheckConstraint("CK_AuditLog_HashLengths", "\"EntryHash\" GLOB '[0-9A-F]*' AND length(\"EntryHash\") = 64 AND \"PreviousHash\" GLOB '[0-9A-F]*' AND length(\"PreviousHash\") = 64");
                         });
                 });
 

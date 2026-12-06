@@ -38,10 +38,20 @@ Le prix est le tarif de base de la classe, augmenté d'une majoration et diminu�
 - La remise s'applique automatiquement au tarif de base de la classe lors de la réservation suivante et le tarif final est conservé comme photographie sur la réservation.
 - Les profils sont consultables par les rôles administrateur et caissier. Le calcul actuel identifie un client par son nom saisi; aucun compte client durable n'est créé.
 
-## Billets et rapports
+## Remboursements
+
+- Seule une réservation payée, non embarquée et dont le départ est encore à venir peut être remboursée.
+- Le remboursement est intégral, égal au tarif encaissé ; aucun remboursement partiel ni frais de retenue n'est appliqué.
+- Le remboursement annule le billet, libère le siège et crée une écriture unique dans `ReservationRefunds`. L'action est journalisée dans l'audit.
+- Une réservation gratuite, déjà annulée, déjà embarquée ou déjà remboursée ne peut pas être remboursée.
+
+## Billets, rapports et notifications
 
 - Le billet PDF est une page horizontale de 200 × 82 mm, avec QR signé HMAC-SHA256. Un QR valide peut embarquer une réservation payée une seule fois.
 - L'administrateur peut créer un rapport HTML journalier ou hebdomadaire à partir des agrégats du tableau de bord. Les rapports sont enregistrés sous `%LOCALAPPDATA%\\IsshinAsshina\\Reports`.
+- L'administrateur peut également exporter un CSV journalier ou hebdomadaire des revenus par jour et des ventes par classe. Ces exports sont agrégés et n'incluent aucun nom de passager.
 - Le rapport exclut les données nominatives et échappe les textes affichés en HTML.
+- Les administrateurs, caissiers et contrôleurs peuvent consulter les notifications opérationnelles des départs prévus dans les prochaines 24 heures ; elles affichent uniquement le trajet, le bus et les nombres de réservations payées ou à régulariser.
+- La recherche d'historique passager est réservée aux administrateurs et caissiers, exige au moins deux caractères et renvoie au plus 100 voyages récents. Les noms chiffrés en base ne sont déchiffrés que côté serveur pour la comparaison.
 
-Le remboursement, l'annulation après paiement selon une politique commerciale et la validation de l'impression sur une imprimante physique restent à préciser et tester avant mise en production.
+Les notifications sont internes à l'application : aucun courriel ni SMS n'est envoyé aux passagers. Un canal externe nécessiterait de collecter les coordonnées et le consentement, puis de définir sa gestion.

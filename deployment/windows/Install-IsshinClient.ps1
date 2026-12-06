@@ -5,10 +5,24 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$requiredModel = "llama3.2:1b"
 
 $uri = $null
 if (-not [Uri]::TryCreate($ApiUrl, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -ne "https") {
     throw "L'URL de l'API doit etre une adresse HTTPS valide."
+}
+
+$ollamaModels = $null
+try {
+    $ollamaModels = Invoke-RestMethod `
+        -Uri "http://127.0.0.1:11434/api/tags" `
+        -TimeoutSec 3
+}
+catch {
+    throw "Ollama doit etre installe et demarre sur ce poste avant Isshin. Installez Ollama, lancez-le, puis executez : ollama pull $requiredModel"
+}
+if (-not ($ollamaModels.models | Where-Object { $_.name -eq $requiredModel })) {
+    throw "Le modele IA requis $requiredModel manque sur ce poste. Executez : ollama pull $requiredModel"
 }
 
 $certificatePath = Join-Path $PSScriptRoot "IsshinAsshina-server.cer"

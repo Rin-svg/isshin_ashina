@@ -92,6 +92,12 @@ public partial class App : Application
             await _host.StartAsync();
             _logger = _host.Services.GetRequiredService<ILogger<App>>();
 
+            var assistant = _host.Services.GetRequiredService<IAgencyAssistant>();
+            if (!await assistant.IsAvailableAsync())
+            {
+                throw new RequiredOllamaUnavailableException();
+            }
+
             var splash = new SplashWindow();
             splash.Show();
 
@@ -107,9 +113,16 @@ public partial class App : Application
         {
             _logger?.LogCritical(exception, "L'application n'a pas pu démarrer.");
             MessageBox.Show(
-                exception is AuditIntegrityException
-                    ? "L'intégrité du journal d'audit n'a pas pu être vérifiée. Le démarrage est bloqué pour protéger les données. Contactez l'administrateur."
-                    : "Isshin Asshina n'a pas pu joindre le serveur central. Vérifiez que le serveur est démarré, que ISSHIN_API_URL est correcte et que le réseau local est accessible.",
+                exception switch
+                {
+                    AuditIntegrityException =>
+                        "L'intégrité du journal d'audit n'a pas pu être vérifiée. Le démarrage est bloqué pour protéger les données. Contactez l'administrateur.",
+                    RequiredOllamaUnavailableException =>
+                        $"Ollama et le modèle {OllamaAgencyAssistant.RequiredModel} sont obligatoires sur chaque poste. "
+                        + "Installez Ollama, téléchargez le modèle, démarrez le service local puis relancez Isshin.",
+                    _ =>
+                        "Isshin Asshina n'a pas pu joindre le serveur central. Vérifiez que le serveur est démarré, que ISSHIN_API_URL est correcte et que le réseau local est accessible."
+                },
                 "Erreur de démarrage",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -165,5 +178,9 @@ public partial class App : Application
         }
 
         base.OnExit(e);
+    }
+
+    private sealed class RequiredOllamaUnavailableException : Exception
+    {
     }
 }

@@ -12,8 +12,8 @@ Le bouton « Déconnexion » ferme la session. Une session inactive expire autom
 
 | Rôle | Actions disponibles |
 |---|---|
-| Administrateur | Gestion de la flotte, des comptes et des départs ; ventes, paiements et annulations ; validation d'embarquement ; rapports |
-| Caissier | Vente de billets, consultation des départs et réservations, paiements, annulations et fidélité |
+| Administrateur | Gestion de la flotte, des comptes et des départs ; ventes, paiements, annulations et remboursements ; recherche d'historique ; validation d'embarquement ; rapports |
+| Caissier | Vente de billets, consultation des départs et réservations, recherche d'historique, paiements, annulations, remboursements et fidélité |
 | Contrôleur | Consultation des réservations et validation des billets à l'embarquement |
 
 Les services contrôlent aussi les autorisations : masquer un bouton ne constitue pas la seule protection.
@@ -36,6 +36,12 @@ Sur une base neuve, l'application ajoute des données de démonstration. Elles s
 Le tarif et la classe sont enregistrés comme instantané de vente. La remise de fidélité est calculée lors de la réservation.
 Les factures sont en A4 et les informations légales doivent être complétées par l'agence. Voir [la configuration SMTP et les limites](factures-courriel.md).
 
+## Rechercher un passager et rembourser
+
+Les administrateurs et caissiers peuvent rechercher un passager par au moins deux caractères de son nom. Jusqu'à 100 voyages récents sont affichés, avec le trajet, le départ, le siège, l'état et le tarif. La recherche est effectuée sur le serveur après déchiffrement des noms ; les noms restent chiffrés dans la base.
+
+Un remboursement est possible uniquement pour un billet payé, non embarqué et avant le départ. Il est intégral, sans frais, et annule le billet tout en libérant le siège. Le bouton demande confirmation et la transaction est inscrite dans le journal d'audit. Les règles de remboursement partiel ou après l'heure du départ ne sont pas prises en charge.
+
 ## Contrôler l'embarquement
 
 Un administrateur ou un contrôleur sélectionne le départ, puis scanne le QR code ou colle son contenu dans le champ de validation et choisit « Valider le billet et embarquer ». Seuls les billets signés, payés et associés au bon départ peuvent être validés ; un billet déjà embarqué est refusé.
@@ -44,6 +50,6 @@ La lecture du QR et l'impression doivent encore être essayées avec le matérie
 
 ## Tableau de bord, rapports et assistant
 
-Le tableau de bord présente les indicateurs disponibles, dont les départs à venir, le remplissage, les revenus selon le rôle, les alertes de maintenance et les anomalies de revenus. L'administrateur peut exporter un rapport HTML journalier (« Rapport 1 j ») ou hebdomadaire (« Rapport 7 j »).
+Le tableau de bord présente les indicateurs disponibles, dont les départs à venir, le remplissage, les revenus selon le rôle, les alertes de maintenance et les anomalies de revenus. Les notifications internes des prochaines 24 heures indiquent le trajet, le bus et les réservations payées ou à régulariser ; elles ne contactent pas les passagers. L'administrateur peut exporter un rapport HTML journalier (« Rapport 1 j »), un rapport HTML hebdomadaire (« Rapport 7 j ») ou un résumé CSV des ventes agrégé par jour et par classe. Les exports n'incluent pas les noms des passagers.
 
-L'assistant est facultatif et nécessite Ollama en cours d'exécution. Il reçoit des indicateurs agrégés ainsi que la question saisie ; n'y incluez aucune donnée personnelle. Ses réponses sont informatives et ne remplacent pas les contrôles métier.
+Ollama et le modèle `llama3.2:1b` doivent être installés et actifs localement sur chaque poste qui exécute Isshin ; l'application refuse de démarrer s'ils manquent. L'assistant reçoit des indicateurs agrégés ainsi que la question saisie ; n'y incluez aucune donnée personnelle. Ses réponses sont informatives et ne remplacent pas les contrôles métier.

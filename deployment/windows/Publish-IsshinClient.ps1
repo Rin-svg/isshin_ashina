@@ -38,6 +38,7 @@ Remove-Item -LiteralPath $publishDirectory -Recurse -Force
 @"
 URL de l'API : $ApiUrl
 Commande d'installation : .\Install-IsshinClient.ps1 -ApiUrl "$ApiUrl"
+Prerequis IA sur chaque poste : installer Ollama, executer "ollama pull llama3.2:1b" et laisser son service local demarre avant l'installation.
 Certificate SHA-256: $((Get-FileHash -LiteralPath $certificate -Algorithm SHA256).Hash)
 "@ | Set-Content -LiteralPath (Join-Path $packageDirectory "Installation.txt") -Encoding UTF8
 

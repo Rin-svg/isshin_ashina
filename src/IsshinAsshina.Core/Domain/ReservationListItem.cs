@@ -11,12 +11,14 @@ public sealed record ReservationListItem(
     decimal FareAmount = 0,
     TicketCategory TicketCategory = TicketCategory.Standard,
     int IncludedBaggageKg = 0,
-    bool CanViewFare = true)
+    bool CanViewFare = true,
+    decimal RefundAmount = 0,
+    DateTimeOffset? RefundedAtUtc = null)
 {
     public string DisplayName =>
         $"{SeatNumber} — {PassengerName} — {GetCategoryDisplayName(TicketCategory)} / {TravelClassName} "
         + $"({IncludedBaggageKg} kg){(CanViewFare ? $" — {FareAmount:N0} FCFA" : string.Empty)} "
-        + $"— {GetStatusDisplayName(Status)}";
+        + $"— {(RefundedAtUtc.HasValue ? "Remboursé" : GetStatusDisplayName(Status))}";
 
     private static string GetCategoryDisplayName(TicketCategory category) => category switch
     {

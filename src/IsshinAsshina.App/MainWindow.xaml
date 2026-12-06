@@ -552,6 +552,16 @@
                                                 Height="34" Padding="10,0" Margin="0,0,8,0"
                                                 Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateWeeklyReport" />
+                                        <Button Content="CSV 1 j"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Height="34" Padding="10,0" Margin="0,0,8,0"
+                                                Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Click="OnGenerateDailySalesCsvReport" />
+                                        <Button Content="CSV 7 j"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Height="34" Padding="10,0" Margin="0,0,8,0"
+                                                Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Click="OnGenerateWeeklySalesCsvReport" />
                                         <ComboBox ItemsSource="{Binding DashboardPeriodOptions}"
                                                   DisplayMemberPath="DisplayName" SelectedValuePath="Days"
                                                   SelectedValue="{Binding DashboardPeriodDays}"
@@ -673,6 +683,20 @@
                                             <Border Background="#332A18" CornerRadius="8" Padding="10,8"
                                                     Margin="0,0,0,6">
                                                 <TextBlock Text="{Binding Message}" Foreground="#FCD34D"
+                                                           FontSize="11" TextWrapping="Wrap" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Notifications internes — départs dans les 24 h"
+                                           FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{StaticResource MutedBrush}" Margin="0,12,0,6" />
+                                <ItemsControl ItemsSource="{Binding DepartureNotifications}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#1B2A3E" CornerRadius="8" Padding="10,8"
+                                                    Margin="0,0,0,5">
+                                                <TextBlock Text="{Binding DisplayName}" Foreground="#BFDBFE"
                                                            FontSize="11" TextWrapping="Wrap" />
                                             </Border>
                                         </DataTemplate>
@@ -975,6 +999,27 @@
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="ReservationSection" Visibility="{Binding CanManageReservations, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16"
+                                Visibility="{Binding CanSearchPassengerHistory, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="Historique des passagers" FontSize="16" FontWeight="Bold"
+                                           Foreground="{StaticResource InkBrush}" />
+                                <TextBlock Text="Recherche sur les noms déchiffrés côté serveur. Les 100 déplacements les plus récents sont affichés."
+                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                           Margin="0,4,0,12" />
+                                <DockPanel LastChildFill="True">
+                                    <Button Content="Rechercher" Style="{StaticResource ActionButton}"
+                                            DockPanel.Dock="Right" Margin="8,0,0,0"
+                                            IsEnabled="{Binding IsNotBusy}"
+                                            Click="OnSearchPassengerHistory" />
+                                    <TextBox Style="{StaticResource InputBox}"
+                                             Text="{Binding PassengerHistorySearch, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Saisir au moins deux caractères du nom du passager" />
+                                </DockPanel>
+                                <ListBox ItemsSource="{Binding PassengerHistory}"
+                                         DisplayMemberPath="DisplayName" Height="140" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
                         <Border x:Name="SeatPlanSection" Style="{StaticResource Card}" Margin="0,0,0,16"
                                 Visibility="{Binding CanSellTickets, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel>
@@ -1074,6 +1119,12 @@
                                                 Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
                                                 Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnCancelReservation" />
+                                        <Button Content="Rembourser intégralement"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Margin="0,0,8,8"
+                                                IsEnabled="{Binding CanRefundSelectedReservation}"
+                                                Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Click="OnRefundReservation" />
                                         <Button Content="Générer le billet PDF"
                                                 Style="{StaticResource ActionButton}"
                                                 Margin="8,0,0,8" IsEnabled="{Binding IsNotBusy}"

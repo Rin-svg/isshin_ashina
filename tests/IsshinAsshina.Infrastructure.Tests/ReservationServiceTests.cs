@@ -177,6 +177,95 @@ public sealed class ReservationServiceTests
     }
 
     [Fact]
+    public async Task RefundAsync_RefundsFullPaidFareAndReleasesSeatBeforeDeparture()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var travelClass = new TravelClass("Remboursable", 8500m);
+        fixture.Context.TravelClasses.Add(travelClass);
+        await fixture.Context.SaveChangesAsync();
+        var reservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A05",
+            "Voyageur",
+            travelClass.Id);
+        await fixture.Service.MarkPaidAsync(reservationId);
+
+        await fixture.Service.RefundAsync(reservationId);
+
+        var reservation = await fixture.Context.Reservations
+            .SingleAsync(item => item.Id == reservationId);
+        var refund = await fixture.Context.ReservationRefunds
+            .SingleAsync(item => item.ReservationId == reservationId);
+        Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
+        Assert.Equal(8500m, refund.Amount);
+        Assert.Equal(fixture.Clock.GetUtcNow(), refund.ProcessedAtUtc);
+        Assert.Contains("A05", await fixture.Service.GetAvailableSeatNumbersAsync(departure.Id));
+        var item = Assert.Single(await fixture.Service.GetReservationsAsync(departure.Id));
+        Assert.Equal(8500m, item.RefundAmount);
+        Assert.NotNull(item.RefundedAtUtc);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.RefundAsync(reservationId));
+        Assert.True(await new AuditTrailService(
+            fixture.Context,
+            fixture.Session,
+            fixture.Clock,
+            new TestAuditIntegrityKey()).VerifyIntegrityAsync());
+    }
+
+    [Fact]
+    public async Task RefundAsync_RejectsUnpaidReservationsAndControllers()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var reservationId = await fixture.Service.ReserveAsync(departure.Id, "A06", "Voyageur");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.RefundAsync(reservationId));
+
+        fixture.Session.End();
+        fixture.Session.Start(new AuthenticationResult(true, Guid.NewGuid(), "controller", UserRole.Controller));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.RefundAsync(reservationId));
+    }
+
+    [Fact]
+    public async Task SearchPassengerHistoryAsync_FiltersDecryptedNamesAndRestrictsRole()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var reservationId = await fixture.Service.ReserveAsync(departure.Id, "A07", "Élodie Traoré");
+
+        var history = await fixture.Service.SearchPassengerHistoryAsync("lodie tra");
+
+        var result = Assert.Single(history);
+        Assert.Equal(reservationId, result.ReservationId);
+        Assert.Equal("Élodie Traoré", result.PassengerName);
+        Assert.Equal("Abidjan → Bouaké", result.RouteDisplayName);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => fixture.Service.SearchPassengerHistoryAsync("a"));
+
+        fixture.Session.End();
+        fixture.Session.Start(new AuthenticationResult(true, Guid.NewGuid(), "controller", UserRole.Controller));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => fixture.Service.SearchPassengerHistoryAsync("Élodie"));
+    }
+
+    [Fact]
+    public async Task GetUpcomingDepartureNotificationsAsync_ShowsCountsWithoutPassengerData()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var paidId = await fixture.Service.ReserveAsync(departure.Id, "A08", "Passager secret");
+        await fixture.Service.MarkPaidAsync(paidId);
+        await fixture.Service.ReserveAsync(departure.Id, "A09", "Autre passager");
+
+        var notification = Assert.Single(await fixture.Service.GetUpcomingDepartureNotificationsAsync());
+
+        Assert.Equal(departure.Id, notification.DepartureId);
+        Assert.Equal(1, notification.PaidPassengers);
+        Assert.Equal(1, notification.UnpaidReservations);
+        Assert.DoesNotContain("Passager secret", notification.DisplayName, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task GetReservationsAsync_HidesFareFromControllerButPreservesItForCashier()
     {
         await using var fixture = await CreateFixtureAsync(UserRole.Cashier);

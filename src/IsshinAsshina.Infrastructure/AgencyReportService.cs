@@ -42,6 +42,56 @@ public sealed class AgencyReportService(
         return reportPath;
     }
 
+    public async Task<string> GenerateSalesCsvAsync(
+        int periodDays,
+        Guid? routeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        authorizationService.RequireRole(UserRole.Administrator);
+        if (periodDays is not (1 or 7))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(periodDays),
+                periodDays,
+                "Un rapport doit être journalier ou hebdomadaire.");
+        }
+
+        var snapshot = await dashboardService.GetSnapshotAsync(periodDays, routeId, cancellationToken);
+        var generatedAt = timeProvider.GetUtcNow();
+        var reportType = periodDays == 1 ? "journalier" : "hebdomadaire";
+        var reportPath = Path.Combine(
+            reportsDirectory,
+            $"ventes-{reportType}-{generatedAt:yyyyMMdd-HHmmssfff}.csv");
+        var csv = new StringBuilder()
+            .AppendLine("Type;Élément;Nombre;Montant FCFA")
+            .Append("Synthèse;Revenus encaissés;;")
+            .AppendLine(snapshot.Revenue?.ToString("0.00", CultureInfo.InvariantCulture) ?? "Non disponible");
+        foreach (var point in snapshot.RevenueHistory)
+        {
+            csv.Append("Revenu journalier;")
+                .Append(CsvCell(point.Label))
+                .Append(";;")
+                .AppendLine(point.Revenue.ToString("0.00", CultureInfo.InvariantCulture));
+        }
+
+        foreach (var travelClass in snapshot.TopTravelClasses)
+        {
+            csv.Append("Ventes par classe;")
+                .Append(CsvCell(travelClass.Name))
+                .Append(';')
+                .Append(travelClass.TicketsSold.ToString(CultureInfo.InvariantCulture))
+                .AppendLine(";");
+        }
+
+        Directory.CreateDirectory(reportsDirectory);
+        await File.WriteAllTextAsync(
+            reportPath,
+            csv.ToString(),
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
+            cancellationToken);
+        return reportPath;
+    }
+
     private static string BuildHtml(
         string reportType,
         DateTime startDate,
@@ -109,5 +159,13 @@ public sealed class AgencyReportService(
             .Append("</div><div class=\"value\">")
             .Append(WebUtility.HtmlEncode(value))
             .Append("</div></article>");
+    }
+
+    private static string CsvCell(string value)
+    {
+        var safeValue = value.Length > 0 && value[0] is '=' or '+' or '-' or '@'
+            ? "'" + value
+            : value;
+        return "\"" + safeValue.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }
 }

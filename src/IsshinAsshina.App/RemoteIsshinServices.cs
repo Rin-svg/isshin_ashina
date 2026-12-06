@@ -225,6 +225,17 @@ internal sealed class RemoteIsshinServices :
         CancellationToken cancellationToken = default) =>
         await GetAsync<ReservationListItem[]>($"api/reservations/departures/{departureId}", cancellationToken);
 
+    public async Task<IReadOnlyList<PassengerHistoryItem>> SearchPassengerHistoryAsync(
+        string passengerName,
+        CancellationToken cancellationToken = default) =>
+        await GetAsync<PassengerHistoryItem[]>(
+            $"api/reservations/passenger-history?passengerName={Uri.EscapeDataString(passengerName)}",
+            cancellationToken);
+
+    public async Task<IReadOnlyList<DepartureNotification>> GetUpcomingDepartureNotificationsAsync(
+        CancellationToken cancellationToken = default) =>
+        await GetAsync<DepartureNotification[]>("api/reservations/departure-notifications", cancellationToken);
+
     public async Task<IReadOnlyList<TravelClassListItem>> GetTravelClassesForSaleAsync(
         CancellationToken cancellationToken = default) =>
         await GetAsync<TravelClassListItem[]>("api/reservations/classes", cancellationToken);
@@ -255,6 +266,9 @@ internal sealed class RemoteIsshinServices :
 
     public async Task CancelAsync(Guid reservationId, CancellationToken cancellationToken = default) =>
         await PutAsync($"api/reservations/{reservationId}/cancel", new { }, cancellationToken);
+
+    public async Task RefundAsync(Guid reservationId, CancellationToken cancellationToken = default) =>
+        await PutAsync($"api/reservations/{reservationId}/refund", new { }, cancellationToken);
 
     public async Task MarkBoardedAsync(Guid reservationId, CancellationToken cancellationToken = default) =>
         await PutAsync($"api/reservations/{reservationId}/boarded", new { }, cancellationToken);

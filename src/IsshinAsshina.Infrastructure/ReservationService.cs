@@ -87,8 +87,7 @@ public sealed class ReservationService : IReservationService
         RequireRole(UserRole.Administrator, UserRole.Cashier, UserRole.Controller);
         await GetDepartureAsync(departureId, cancellationToken);
         var canViewFare = !_authorizationService.IsInRole(UserRole.Controller);
-
-        return await _context.Reservations
+        var reservations = await _context.Reservations
             .AsNoTracking()
             .Where(reservation => reservation.DepartureId == departureId)
             .OrderBy(reservation => reservation.SeatNumber)
@@ -105,6 +104,141 @@ public sealed class ReservationService : IReservationService
                 reservation.IncludedBaggageKg,
                 canViewFare))
             .ToListAsync(cancellationToken);
+        var reservationIds = reservations.Select(reservation => reservation.Id).ToArray();
+        var refunds = await _context.ReservationRefunds
+            .AsNoTracking()
+            .Where(refund => reservationIds.Contains(refund.ReservationId))
+            .ToDictionaryAsync(refund => refund.ReservationId, cancellationToken);
+        return reservations
+            .Select(reservation => refunds.TryGetValue(reservation.Id, out var refund)
+                ? reservation with
+                {
+                    RefundAmount = canViewFare ? refund.Amount : 0m,
+                    RefundedAtUtc = refund.ProcessedAtUtc
+                }
+                : reservation)
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<PassengerHistoryItem>> SearchPassengerHistoryAsync(
+        string passengerName,
+        CancellationToken cancellationToken = default)
+    {
+        RequireRole(UserRole.Administrator, UserRole.Cashier);
+        ArgumentException.ThrowIfNullOrWhiteSpace(passengerName);
+        var searchTerm = passengerName.Trim();
+        if (searchTerm.Length is < 2 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(passengerName),
+                "La recherche doit contenir entre 2 et 100 caractères.");
+        }
+
+        var matchingReservations =
+            from reservation in _context.Reservations.AsNoTracking()
+            join departure in _context.Departures.AsNoTracking()
+                on reservation.DepartureId equals departure.Id
+            join route in _context.Routes.AsNoTracking()
+                on departure.RouteId equals route.Id
+            select new
+            {
+                reservation.Id,
+                reservation.PassengerName,
+                departure.DepartureAt,
+                reservation.DepartureId,
+                reservation.SeatNumber,
+                reservation.Status,
+                reservation.FareAmount,
+                reservation.PaidAtUtc,
+                RouteDisplayName = route.Origin + " → " + route.Destination
+            };
+        var candidates = await matchingReservations.ToListAsync(cancellationToken);
+        var matches = candidates
+            .Where(item => item.PassengerName.Contains(searchTerm, StringComparison.CurrentCultureIgnoreCase))
+            .OrderByDescending(item => item.DepartureAt)
+            .Take(100)
+            .ToArray();
+        var matchedIds = matches.Select(item => item.Id).ToArray();
+        var refunds = await _context.ReservationRefunds
+            .AsNoTracking()
+            .Where(refund => matchedIds.Contains(refund.ReservationId))
+            .ToDictionaryAsync(refund => refund.ReservationId, cancellationToken);
+
+        return matches
+            .Select(item =>
+            {
+                refunds.TryGetValue(item.Id, out var refund);
+                return new PassengerHistoryItem(
+                    item.Id,
+                    item.PassengerName,
+                    item.RouteDisplayName,
+                    item.DepartureAt,
+                    item.SeatNumber,
+                    item.Status,
+                    item.FareAmount,
+                    item.PaidAtUtc,
+                    refund?.Amount ?? 0m,
+                    refund?.ProcessedAtUtc);
+            })
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<DepartureNotification>> GetUpcomingDepartureNotificationsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        RequireRole(UserRole.Administrator, UserRole.Cashier, UserRole.Controller);
+        var now = _timeProvider.GetUtcNow();
+        var end = now.AddHours(24);
+        var departures = await (
+            from departure in _context.Departures.AsNoTracking()
+            join bus in _context.Buses.AsNoTracking() on departure.BusId equals bus.Id
+            join route in _context.Routes.AsNoTracking() on departure.RouteId equals route.Id
+            select new
+            {
+                departure.Id,
+                departure.DepartureAt,
+                bus.Registration,
+                RouteDisplayName = route.Origin + " → " + route.Destination
+            }).ToListAsync(cancellationToken);
+        departures = departures
+            .Where(departure => departure.DepartureAt > now && departure.DepartureAt <= end)
+            .OrderBy(departure => departure.DepartureAt)
+            .ToList();
+        var departureIds = departures.Select(departure => departure.Id).ToArray();
+        var reservationCounts = new Dictionary<Guid, (int Paid, int Unpaid)>();
+        if (departureIds.Length > 0)
+        {
+            var countRows = await _context.Reservations.AsNoTracking()
+                .Where(reservation => departureIds.Contains(reservation.DepartureId))
+                .GroupBy(reservation => reservation.DepartureId)
+                .Select(group => new
+                {
+                    DepartureId = group.Key,
+                    Paid = group.Count(reservation =>
+                        reservation.Status == ReservationStatus.Paid
+                        || reservation.Status == ReservationStatus.Boarded),
+                    Unpaid = group.Count(reservation => reservation.Status == ReservationStatus.Reserved)
+                })
+                .ToListAsync(cancellationToken);
+            foreach (var row in countRows)
+            {
+                reservationCounts.Add(row.DepartureId, (row.Paid, row.Unpaid));
+            }
+        }
+
+        return departures
+            .Select(departure =>
+            {
+                var counts = reservationCounts.GetValueOrDefault(departure.Id);
+                return new DepartureNotification(
+                    departure.Id,
+                    departure.DepartureAt,
+                    departure.RouteDisplayName,
+                    departure.Registration,
+                    counts.Paid,
+                    counts.Unpaid);
+            })
+            .ToArray();
     }
 
     public async Task<IReadOnlyList<TravelClassListItem>> GetTravelClassesForSaleAsync(
@@ -293,6 +427,74 @@ public sealed class ReservationService : IReservationService
             "Reservation",
             reservation.Id.ToString("N"),
             cancellationToken: cancellationToken);
+    }
+
+    public async Task RefundAsync(
+        Guid reservationId,
+        CancellationToken cancellationToken = default)
+    {
+        RequireRole(UserRole.Administrator, UserRole.Cashier);
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        var reservation = await GetReservationAsync(reservationId, cancellationToken);
+        if (reservation.Status != ReservationStatus.Paid)
+        {
+            throw new InvalidOperationException("Seule une réservation payée et non embarquée peut être remboursée.");
+        }
+
+        if (reservation.FareAmount <= 0)
+        {
+            throw new InvalidOperationException("Une réservation sans montant encaissé ne peut pas être remboursée.");
+        }
+
+        var departure = await GetDepartureAsync(reservation.DepartureId, cancellationToken);
+        if (departure.DepartureAt <= _timeProvider.GetUtcNow())
+        {
+            throw new InvalidOperationException("Un billet ne peut plus être remboursé après l'heure du départ.");
+        }
+
+        var alreadyRefunded = await _context.ReservationRefunds
+            .AnyAsync(refund => refund.ReservationId == reservationId, cancellationToken);
+        if (alreadyRefunded)
+        {
+            throw new InvalidOperationException("Cette réservation a déjà été remboursée.");
+        }
+
+        var refundedAt = _timeProvider.GetUtcNow();
+        var updatedRows = await _context.Reservations
+            .Where(candidate =>
+                candidate.Id == reservationId
+                && candidate.Status == ReservationStatus.Paid)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(
+                    candidate => candidate.Status,
+                    ReservationStatus.Cancelled),
+                cancellationToken);
+        _context.Entry(reservation).State = EntityState.Detached;
+        if (updatedRows != 1)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new InvalidOperationException(
+                "La réservation a changé d'état et ne peut plus être remboursée.");
+        }
+
+        _context.ReservationRefunds.Add(
+            new ReservationRefund(reservation.Id, reservation.FareAmount, refundedAt));
+        await _auditTrail.AppendAsync(
+            "reservation.refunded",
+            "Reservation",
+            reservation.Id.ToString("N"),
+            cancellationToken: cancellationToken);
+        try
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new InvalidOperationException(
+                "Le remboursement n'a pas été enregistré. Vérifiez l'état de la réservation.",
+                exception);
+        }
     }
 
     public async Task MarkBoardedAsync(

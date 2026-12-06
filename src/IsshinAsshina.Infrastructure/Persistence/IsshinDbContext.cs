@@ -15,6 +15,7 @@ public sealed class IsshinDbContext(
     public DbSet<Route> Routes => Set<Route>();
     public DbSet<Departure> Departures => Set<Departure>();
     public DbSet<ReservationEntity> Reservations => Set<ReservationEntity>();
+    public DbSet<ReservationRefund> ReservationRefunds => Set<ReservationRefund>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
 
@@ -145,6 +146,15 @@ public sealed class IsshinDbContext(
                 .WithMany()
                 .HasForeignKey(reservation => reservation.DepartureId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ReservationRefund>(entity =>
+        {
+            entity.HasKey(refund => refund.ReservationId);
+            entity.Property(refund => refund.Amount).HasPrecision(12, 2);
+            entity.ToTable("ReservationRefunds", table => table.HasCheckConstraint(
+                "CK_ReservationRefund_Amount",
+                $"{Quote("Amount")} > 0"));
         });
 
         modelBuilder.Entity<UserAccount>(entity =>

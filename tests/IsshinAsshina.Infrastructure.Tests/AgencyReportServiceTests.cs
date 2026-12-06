@@ -70,6 +70,46 @@ public sealed class AgencyReportServiceTests
         Assert.False(Directory.Exists(directory));
     }
 
+    [Fact]
+    public async Task GenerateSalesCsvAsync_ExportsSummaryAndEscapesSpreadsheetFormulas()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"IsshinAsshina-reports-{Guid.NewGuid():N}");
+        var snapshot = new DashboardSnapshot(
+            12500m,
+            2,
+            5,
+            8,
+            42.5m,
+            [new DashboardRevenuePoint("06/12", 12500m, 1)],
+            [new DashboardTravelClassSales("=IMPORTDATA(\"x\")", 3)],
+            [],
+            []);
+        var service = new AgencyReportService(
+            new StubDashboardService(snapshot),
+            new AdministratorAuthorizationService(),
+            new FixedTimeProvider(new DateTimeOffset(2026, 1, 2, 8, 0, 0, TimeSpan.Zero)),
+            directory);
+
+        try
+        {
+            var reportPath = await service.GenerateSalesCsvAsync(1);
+            var csv = await File.ReadAllTextAsync(reportPath);
+
+            Assert.EndsWith(".csv", reportPath);
+            Assert.Contains("Revenus encaissés", csv);
+            Assert.Contains("12500.00", csv);
+            Assert.Contains("'=IMPORTDATA", csv);
+            Assert.DoesNotContain("Élodie", csv);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
     private sealed class StubDashboardService(DashboardSnapshot snapshot) : IDashboardService
     {
         public int LastPeriodDays { get; private set; }

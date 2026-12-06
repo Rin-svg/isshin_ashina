@@ -6,7 +6,7 @@
 - SDK .NET 10 pour compiler depuis les sources.
 - Git pour récupérer le dépôt.
 - WampServer avec le service MariaDB démarré sur le poste qui héberge le serveur Isshin.
-- Ollama est facultatif : le tableau de bord reste disponible sans lui.
+- Ollama installé et le modèle `llama3.2:1b` présent sur chaque poste qui exécutera l'application Isshin.
 
 ## Préparer le serveur central
 
@@ -45,6 +45,14 @@ Ne créez aucune règle entrante pour le port MariaDB.
 ## Démarrage automatique du serveur
 
 Comme les clés de protection sont liées à DPAPI `CurrentUser`, le serveur doit démarrer sous le même compte Windows que celui qui les a créées. Une tâche planifiée à l'ouverture de session permet de relancer automatiquement l'API après connexion au compte ; évitez de l'exécuter sous un autre compte ou comme service système.
+
+Publier une version du serveur dans un dossier versionné distinct du dossier contenant les données DPAPI :
+
+```powershell
+.\deployment\windows\Publish-IsshinServer.ps1
+```
+
+Le script affiche le chemin de `IsshinAsshina.Server.exe`. Dans le lanceur `Start-IsshinServer.ps1` du dossier `%LOCALAPPDATA%\IsshinAsshina\Server`, définir `$serverExecutable` sur ce chemin puis remplacer `dotnet run --project ...` par `Push-Location (Split-Path -Parent $serverExecutable); try { & $serverExecutable } finally { Pop-Location }`. Ne publiez jamais dans le dossier des clés et de la configuration ; le script refuse ce chemin.
 
 Pour le lanceur local créé lors de la configuration, enregistrer la tâche dans PowerShell sous le compte serveur :
 
@@ -135,9 +143,9 @@ La base MariaDB est centrale. Sauvegarder la base ainsi que le dossier configur�
 
 Les anciennes bases SQLite présentes dans `%LOCALAPPDATA%\IsshinAsshina\` ne sont pas importées automatiquement. Avant de mettre en service des données existantes, prévoir une migration contrôlée ; ne pas supprimer ces fichiers.
 
-## Assistant Ollama (facultatif)
+## Ollama obligatoire sur chaque poste
 
-Suivre [`ia-ollama.md`](ia-ollama.md). L'application communique seulement avec Ollama local sur `127.0.0.1:11434`; ne saisissez pas de donnée personnelle dans les questions.
+Suivre [`ia-ollama.md`](ia-ollama.md) sur chaque poste client (et sur le poste serveur s'il utilise également le client). Installer Ollama, exécuter `ollama pull llama3.2:1b` et laisser le service démarré sous le compte Windows du client. L'installateur et le démarrage d'Isshin contrôlent l'API locale `127.0.0.1:11434` et ce modèle ; Isshin ne démarre pas si l'un manque. Ollama n'est pas centralisé sur le serveur et aucun appel cloud n'est effectué. Ne saisissez pas de donnée personnelle dans les questions.
 
 ## Limites avant mise en production
 

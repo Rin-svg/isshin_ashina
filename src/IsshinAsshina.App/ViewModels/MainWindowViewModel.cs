@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
+using IsshinAsshina.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -42,6 +43,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private TravelClassListItem? _selectedTravelClass;
     private DepartureListItem? _selectedSaleDeparture;
     private ReservationListItem? _selectedReservation;
+    private string _passengerHistorySearch = string.Empty;
     private string _passengerNameInput = string.Empty;
     private string _invoiceEmailInput = string.Empty;
     private string _loyaltyProfileDisplay = string.Empty;
@@ -91,6 +93,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool CanManageReservations => _session?.Role is UserRole.Administrator or UserRole.Cashier or UserRole.Controller;
     public bool CanSellTickets => _session?.Role is UserRole.Administrator or UserRole.Cashier;
     public bool CanManageReservationPayments => _session?.Role is UserRole.Administrator or UserRole.Cashier;
+    public bool CanSearchPassengerHistory => _session?.Role is UserRole.Administrator or UserRole.Cashier;
+    public bool CanRefundSelectedReservation =>
+        CanManageReservationPayments
+        && SelectedReservation is { Status: ReservationStatus.Paid, FareAmount: > 0, RefundedAtUtc: null };
     public bool CanBoardPassengers => _session?.Role is UserRole.Administrator or UserRole.Controller;
     public bool CanManageAccounts => _session?.Role == UserRole.Administrator;
     public string BoardingTicketCodeInput
@@ -130,6 +136,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public ObservableCollection<DepartureListItem> SaleDepartures { get; } = [];
     public ObservableCollection<string> AvailableSeatNumbers { get; } = [];
     public ObservableCollection<ReservationListItem> Reservations { get; } = [];
+    public ObservableCollection<PassengerHistoryItem> PassengerHistory { get; } = [];
+    public ObservableCollection<DepartureNotification> DepartureNotifications { get; } = [];
     public ObservableCollection<TravelClassListItem> SaleTravelClasses { get; } = [];
     public ObservableCollection<DashboardRevenuePoint> RevenueHistory { get; } = [];
     public ObservableCollection<DashboardTravelClassSales> TopTravelClasses { get; } = [];
@@ -193,8 +201,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     }
 
     public string AssistantAvailabilityMessage => IsAssistantAvailable
-        ? "Ollama est disponible sur cet appareil."
-        : "IA indisponible — le tableau de bord reste fonctionnel.";
+        ? $"Ollama ({OllamaAgencyAssistant.RequiredModel}) est actif sur ce poste."
+        : $"Ollama ({OllamaAgencyAssistant.RequiredModel}) est requis. Démarrez le service local.";
 
     public bool IsDashboardLoading
     {
@@ -262,7 +270,19 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public ReservationListItem? SelectedReservation
     {
         get => _selectedReservation;
-        set => SetProperty(ref _selectedReservation, value);
+        set
+        {
+            if (SetProperty(ref _selectedReservation, value))
+            {
+                OnPropertyChanged(nameof(CanRefundSelectedReservation));
+            }
+        }
+    }
+
+    public string PassengerHistorySearch
+    {
+        get => _passengerHistorySearch;
+        set => SetProperty(ref _passengerHistorySearch, value);
     }
 
     public string PassengerNameInput
@@ -521,6 +541,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(CanManageReservations));
             OnPropertyChanged(nameof(CanSellTickets));
             OnPropertyChanged(nameof(CanManageReservationPayments));
+            OnPropertyChanged(nameof(CanSearchPassengerHistory));
             OnPropertyChanged(nameof(CanBoardPassengers));
             OnPropertyChanged(nameof(CanManageAccounts));
             OnPropertyChanged(nameof(CurrentUserDisplay));
@@ -551,6 +572,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CanManageReservations));
         OnPropertyChanged(nameof(CanSellTickets));
         OnPropertyChanged(nameof(CanManageReservationPayments));
+        OnPropertyChanged(nameof(CanSearchPassengerHistory));
         OnPropertyChanged(nameof(CanBoardPassengers));
         OnPropertyChanged(nameof(CanManageAccounts));
         OnPropertyChanged(nameof(CurrentUserDisplay));
@@ -562,6 +584,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         SaleDepartures.Clear();
         AvailableSeatNumbers.Clear();
         Reservations.Clear();
+        SelectedReservation = null;
+        SelectedSaleDeparture = null;
+        PassengerHistory.Clear();
+        DepartureNotifications.Clear();
         ClearDashboardData();
     }
 
@@ -908,6 +934,63 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             "Réservation annulée.",
             cancellationToken);
 
+    public async Task RefundSelectedReservationAsync(CancellationToken cancellationToken = default)
+    {
+        await UpdateSelectedReservationAsync(
+            (service, reservationId) => service.RefundAsync(reservationId, cancellationToken),
+            "Remboursement intégral enregistré. Le siège est de nouveau disponible.",
+            cancellationToken);
+        OnPropertyChanged(nameof(CanRefundSelectedReservation));
+    }
+
+    public async Task SearchPassengerHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanSearchPassengerHistory)
+        {
+            StatusMessage = "La recherche passager est réservée aux administrateurs et aux caissiers.";
+            return;
+        }
+
+        if (PassengerHistorySearch.Trim().Length < 2)
+        {
+            StatusMessage = "Saisissez au moins 2 caractères du nom du passager.";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        PassengerHistory.Clear();
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
+            ReplaceItems(
+                PassengerHistory,
+                await service.SearchPassengerHistoryAsync(PassengerHistorySearch, cancellationToken));
+            StatusMessage = PassengerHistory.Count == 0
+                ? "Aucun historique trouvé pour ce nom."
+                : $"{PassengerHistory.Count} résultat(s), au maximum 100 affichés.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre rôle ne permet pas de rechercher l'historique des passagers.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de rechercher l'historique du passager.");
+            StatusMessage = "La recherche n'a pas abouti. Vérifiez la connexion au serveur.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public async Task MarkSelectedReservationBoardedAsync(CancellationToken cancellationToken = default) =>
         await UpdateSelectedReservationAsync(
             (service, reservationId) => service.MarkBoardedAsync(reservationId, cancellationToken),
@@ -1168,6 +1251,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         int periodDays,
         CancellationToken cancellationToken = default)
     {
+        await GenerateAgencyReportCoreAsync(periodDays, asCsv: false, cancellationToken);
+    }
+
+    public async Task GenerateSalesCsvReportAsync(
+        int periodDays,
+        CancellationToken cancellationToken = default)
+    {
+        await GenerateAgencyReportCoreAsync(periodDays, asCsv: true, cancellationToken);
+    }
+
+    private async Task GenerateAgencyReportCoreAsync(
+        int periodDays,
+        bool asCsv,
+        CancellationToken cancellationToken)
+    {
         if (!CanManageFleet)
         {
             DashboardStatusMessage = "Seul un administrateur peut générer un rapport.";
@@ -1184,10 +1282,15 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             using var scope = _scopeFactory.CreateScope();
             var reportService = scope.ServiceProvider.GetRequiredService<IAgencyReportService>();
-            var reportPath = await reportService.GenerateAsync(
-                periodDays,
-                SelectedDashboardRouteId,
-                cancellationToken);
+            var reportPath = asCsv
+                ? await reportService.GenerateSalesCsvAsync(
+                    periodDays,
+                    SelectedDashboardRouteId,
+                    cancellationToken)
+                : await reportService.GenerateAsync(
+                    periodDays,
+                    SelectedDashboardRouteId,
+                    cancellationToken);
             DashboardStatusMessage = $"Rapport enregistré : {reportPath}";
         }
         catch (UnauthorizedAccessException)
@@ -1242,6 +1345,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(ActiveReservationCountDisplay));
             OnPropertyChanged(nameof(OccupancyDisplay));
             DashboardStatusMessage = string.Empty;
+            using var reservationScope = _scopeFactory.CreateScope();
+            var reservationService = reservationScope.ServiceProvider.GetRequiredService<IReservationService>();
+            ReplaceItems(
+                DepartureNotifications,
+                await reservationService.GetUpcomingDepartureNotificationsAsync(cancellationToken));
         }
         catch (UnauthorizedAccessException)
         {
@@ -1307,6 +1415,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         using var scope = _scopeFactory.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
         ReplaceItems(SaleDepartures, await service.GetDeparturesAsync(cancellationToken));
+        ReplaceItems(DepartureNotifications, await service.GetUpcomingDepartureNotificationsAsync(cancellationToken));
         if (CanSellTickets)
         {
             ReplaceItems(SaleTravelClasses, await service.GetTravelClassesForSaleAsync(cancellationToken));
@@ -1341,6 +1450,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             ReplaceItems(
                 Reservations,
                 await service.GetReservationsAsync(departure.Id, cancellationToken));
+            if (SelectedReservation is { } selectedReservation)
+            {
+                SelectedReservation = Reservations.FirstOrDefault(
+                    reservation => reservation.Id == selectedReservation.Id);
+            }
         }
         catch (UnauthorizedAccessException)
         {

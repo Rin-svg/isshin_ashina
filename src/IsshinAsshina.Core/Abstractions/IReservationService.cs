@@ -15,6 +15,13 @@ public interface IReservationService
         Guid departureId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<PassengerHistoryItem>> SearchPassengerHistoryAsync(
+        string passengerName,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DepartureNotification>> GetUpcomingDepartureNotificationsAsync(
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<TravelClassListItem>> GetTravelClassesForSaleAsync(
         CancellationToken cancellationToken = default);
 
@@ -36,6 +43,10 @@ public interface IReservationService
         CancellationToken cancellationToken = default);
 
     Task CancelAsync(
+        Guid reservationId,
+        CancellationToken cancellationToken = default);
+
+    Task RefundAsync(
         Guid reservationId,
         CancellationToken cancellationToken = default);
 
