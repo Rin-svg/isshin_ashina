@@ -17,6 +17,7 @@ public sealed class FleetManagementServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.AddBusAsync("AA-100-AA", 40));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => fixture.Service.SetBusMaintenanceDueAsync(Guid.NewGuid(), DateTimeOffset.UtcNow));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.DeleteRouteAsync(Guid.NewGuid()));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => fixture.Service.UpdateRouteAsync(Guid.NewGuid(), "Abidjan", "Bouaké", 120));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.DeleteBusAsync(Guid.NewGuid()));
@@ -179,7 +180,44 @@ public sealed class FleetManagementServiceTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() => fixture.Service.DeleteBusAsync(Guid.NewGuid()));
     }
 
-        [Fact]
+    [Fact]
+    public async Task DeleteRouteAsync_RemovesRouteWithoutDepartures()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var routeId = await fixture.Service.AddRouteAsync("Abidjan", "Bouaké", 120);
+
+        await fixture.Service.DeleteRouteAsync(routeId);
+
+        Assert.Empty(await fixture.Context.Routes.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DeleteRouteAsync_RejectsRouteWithDepartures()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var bus = new Bus("AA-100-AA", 40);
+        var route = new Route("Abidjan", "Bouaké", 120);
+        var departureAt = fixture.Clock.GetUtcNow().AddHours(1);
+        fixture.Context.AddRange(bus, route, new Departure(
+            route.Id,
+            bus.Id,
+            departureAt,
+            departureAt.AddMinutes(route.DurationMinutes)));
+        await fixture.Context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.DeleteRouteAsync(route.Id));
+        Assert.Single(await fixture.Context.Routes.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DeleteRouteAsync_RejectsUnknownRoute()
+    {
+        await using var fixture = await CreateFixtureAsync();
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => fixture.Service.DeleteRouteAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
     public async Task UpdateRouteAsync_ChangesRouteWithoutDepartures()
     {
         await using var fixture = await CreateFixtureAsync();

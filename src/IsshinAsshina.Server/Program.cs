@@ -195,6 +195,14 @@ fleet.MapPut("/routes/{id:guid}", async (
         request.DestinationLongitude);
     return Results.NoContent();
 });
+fleet.MapDelete("/routes/{id:guid}", async (
+    Guid id,
+    IFleetManagementService service,
+    CancellationToken ct) =>
+{
+    await service.DeleteRouteAsync(id, ct);
+    return Results.NoContent();
+});
 fleet.MapPost("/departures", async (
     ScheduleDepartureRequest request,
     IFleetManagementService service,

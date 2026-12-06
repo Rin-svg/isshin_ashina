@@ -175,6 +175,9 @@ internal sealed class RemoteIsshinServices :
                 destinationLongitude),
             cancellationToken);
 
+    public async Task DeleteRouteAsync(Guid routeId, CancellationToken cancellationToken = default) =>
+        await DeleteAsync($"api/fleet/routes/{routeId}", cancellationToken);
+
     public async Task<Guid> ScheduleDepartureAsync(
         Guid routeId,
         Guid busId,
