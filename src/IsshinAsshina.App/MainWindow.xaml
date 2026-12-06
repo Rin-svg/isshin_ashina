@@ -552,6 +552,16 @@
                                                 Height="34" Padding="10,0" Margin="0,0,8,0"
                                                 Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateWeeklyReport" />
+                                        <Button Content="CSV 1 j"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Height="34" Padding="10,0" Margin="0,0,8,0"
+                                                Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Click="OnGenerateDailySalesCsvReport" />
+                                        <Button Content="CSV 7 j"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Height="34" Padding="10,0" Margin="0,0,8,0"
+                                                Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Click="OnGenerateWeeklySalesCsvReport" />
                                         <ComboBox ItemsSource="{Binding DashboardPeriodOptions}"
                                                   DisplayMemberPath="DisplayName" SelectedValuePath="Days"
                                                   SelectedValue="{Binding DashboardPeriodDays}"
@@ -678,6 +688,20 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBlock Text="Notifications internes — départs dans les 24 h"
+                                           FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{StaticResource MutedBrush}" Margin="0,12,0,6" />
+                                <ItemsControl ItemsSource="{Binding DepartureNotifications}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#1B2A3E" CornerRadius="8" Padding="10,8"
+                                                    Margin="0,0,0,5">
+                                                <TextBlock Text="{Binding DisplayName}" Foreground="#BFDBFE"
+                                                           FontSize="11" TextWrapping="Wrap" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
 
                             <Border Grid.Column="2" Background="#111827" CornerRadius="12" Padding="16">
@@ -799,6 +823,19 @@
                                     <TextBox Style="{StaticResource InputBox}"
                                              Text="{Binding TravelClassBaggageInput, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="0,0,0,14" />
+                                    <TextBlock Text="PROMOTION (REMISE %, VIDE POUR DÉSACTIVER)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource InputBox}"
+                                             Text="{Binding TravelClassPromotionDiscountInput, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,10" />
+                                    <TextBlock Text="DÉBUT / FIN (AAAA-MM-JJ HH:mm, HEURE LOCALE)" Style="{StaticResource FieldLabel}" />
+                                    <WrapPanel Margin="0,0,0,12">
+                                        <TextBox Width="180" Style="{StaticResource InputBox}"
+                                                 Text="{Binding TravelClassPromotionStartsInput, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Début inclus" />
+                                        <TextBox Width="180" Margin="8,0,0,0" Style="{StaticResource InputBox}"
+                                                 Text="{Binding TravelClassPromotionEndsInput, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Fin exclue" />
+                                    </WrapPanel>
                                     <WrapPanel>
                                         <Button Content="Ajouter" Style="{StaticResource ActionButton}"
                                                 Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
@@ -973,8 +1010,57 @@
                                 <ListBox ItemsSource="{Binding Departures}" DisplayMemberPath="DisplayName" Height="135" />
                             </StackPanel>
                         </Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,20">
+                            <StackPanel>
+                                <TextBlock Text="Journal d’audit" FontSize="16" FontWeight="Bold"
+                                           Foreground="{StaticResource InkBrush}" />
+                                <TextBlock Text="Actions récentes des utilisateurs. Accès administrateur uniquement."
+                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                           Margin="0,4,0,10" />
+                                <Button Content="Charger les 100 dernières actions"
+                                        Style="{StaticResource SecondaryButton}"
+                                        HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
+                                        Click="OnLoadAuditHistory" />
+                                <ListBox ItemsSource="{Binding AuditHistory}" Height="180" Margin="0,10,0,0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock TextWrapping="Wrap">
+                                                <Run Text="{Binding OccurredAtUtc, StringFormat={}{0:dd/MM/yyyy HH:mm}}"/>
+                                                <Run Text=" — "/>
+                                                <Run Text="{Binding ActorUsername, TargetNullValue=système}"/>
+                                                <Run Text=" — "/>
+                                                <Run Text="{Binding Action}"/>
+                                                <Run Text=" — "/>
+                                                <Run Text="{Binding EntityType}"/>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                     <StackPanel x:Name="ReservationSection" Visibility="{Binding CanManageReservations, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16"
+                                Visibility="{Binding CanSearchPassengerHistory, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="Historique des passagers" FontSize="16" FontWeight="Bold"
+                                           Foreground="{StaticResource InkBrush}" />
+                                <TextBlock Text="Recherche sur les noms déchiffrés côté serveur. Les 100 déplacements les plus récents sont affichés."
+                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                           Margin="0,4,0,12" />
+                                <DockPanel LastChildFill="True">
+                                    <Button Content="Rechercher" Style="{StaticResource ActionButton}"
+                                            DockPanel.Dock="Right" Margin="8,0,0,0"
+                                            IsEnabled="{Binding IsNotBusy}"
+                                            Click="OnSearchPassengerHistory" />
+                                    <TextBox Style="{StaticResource InputBox}"
+                                             Text="{Binding PassengerHistorySearch, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Saisir au moins deux caractères du nom du passager" />
+                                </DockPanel>
+                                <ListBox ItemsSource="{Binding PassengerHistory}"
+                                         DisplayMemberPath="DisplayName" Height="140" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
                         <Border x:Name="SeatPlanSection" Style="{StaticResource Card}" Margin="0,0,0,16"
                                 Visibility="{Binding CanSellTickets, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel>
@@ -1042,6 +1128,15 @@
                                     <Button Content="Réserver le siège" Style="{StaticResource ActionButton}"
                                             HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
                                             Click="OnReserveSeat" />
+                                    <Button Content="Ajouter à la liste d'attente"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Left" Margin="0,8,0,0"
+                                            IsEnabled="{Binding IsNotBusy}"
+                                            Click="OnJoinWaitlist" />
+                                    <TextBlock Text="Liste d'attente du départ" Style="{StaticResource FieldLabel}"
+                                               Margin="0,14,0,4" />
+                                    <ListBox ItemsSource="{Binding WaitlistEntries}"
+                                             DisplayMemberPath="DisplayName" Height="90" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="2">
@@ -1065,6 +1160,11 @@
                                     <ListBox ItemsSource="{Binding Reservations}"
                                              SelectedItem="{Binding SelectedReservation}"
                                              DisplayMemberPath="DisplayName" Height="220" Margin="0,0,0,12" />
+                                    <Button Content="Exporter le manifeste du départ (CSV)"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,12"
+                                            IsEnabled="{Binding IsNotBusy}"
+                                            Click="OnExportDepartureManifest" />
                                     <WrapPanel>
                                         <Button Content="Marquer payé" Style="{StaticResource SecondaryButton}"
                                                 Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
@@ -1074,12 +1174,44 @@
                                                 Margin="0,0,8,8" IsEnabled="{Binding IsNotBusy}"
                                                 Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnCancelReservation" />
+                                        <Button Content="Rembourser intégralement"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Margin="0,0,8,8"
+                                                IsEnabled="{Binding CanRefundSelectedReservation}"
+                                                Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Click="OnRefundReservation" />
                                         <Button Content="Générer le billet PDF"
                                                 Style="{StaticResource ActionButton}"
                                                 Margin="8,0,0,8" IsEnabled="{Binding IsNotBusy}"
                                                 Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateTicketPdf" />
                                     </WrapPanel>
+                                    <StackPanel Margin="0,0,0,12"
+                                                Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="ENCAISSER UN PAIEMENT (TOTAL OU PARTIEL)" Style="{StaticResource FieldLabel}" />
+                                        <DockPanel LastChildFill="False">
+                                            <TextBox Width="110" Style="{StaticResource InputBox}"
+                                                     Text="{Binding PaymentAmountInput, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Montant en FCFA" />
+                                            <ComboBox Width="150" Margin="8,0" ItemsSource="{Binding PaymentMethodOptions}"
+                                                      SelectedValuePath="Method" SelectedValue="{Binding SelectedPaymentMethod}"
+                                                      DisplayMemberPath="DisplayName" Height="42" Padding="8,7" />
+                                            <Button Content="Enregistrer le paiement" Style="{StaticResource SecondaryButton}"
+                                                    IsEnabled="{Binding IsNotBusy}"
+                                                    Click="OnRecordReservationPayment" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,0,12"
+                                                Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="REMBOURSEMENT PARTIEL (FCFA)" Style="{StaticResource FieldLabel}" />
+                                        <DockPanel LastChildFill="False">
+                                            <TextBox Width="140" Style="{StaticResource InputBox}"
+                                                     Text="{Binding RefundAmountInput, UpdateSourceTrigger=PropertyChanged}" />
+                                            <Button Content="Rembourser le montant" Style="{StaticResource SecondaryButton}"
+                                                    Margin="8,0,0,0" IsEnabled="{Binding CanRefundSelectedReservation}"
+                                                    Click="OnRefundPartialAmount" />
+                                        </DockPanel>
+                                    </StackPanel>
                                     <StackPanel Margin="0,8,0,0"
                                                 Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock Text="ENVOYER LA FACTURE PAR COURRIEL" Style="{StaticResource FieldLabel}" />

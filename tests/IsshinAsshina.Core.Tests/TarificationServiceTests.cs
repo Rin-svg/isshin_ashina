@@ -43,4 +43,31 @@ public sealed class TarificationServiceTests
     {
         Assert.Throws<ArgumentNullException>(() => _service.Calculate(null!, 0m, 0m));
     }
+
+    [Fact]
+    public void GetFareAt_AppliesPromotionOnlyInsideItsUtcWindow()
+    {
+        var start = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero);
+        var travelClass = new TravelClass(
+            "Promotion",
+            10000m,
+            promotionDiscountPercent: 20,
+            promotionStartsAtUtc: start,
+            promotionEndsAtUtc: start.AddHours(1));
+
+        Assert.Equal(8000m, travelClass.GetFareAt(start));
+        Assert.Equal(10000m, travelClass.GetFareAt(start.AddHours(1)));
+    }
+
+    [Fact]
+    public void Promotion_RejectsInvalidPercentageOrUtcWindow()
+    {
+        var start = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new TravelClass("Promotion", 10000m, promotionDiscountPercent: 95,
+                promotionStartsAtUtc: start, promotionEndsAtUtc: start.AddHours(1)));
+        Assert.Throws<ArgumentException>(() =>
+            new TravelClass("Promotion", 10000m, promotionDiscountPercent: 10,
+                promotionStartsAtUtc: start, promotionEndsAtUtc: start));
+    }
 }

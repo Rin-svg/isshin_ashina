@@ -1,15 +1,16 @@
 # Assistant local Ollama
 
-L'assistant est facultatif. L'application utilise uniquement l'API locale `http://127.0.0.1:11434`; aucune API cloud n'est appelée. Le modèle configuré par défaut est `llama3.2:1b`, adapté aux machines modestes.
+Ollama est obligatoire sur chaque ordinateur qui exécute Isshin. Au démarrage, l'application vérifie que le service local répond et que le modèle `llama3.2:1b` est installé ; sinon, elle refuse de démarrer. L'application utilise uniquement l'API locale `http://127.0.0.1:11434` et n'appelle aucune API cloud.
 
 ## Installation
 
-1. Installer Ollama depuis [ollama.com](https://ollama.com).
-2. Télécharger le modèle : `ollama pull llama3.2:1b`.
-3. Démarrer le serveur local : `ollama serve`.
-4. Lancer Isshin Asshina et vérifier l'état affiché dans le panneau « Assistant IA ».
+1. Installer Ollama depuis [ollama.com](https://ollama.com) sur chaque poste client, y compris le poste serveur s'il exécute aussi l'application.
+2. Télécharger le modèle sur chaque poste : `ollama pull llama3.2:1b`.
+3. Vérifier le modèle : `ollama list`.
+4. Laisser Ollama démarré dans la session Windows utilisée pour Isshin. Si Ollama ne démarre pas automatiquement, lancer `ollama serve` dans une console séparée.
+5. Exécuter le paquet `Install-IsshinClient.ps1` puis lancer Isshin. L'installateur et l'application vérifient tous deux le service et le modèle local.
 
-Le service Ollama doit être démarré avant la demande. S'il est absent ou arrêté, les indicateurs du tableau de bord restent disponibles. Après son démarrage, une nouvelle demande rétablit l'assistant sans redémarrer l'application.
+L'API Ollama doit rester accessible sur le poste client pendant l'utilisation de l'assistant. Isshin ne se connecte pas à l'Ollama d'un autre poste et ne télécharge pas le modèle automatiquement. Si le service s'arrête après le démarrage, l'assistant signale l'indisponibilité ; redémarrer Ollama et réessayer.
 
 ## Données et protections
 

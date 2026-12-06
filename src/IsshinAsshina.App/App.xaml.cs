@@ -1,15 +1,13 @@
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using IsshinAsshina.App.ViewModels;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Services;
-using IsshinAsshina.Infrastructure.Persistence;
 using IsshinAsshina.Infrastructure.Security;
 using IsshinAsshina.Infrastructure;
 using IsshinAsshina.Infrastructure.Invoices;
 using IsshinAsshina.Infrastructure.Tickets;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -35,42 +33,50 @@ public partial class App : Application
 
         try
         {
-            var dataDirectory = ApplicationDataDirectory.Resolve(e.Args);
             _host = Host.CreateDefaultBuilder()
                 .ConfigureServices((_, services) =>
                 {
-                    Directory.CreateDirectory(dataDirectory);
-                    var databasePath = Path.Combine(dataDirectory, "IsshinAsshina.db");
+                    var apiAddress = ApiEndpointConfiguration.Resolve(
+                        Environment.GetEnvironmentVariable("ISSHIN_API_URL"));
 
-                    var connectionString = new SqliteConnectionStringBuilder
-                    {
-                        DataSource = databasePath,
-                        ForeignKeys = true
-                    }.ToString();
-                    services.AddSingleton<IPassengerDataProtector>(_ =>
-                        new DpapiPassengerDataProtector(Path.Combine(dataDirectory, "passenger-data-key.bin")));
-                    services.AddSingleton<IAuditIntegrityKey>(_ =>
-                        new DpapiAuditIntegrityKey(Path.Combine(dataDirectory, "audit-integrity-key.bin")));
-                    services.AddDbContext<IsshinDbContext>(options => options.UseSqlite(connectionString));
                     services.AddSingleton(TimeProvider.System);
-                    services.AddSingleton<IUserSessionService, UserSessionService>();
-                    services.AddScoped<DatabaseInitializer>();
-                    services.AddScoped<IAuditTrail, AuditTrailService>();
-                    services.AddScoped<IFirstRunSetupService, FirstRunSetupService>();
-                    services.AddScoped<IAuthService, AuthService>();
-                    services.AddScoped<IUserPasswordHasher, Pbkdf2PasswordHasher>();
-                    services.AddScoped<IAccountManagementService, AccountManagementService>();
+                    services.AddSingleton(new RemoteIsshinServices(new HttpClient(new HttpClientHandler
+                    {
+                        AllowAutoRedirect = false
+                    })
+                    {
+                        BaseAddress = apiAddress
+                    }));
+                    services.AddSingleton<IUserSessionService, RemoteUserSessionService>();
                     services.AddScoped<IAuthorizationService, AuthorizationService>();
-                    services.AddScoped<IFleetManagementService, FleetManagementService>();
-                    services.AddScoped<ITravelClassManagementService, TravelClassManagementService>();
-                    services.AddScoped<IDashboardService, DashboardService>();
-                    services.AddScoped<ILoyaltyService, LoyaltyService>();
+                    services.AddSingleton<IFirstRunSetupService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IAuthService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IAccountManagementService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IFleetManagementService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<ITravelClassManagementService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IDashboardService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<ILoyaltyService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IAuditHistoryService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IReservationService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<ITicketSignatureService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddScoped<IAgencyReportService>(provider => new AgencyReportService(
                         provider.GetRequiredService<IDashboardService>(),
                         provider.GetRequiredService<IAuthorizationService>(),
                         provider.GetRequiredService<TimeProvider>(),
-                        Path.Combine(dataDirectory, "Reports")));
-                    services.AddScoped<IReservationService, ReservationService>();
+                        Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "IsshinAsshina",
+                            "Reports")));
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
                     services.AddScoped<IInvoicePdfService, InvoicePdfService>();
                     services.AddSingleton<IInvoiceEmailTransport, MailKitInvoiceEmailTransport>();
@@ -78,8 +84,6 @@ public partial class App : Application
                         SmtpEmailSettings.FromEnvironment(),
                         provider.GetRequiredService<IInvoiceEmailTransport>(),
                         provider.GetRequiredService<IAuthorizationService>()));
-                    services.AddSingleton<ITicketSignatureService>(_ =>
-                        new DpapiTicketSignatureService(Path.Combine(dataDirectory, "ticket-signing-key.bin")));
                     services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();
                     services.AddSingleton<ITarificationService, TarificationService>();
                     services.AddTransient<MainWindowViewModel>();
@@ -90,14 +94,14 @@ public partial class App : Application
             await _host.StartAsync();
             _logger = _host.Services.GetRequiredService<ILogger<App>>();
 
+            var assistant = _host.Services.GetRequiredService<IAgencyAssistant>();
+            if (!await assistant.IsAvailableAsync())
+            {
+                throw new RequiredOllamaUnavailableException();
+            }
+
             var splash = new SplashWindow();
             splash.Show();
-
-            using (var scope = _host.Services.CreateScope())
-            {
-                var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
-                await initializer.InitializeAsync();
-            }
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             await window.InitializeAsync();
@@ -111,9 +115,16 @@ public partial class App : Application
         {
             _logger?.LogCritical(exception, "L'application n'a pas pu démarrer.");
             MessageBox.Show(
-                exception is AuditIntegrityException
-                    ? "L'intégrité du journal d'audit n'a pas pu être vérifiée. Le démarrage est bloqué pour protéger les données. Contactez l'administrateur."
-                    : "Isshin Asshina n'a pas pu démarrer. Vérifiez les permissions du dossier de données. Si le problème persiste, contactez l'administrateur.",
+                exception switch
+                {
+                    AuditIntegrityException =>
+                        "L'intégrité du journal d'audit n'a pas pu être vérifiée. Le démarrage est bloqué pour protéger les données. Contactez l'administrateur.",
+                    RequiredOllamaUnavailableException =>
+                        $"Ollama et le modèle {OllamaAgencyAssistant.RequiredModel} sont obligatoires sur chaque poste. "
+                        + "Installez Ollama, téléchargez le modèle, démarrez le service local puis relancez Isshin.",
+                    _ =>
+                        "Isshin Asshina n'a pas pu joindre le serveur central. Vérifiez que le serveur est démarré, que ISSHIN_API_URL est correcte et que le réseau local est accessible."
+                },
                 "Erreur de démarrage",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -169,5 +180,9 @@ public partial class App : Application
         }
 
         base.OnExit(e);
+    }
+
+    private sealed class RequiredOllamaUnavailableException : Exception
+    {
     }
 }

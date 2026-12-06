@@ -25,6 +25,10 @@ public interface IFleetManagementService
         DateTimeOffset? maintenanceDueAtUtc,
         CancellationToken cancellationToken = default);
 
+    Task DeleteBusAsync(
+        Guid busId,
+        CancellationToken cancellationToken = default);
+
     Task<Guid> AddRouteAsync(
         string origin,
         string destination,

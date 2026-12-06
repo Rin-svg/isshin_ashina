@@ -128,6 +128,24 @@ public sealed class FleetManagementService : IFleetManagementService
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task DeleteBusAsync(
+        Guid busId,
+        CancellationToken cancellationToken = default)
+    {
+        RequireAdministrator();
+        var bus = await _context.Buses.SingleOrDefaultAsync(candidate => candidate.Id == busId, cancellationToken)
+            ?? throw new KeyNotFoundException("Le bus demandé n'existe pas.");
+        var hasDepartures = await _context.Departures
+            .AnyAsync(departure => departure.BusId == busId, cancellationToken);
+        if (hasDepartures)
+        {
+            throw new InvalidOperationException("Impossible de supprimer un bus qui a des départs planifiés ou passés.");
+        }
+
+        _context.Buses.Remove(bus);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<Guid> AddRouteAsync(
         string origin,
         string destination,

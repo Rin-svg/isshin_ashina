@@ -17,8 +17,9 @@ public sealed class FleetManagementServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.AddBusAsync("AA-100-AA", 40));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => fixture.Service.SetBusMaintenanceDueAsync(Guid.NewGuid(), DateTimeOffset.UtcNow));
-                    await Assert.ThrowsAsync<UnauthorizedAccessException>(
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => fixture.Service.UpdateRouteAsync(Guid.NewGuid(), "Abidjan", "Bouaké", 120));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.DeleteBusAsync(Guid.NewGuid()));
     }
 
     [Fact]
@@ -139,6 +140,43 @@ public sealed class FleetManagementServiceTests
 
         await fixture.Service.SetBusStatusAsync(bus.Id, BusStatus.OutOfService);
         Assert.Equal(BusStatus.OutOfService, (await fixture.Context.Buses.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task DeleteBusAsync_RemovesBusWithoutDepartures()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var busId = await fixture.Service.AddBusAsync("AA-100-AA", 40);
+
+        await fixture.Service.DeleteBusAsync(busId);
+
+        Assert.Empty(await fixture.Context.Buses.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DeleteBusAsync_RejectsBusWithDepartures()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var bus = new Bus("AA-100-AA", 40);
+        var route = new Route("Abidjan", "Bouaké", 120);
+        var departureAt = fixture.Clock.GetUtcNow().AddHours(1);
+        fixture.Context.AddRange(bus, route, new Departure(
+            route.Id,
+            bus.Id,
+            departureAt,
+            departureAt.AddMinutes(route.DurationMinutes)));
+        await fixture.Context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.DeleteBusAsync(bus.Id));
+        Assert.Single(await fixture.Context.Buses.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DeleteBusAsync_RejectsUnknownBus()
+    {
+        await using var fixture = await CreateFixtureAsync();
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => fixture.Service.DeleteBusAsync(Guid.NewGuid()));
     }
 
         [Fact]
