@@ -17,6 +17,8 @@ public sealed class FleetManagementServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.AddBusAsync("AA-100-AA", 40));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => fixture.Service.SetBusMaintenanceDueAsync(Guid.NewGuid(), DateTimeOffset.UtcNow));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => fixture.Service.UpdateRouteAsync(Guid.NewGuid(), "Abidjan", "Bouaké", 120));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Service.DeleteBusAsync(Guid.NewGuid()));
     }
 
@@ -138,9 +140,9 @@ public sealed class FleetManagementServiceTests
 
         await fixture.Service.SetBusStatusAsync(bus.Id, BusStatus.OutOfService);
         Assert.Equal(BusStatus.OutOfService, (await fixture.Context.Buses.SingleAsync()).Status);
-    }                                                                                   
+    }
 
-        [Fact]
+    [Fact]
     public async Task DeleteBusAsync_RemovesBusWithoutDepartures()
     {
         await using var fixture = await CreateFixtureAsync();
@@ -175,6 +177,59 @@ public sealed class FleetManagementServiceTests
         await using var fixture = await CreateFixtureAsync();
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() => fixture.Service.DeleteBusAsync(Guid.NewGuid()));
+    }
+
+        [Fact]
+    public async Task UpdateRouteAsync_ChangesRouteWithoutDepartures()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var routeId = await fixture.Service.AddRouteAsync("Abidjan", "Bouaké", 120);
+
+        await fixture.Service.UpdateRouteAsync(routeId, " Abidjan ", "Yamoussoukro", 150);
+
+        var route = await fixture.Context.Routes.SingleAsync();
+        Assert.Equal("Abidjan", route.Origin);
+        Assert.Equal("Yamoussoukro", route.Destination);
+        Assert.Equal(150, route.DurationMinutes);
+    }
+
+    [Fact]
+    public async Task UpdateRouteAsync_RejectsRouteWithDepartures()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var bus = new Bus("AA-100-AA", 40);
+        var route = new Route("Abidjan", "Bouaké", 120);
+        var departureAt = fixture.Clock.GetUtcNow().AddHours(1);
+        fixture.Context.AddRange(bus, route, new Departure(
+            route.Id,
+            bus.Id,
+            departureAt,
+            departureAt.AddMinutes(route.DurationMinutes)));
+        await fixture.Context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Service.UpdateRouteAsync(route.Id, "Abidjan", "Yamoussoukro", 150));
+        Assert.Equal("Bouaké", (await fixture.Context.Routes.SingleAsync()).Destination);
+    }
+
+    [Fact]
+    public async Task UpdateRouteAsync_RejectsUnknownRoute()
+    {
+        await using var fixture = await CreateFixtureAsync();
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => fixture.Service.UpdateRouteAsync(Guid.NewGuid(), "Abidjan", "Bouaké", 120));
+    }
+
+    [Fact]
+    public async Task UpdateRouteAsync_RejectsSameOriginAndDestination()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var routeId = await fixture.Service.AddRouteAsync("Abidjan", "Bouaké", 120);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => fixture.Service.UpdateRouteAsync(routeId, "Abidjan", "abidjan", 120));
+        Assert.Equal("Bouaké", (await fixture.Context.Routes.SingleAsync()).Destination);
     }
 
     private static async Task<ServiceFixture> CreateFixtureAsync(UserRole role = UserRole.Administrator)

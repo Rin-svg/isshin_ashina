@@ -177,6 +177,24 @@ fleet.MapPost("/routes", async (
         request.OriginLongitude,
         request.DestinationLatitude,
         request.DestinationLongitude)));
+fleet.MapPut("/routes/{id:guid}", async (
+    Guid id,
+    UpdateRouteRequest request,
+    IFleetManagementService service,
+    CancellationToken ct) =>
+{
+    await service.UpdateRouteAsync(
+        id,
+        request.Origin,
+        request.Destination,
+        request.DurationMinutes,
+        ct,
+        request.OriginLatitude,
+        request.OriginLongitude,
+        request.DestinationLatitude,
+        request.DestinationLongitude);
+    return Results.NoContent();
+});
 fleet.MapPost("/departures", async (
     ScheduleDepartureRequest request,
     IFleetManagementService service,

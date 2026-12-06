@@ -17,6 +17,14 @@ public sealed record AddRouteRequest(
     double? OriginLongitude,
     double? DestinationLatitude,
     double? DestinationLongitude);
+public sealed record UpdateRouteRequest(
+    string Origin,
+    string Destination,
+    int DurationMinutes,
+    double? OriginLatitude,
+    double? OriginLongitude,
+    double? DestinationLatitude,
+    double? DestinationLongitude);
 public sealed record ScheduleDepartureRequest(Guid RouteId, Guid BusId, DateTimeOffset DepartureAt);
 public sealed record AddTravelClassRequest(
     string Name,

@@ -153,6 +153,28 @@ internal sealed class RemoteIsshinServices :
                 destinationLongitude),
             cancellationToken);
 
+    public async Task UpdateRouteAsync(
+        Guid routeId,
+        string origin,
+        string destination,
+        int durationMinutes,
+        CancellationToken cancellationToken = default,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null) =>
+        await PutAsync(
+            $"api/fleet/routes/{routeId}",
+            new UpdateRouteRequest(
+                origin,
+                destination,
+                durationMinutes,
+                originLatitude,
+                originLongitude,
+                destinationLatitude,
+                destinationLongitude),
+            cancellationToken);
+
     public async Task<Guid> ScheduleDepartureAsync(
         Guid routeId,
         Guid busId,
@@ -459,6 +481,14 @@ internal sealed class RemoteIsshinServices :
     private sealed record BusStatusRequest(BusStatus Status);
     private sealed record MaintenanceRequest(DateTimeOffset? MaintenanceDueAtUtc);
     private sealed record AddRouteRequest(
+        string Origin,
+        string Destination,
+        int DurationMinutes,
+        double? OriginLatitude,
+        double? OriginLongitude,
+        double? DestinationLatitude,
+        double? DestinationLongitude);
+    private sealed record UpdateRouteRequest(
         string Origin,
         string Destination,
         int DurationMinutes,

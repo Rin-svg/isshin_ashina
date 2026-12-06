@@ -38,6 +38,16 @@ public interface IFleetManagementService
         double? originLongitude = null,
         double? destinationLatitude = null,
         double? destinationLongitude = null);
+            Task UpdateRouteAsync(
+        Guid routeId,
+        string origin,
+        string destination,
+        int durationMinutes,
+        CancellationToken cancellationToken = default,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null);
 
     Task<Guid> ScheduleDepartureAsync(
         Guid routeId,
