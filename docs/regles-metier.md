@@ -27,6 +27,20 @@ Le service de flotte permet actuellement de consulter la flotte, les trajets et 
 - La validation à l'embarquement exige une session administrateur ou contrôleur.
 - Les sièges disponibles sont calculés à partir de la capacité du bus affecté et des réservations actives du départ.
 
+### Annulation et remboursement
+
+Politique commerciale de l'agence :
+
+- Une réservation non payée (`Reserved`) peut être annulée gratuitement.
+- Une réservation payée (`Paid`) annulée au moins 12 heures avant l'heure de départ est remboursée à 90 % du prix payé (10 % de frais d'annulation).
+- Moins de 12 heures avant le départ, en cas d'absence du passager ou après le départ du bus : aucun remboursement.
+- Un passager déjà embarqué (`Boarded`) ne peut être ni annulé ni remboursé.
+- Si l'agence annule ou modifie le départ, le client choisit entre le remboursement intégral et le report gratuit sur un autre départ.
+- Le remboursement se fait avec le même moyen que le paiement (espèces ou Mobile Money).
+- L'administrateur et le caissier peuvent annuler une réservation et la rembourser.
+
+État de l'application : le service refuse déjà l'annulation après l'heure de départ ou pour un passager embarqué, et l'annulation est inscrite au journal d'audit. Il n'applique pas encore le délai de 12 heures et ne calcule ni n'enregistre aucun montant remboursé : le remboursement est donc effectué et suivi manuellement par l'agence.
+
 ## Tarification
 
 Le prix est le tarif de base de la classe, augmenté d'une majoration et diminué d'une remise. Les ajustements sont positifs ou nuls, la remise ne dépasse pas le montant avant remise, et le résultat est arrondi à deux décimales (arrondi commercial).
@@ -44,4 +58,4 @@ Le prix est le tarif de base de la classe, augmenté d'une majoration et diminu�
 - L'administrateur peut créer un rapport HTML journalier ou hebdomadaire à partir des agrégats du tableau de bord. Les rapports sont enregistrés sous `%LOCALAPPDATA%\\IsshinAsshina\\Reports`.
 - Le rapport exclut les données nominatives et échappe les textes affichés en HTML.
 
-Le remboursement, l'annulation après paiement selon une politique commerciale et la validation de l'impression sur une imprimante physique restent à préciser et tester avant mise en production.
+La validation de l'impression sur une imprimante physique reste à tester avant mise en production.
