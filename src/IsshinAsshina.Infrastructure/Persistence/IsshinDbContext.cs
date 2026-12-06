@@ -19,6 +19,7 @@ public sealed class IsshinDbContext(
     public DbSet<ReservationRefundTransaction> ReservationRefundTransactions => Set<ReservationRefundTransaction>();
     public DbSet<ReservationPayment> ReservationPayments => Set<ReservationPayment>();
     public DbSet<DepartureWaitlistEntry> DepartureWaitlistEntries => Set<DepartureWaitlistEntry>();
+    public DbSet<DailyAiReport> DailyAiReports => Set<DailyAiReport>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
 
@@ -212,6 +213,12 @@ public sealed class IsshinDbContext(
                 .WithMany()
                 .HasForeignKey(entry => entry.DepartureId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DailyAiReport>(entity =>
+        {
+            entity.HasKey(report => report.ReportDate);
+            entity.Property(report => report.Content).HasMaxLength(4000).IsRequired();
         });
 
         modelBuilder.Entity<UserAccount>(entity =>

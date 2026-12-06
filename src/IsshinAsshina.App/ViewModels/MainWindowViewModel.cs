@@ -68,6 +68,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private Guid? _selectedDashboardRouteId;
     private Guid? _selectedSaleTravelClassId;
     private string _dashboardStatusMessage = string.Empty;
+    private string _dailyAiReportContent = "Le rapport IA de la journée précédente n'est pas encore disponible.";
+    private string _dailyAiReportStatus = string.Empty;
+    private bool _isDailyAiReportLoading;
+    private DateTimeOffset? _dailyAiReportGeneratedAtUtc;
+    private DateOnly? _dailyAiReportDate;
     private decimal? _dashboardRevenue;
     private int _departuresToday;
     private int _activeReservationCount;
@@ -216,6 +221,28 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _dashboardStatusMessage;
         private set => SetProperty(ref _dashboardStatusMessage, value);
+    }
+
+    public string DailyAiReportContent
+    {
+        get => _dailyAiReportContent;
+        private set => SetProperty(ref _dailyAiReportContent, value);
+    }
+
+    public string DailyAiReportStatus
+    {
+        get => _dailyAiReportStatus;
+        private set => SetProperty(ref _dailyAiReportStatus, value);
+    }
+
+    public string DailyAiReportGeneratedAtDisplay => _dailyAiReportGeneratedAtUtc is { } generatedAt
+        ? $"Rapport du {_dailyAiReportDate:dd/MM/yyyy} · généré le {generatedAt.ToLocalTime():dd/MM/yyyy à HH:mm}"
+        : "Rapport quotidien généré automatiquement par l'IA sur le serveur.";
+
+    public bool IsDailyAiReportLoading
+    {
+        get => _isDailyAiReportLoading;
+        private set => SetProperty(ref _isDailyAiReportLoading, value);
     }
 
     public string DashboardRevenueDisplay => _dashboardRevenue is { } revenue
@@ -617,6 +644,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             await LoadFleetAsync(cancellationToken);
             await LoadReservationsAsync(cancellationToken);
             await LoadDashboardAsync(cancellationToken);
+            if (CanManageFleet)
+            {
+                await LoadDailyAiReportAsync(cancellationToken);
+            }
             await RefreshAssistantAvailabilityAsync(cancellationToken);
         }
         catch (Exception exception)
@@ -1456,6 +1487,84 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public Task ApplyDashboardFiltersAsync(CancellationToken cancellationToken = default) =>
         LoadDashboardAsync(cancellationToken);
 
+    public async Task LoadDailyAiReportAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanManageFleet || IsDailyAiReportLoading)
+        {
+            return;
+        }
+
+        IsDailyAiReportLoading = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IDailyAiReportService>();
+            var report = await service.GetLatestAsync(cancellationToken);
+            SetDailyAiReport(report);
+            DailyAiReportStatus = report is null
+                ? "Aucun rapport n'est encore disponible. Vérifiez Ollama sur le serveur puis relancez la génération."
+                : string.Empty;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            DailyAiReportStatus = "Votre session ne permet pas de consulter ce rapport.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de charger le rapport IA quotidien.");
+            DailyAiReportStatus = "Le rapport IA n'a pas pu être chargé. Vérifiez la connexion au serveur.";
+        }
+        finally
+        {
+            IsDailyAiReportLoading = false;
+        }
+    }
+
+    public async Task GenerateDailyAiReportAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanManageFleet || IsDailyAiReportLoading)
+        {
+            return;
+        }
+
+        IsDailyAiReportLoading = true;
+        DailyAiReportStatus = "Génération ou récupération du rapport d'hier…";
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IDailyAiReportService>();
+            var report = await service.GenerateYesterdayAsync(cancellationToken);
+            SetDailyAiReport(report);
+            DailyAiReportStatus = report is null
+                ? "Le serveur n'a pas retourné de rapport."
+                : "Rapport quotidien actualisé.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            DailyAiReportStatus = "Votre session ne permet pas de générer ce rapport.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de générer le rapport IA quotidien.");
+            DailyAiReportStatus = "Échec de génération. Vérifiez qu'Ollama et le modèle requis sont actifs sur le serveur.";
+        }
+        finally
+        {
+            IsDailyAiReportLoading = false;
+        }
+    }
+
+    private void SetDailyAiReport(DailyAiReport? report)
+    {
+        DailyAiReportContent = report?.Content
+            ?? "Le rapport IA de la journée précédente n'est pas encore disponible.";
+        _dailyAiReportGeneratedAtUtc = report?.GeneratedAtUtc;
+        _dailyAiReportDate = report?.ReportDate;
+        OnPropertyChanged(nameof(DailyAiReportGeneratedAtDisplay));
+    }
+
     private async Task LoadLoyaltyProfileAsync(
         string passengerName,
         CancellationToken cancellationToken)
@@ -1591,6 +1700,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(ActiveReservationCountDisplay));
             OnPropertyChanged(nameof(OccupancyDisplay));
             DashboardStatusMessage = string.Empty;
+            DailyAiReportContent = "Le rapport IA de la journée précédente n'est pas encore disponible.";
+            DailyAiReportStatus = string.Empty;
+            _dailyAiReportGeneratedAtUtc = null;
+            _dailyAiReportDate = null;
+            OnPropertyChanged(nameof(DailyAiReportGeneratedAtDisplay));
             using var reservationScope = _scopeFactory.CreateScope();
             var reservationService = reservationScope.ServiceProvider.GetRequiredService<IReservationService>();
             ReplaceItems(

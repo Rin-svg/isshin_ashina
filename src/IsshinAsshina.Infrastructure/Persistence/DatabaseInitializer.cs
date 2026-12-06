@@ -54,6 +54,7 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         await EnsureRefundTransactionTableAsync(cancellationToken);
         await EnsurePaymentTableAsync(cancellationToken);
         await EnsureWaitlistTableAsync(cancellationToken);
+        await EnsureDailyAiReportsTableAsync(cancellationToken);
         await EnsureReservationOperationalColumnsAsync(cancellationToken);
         await EnsureTravelClassPromotionColumnsAsync(cancellationToken);
         await InitializeAuditIntegrityAsync(cancellationToken);
@@ -132,6 +133,40 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         }
 
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task EnsureDailyAiReportsTableAsync(CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS `DailyAiReports` (
+                    `ReportDate` date NOT NULL,
+                    `GeneratedAtUtc` datetime(6) NOT NULL,
+                    `Content` varchar(4000) NOT NULL,
+                    CONSTRAINT `PK_DailyAiReports` PRIMARY KEY (`ReportDate`)
+                ) ENGINE=InnoDB;
+                """,
+                cancellationToken);
+            return;
+        }
+
+        if (context.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS "DailyAiReports" (
+                    "ReportDate" TEXT NOT NULL CONSTRAINT "PK_DailyAiReports" PRIMARY KEY,
+                    "GeneratedAtUtc" TEXT NOT NULL,
+                    "Content" TEXT NOT NULL
+                );
+                """,
+                cancellationToken);
+            return;
+        }
+
+        throw new InvalidOperationException("Le fournisseur ne prend pas en charge les rapports IA quotidiens.");
     }
 
     private async Task EnsureMariaDbTransactionalTablesAsync(CancellationToken cancellationToken)

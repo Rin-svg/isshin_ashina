@@ -17,6 +17,7 @@ internal sealed class RemoteIsshinServices :
     IFleetManagementService,
     ITravelClassManagementService,
     IDashboardService,
+    IDailyAiReportService,
     ILoyaltyService,
     IAuditHistoryService,
     IReservationService,
@@ -253,6 +254,12 @@ internal sealed class RemoteIsshinServices :
 
         return await GetAsync<DashboardSnapshot>(path, cancellationToken);
     }
+
+    public async Task<DailyAiReport?> GetLatestAsync(CancellationToken cancellationToken = default) =>
+        await GetAsync<DailyAiReport?>("api/reports/daily/latest", cancellationToken);
+
+    public async Task<DailyAiReport?> GenerateYesterdayAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<object, DailyAiReport?>("api/reports/daily/generate", new { }, cancellationToken);
 
     public async Task<PassengerLoyaltyProfile> GetProfileAsync(
         string passengerName,

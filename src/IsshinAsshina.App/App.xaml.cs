@@ -61,6 +61,8 @@ public partial class App : Application
                         provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<IDashboardService>(provider =>
                         provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IDailyAiReportService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<ILoyaltyService>(provider =>
                         provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<IAuditHistoryService>(provider =>

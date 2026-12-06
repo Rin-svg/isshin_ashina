@@ -257,6 +257,9 @@ public partial class MainWindow : Window
     private async void OnGenerateWeeklyReport(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).GenerateAgencyReportAsync(7);
 
+    private async void OnGenerateDailyAiReport(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).GenerateDailyAiReportAsync();
+
     private async void OnGenerateDailySalesCsvReport(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).GenerateSalesCsvReportAsync(1);
 

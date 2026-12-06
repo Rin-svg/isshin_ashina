@@ -55,6 +55,10 @@ builder.Services.AddScoped<IAuthorizationService, AuthorizationService>();
 builder.Services.AddScoped<IFleetManagementService, FleetManagementService>();
 builder.Services.AddScoped<ITravelClassManagementService, TravelClassManagementService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();
+builder.Services.AddScoped<DailyAiReportGenerator>();
+builder.Services.AddScoped<IDailyAiReportService, DailyAiReportService>();
+builder.Services.AddHostedService<DailyAiReportBackgroundService>();
 builder.Services.AddScoped<ILoyaltyService, LoyaltyService>();
 builder.Services.AddScoped<IReservationService, ReservationService>();
 builder.Services.AddScoped<ITicketSignatureService>(_ =>
@@ -258,6 +262,14 @@ app.MapGet("/api/dashboard/{periodDays:int}", async (
     IDashboardService service,
     CancellationToken ct) =>
     Results.Ok(await service.GetSnapshotAsync(periodDays, routeId, ct)));
+app.MapGet("/api/reports/daily/latest", async (
+    IDailyAiReportService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.GetLatestAsync(ct)));
+app.MapPost("/api/reports/daily/generate", async (
+    IDailyAiReportService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.GenerateYesterdayAsync(ct)));
 app.MapGet("/api/loyalty", async (
     string passengerName,
     ILoyaltyService service,

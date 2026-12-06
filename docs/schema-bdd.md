@@ -19,6 +19,7 @@ SQLite reste utilisé dans les tests et par les migrations EF Core historiques. 
 | `ReservationRefunds` | Cumul des remboursements partiels ou intégraux | Une ligne par réservation, montant cumulé positif |
 | `ReservationRefundTransactions` | Chaque opération de remboursement séparément | Montant positif ; clé étrangère restrictive ; index par réservation/date |
 | `DepartureWaitlistEntries` | File FIFO des passagers en attente et attribution éventuelle | Clé étrangère restrictive ; index départ/date |
+| `DailyAiReports` | Synthèse IA quotidienne à partir de métriques agrégées | Une ligne par date ; contenu sans identité de passager |
 | `Users` | Nom de connexion, empreinte du mot de passe, rôle, activation et compteurs de verrouillage | Nom d'utilisateur unique sans distinction de casse ; aucun mot de passe en clair ; rôle et compteur bornés |
 | `AuditLogEntries` | Événements d'authentification et de réservation reliés par une chaîne SHA-256 | Hash de l'entrée précédente unique ; l'identifiant d'acteur n'est pas une FK afin de conserver l'historique |
 
@@ -28,6 +29,6 @@ Les réservations enregistrent `TravelClassName`, `FareAmount`, `TotalPaidAmount
 
 ## Migrations et données d'exemple
 
-Les migrations EF Core sont dans `src/IsshinAsshina.Infrastructure/Persistence/Migrations`. Pour SQLite, `DatabaseInitializer` applique les migrations. Le serveur MariaDB crée le schéma initial avec `EnsureCreated`; pour les bases existantes, il ajoute de manière idempotente les tables de remboursements, transactions de remboursement, paiements et liste d'attente, ainsi que les colonnes de suivi et de promotion. Avant de créer les nouvelles clés étrangères et d'activer les opérations transactionnelles, il convertit au besoin `Departures` et `Reservations` en InnoDB. Sauvegarder la base avant cette évolution. Il insère ensuite les données d'exemple si les tables sont vides : 5 bus, les classes de billetterie, 6 trajets et des départs sur 7 jours. Aucun compte de connexion par défaut n'est créé.
+Les migrations EF Core sont dans `src/IsshinAsshina.Infrastructure/Persistence/Migrations`. Pour SQLite, `DatabaseInitializer` applique les migrations. Le serveur MariaDB crée le schéma initial avec `EnsureCreated`; pour les bases existantes, il ajoute de manière idempotente les tables de remboursements, transactions de remboursement, paiements, liste d'attente et `DailyAiReports`, ainsi que les colonnes de suivi et de promotion. Avant de créer les nouvelles clés étrangères et d'activer les opérations transactionnelles, il convertit au besoin `Departures` et `Reservations` en InnoDB. Sauvegarder la base avant cette évolution. Il insère ensuite les données d'exemple si les tables sont vides : 5 bus, les classes de billetterie, 6 trajets et des départs sur 7 jours. Aucun compte de connexion par défaut n'est créé.
 
 Les données d'exemple ne contiennent aucun utilisateur. Au premier lancement interactif, l'écran de configuration demande la création d'un compte administrateur avec un mot de passe choisi par l'utilisateur ; aucun mot de passe par défaut n'est créé.

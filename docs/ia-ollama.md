@@ -4,13 +4,13 @@ Ollama est obligatoire sur chaque ordinateur qui exécute Isshin. Au démarrage,
 
 ## Installation
 
-1. Installer Ollama depuis [ollama.com](https://ollama.com) sur chaque poste client, y compris le poste serveur s'il exécute aussi l'application.
+1. Installer Ollama depuis [ollama.com](https://ollama.com) sur chaque poste client et sur le poste WampServer qui héberge l'API.
 2. Télécharger le modèle sur chaque poste : `ollama pull llama3.2:1b`.
 3. Vérifier le modèle : `ollama list`.
-4. Laisser Ollama démarré dans la session Windows utilisée pour Isshin. Si Ollama ne démarre pas automatiquement, lancer `ollama serve` dans une console séparée.
+4. Laisser Ollama démarré sous le compte Windows qui exécute le client ou l'API. Si Ollama ne démarre pas automatiquement, lancer `ollama serve`.
 5. Exécuter le paquet `Install-IsshinClient.ps1` puis lancer Isshin. L'installateur et l'application vérifient tous deux le service et le modèle local.
 
-L'API Ollama doit rester accessible sur le poste client pendant l'utilisation de l'assistant. Isshin ne se connecte pas à l'Ollama d'un autre poste et ne télécharge pas le modèle automatiquement. Si le service s'arrête après le démarrage, l'assistant signale l'indisponibilité ; redémarrer Ollama et réessayer.
+Chaque client utilise exclusivement son Ollama local pour l'assistant interactif. Sur le poste WampServer, l'API utilise son Ollama local pour générer automatiquement un rapport quotidien à partir des indicateurs de la journée précédente. Le traitement serveur réessaie toutes les 15 minutes si Ollama ou le modèle requis est indisponible ; un administrateur peut également relancer la génération depuis le tableau de bord. Aucun client ne se connecte à l'Ollama d'un autre poste et le modèle n'est pas téléchargé automatiquement.
 
 ## Données et protections
 
@@ -23,5 +23,6 @@ L'API Ollama doit rester accessible sur le poste client pendant l'utilisation de
 - Les questions sont limitées à 1 000 caractères, les prompts à 8 Kio, les réponses à 16 Kio et les appels à un toutes les trois secondes. Les requêtes expirent après 12 secondes.
 - L'application journalise les événements d'appel et les erreurs techniques, pas le texte de la question ou la réponse.
 - Les réponses du modèle sont non fiables, informatives uniquement et ne peuvent pas lancer d'opération ni modifier les autorisations.
+- Le rapport quotidien est sauvegardé dans MariaDB, consultable par les administrateurs et ne contient que des agrégats (revenus, départs, réservations, annulations, remboursements et ventes par classe/trajet), sans identité de passager.
 
 Les tests automatisés couvrent les indicateurs, les alertes, l'endpoint local, la limite de requêtes et le mode dégradé. Un essai manuel avec `llama3.2:1b` a correctement restitué un taux d'occupation fourni dans les indicateurs ; les autres formulations et la fiabilité générale restent à vérifier manuellement.

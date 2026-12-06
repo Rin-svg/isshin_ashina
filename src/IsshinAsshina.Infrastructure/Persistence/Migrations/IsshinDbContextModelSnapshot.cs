@@ -50,6 +50,24 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("IsshinAsshina.Core.Domain.DailyAiReport", b =>
+                {
+                    b.Property<DateOnly>("ReportDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("GeneratedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ReportDate");
+
+                    b.ToTable("DailyAiReports");
+                });
+
             modelBuilder.Entity("IsshinAsshina.Core.Domain.Departure", b =>
                 {
                     b.Property<Guid>("Id")

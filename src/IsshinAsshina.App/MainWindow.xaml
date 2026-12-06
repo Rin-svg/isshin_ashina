@@ -688,6 +688,30 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <Border Background="#111827" CornerRadius="10" Padding="14" Margin="0,10,0,0"
+                                        Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="Rapport quotidien par IA" FontSize="13"
+                                                           FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+                                                <TextBlock Text="{Binding DailyAiReportGeneratedAtDisplay}" FontSize="10"
+                                                           Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Générer / actualiser"
+                                                    Style="{StaticResource SecondaryButton}" Height="32"
+                                                    Padding="10,0" Click="OnGenerateDailyAiReport" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding DailyAiReportContent}" TextWrapping="Wrap"
+                                                   Foreground="#CBD5E1" FontSize="11" Margin="0,10,0,0" />
+                                        <TextBlock Text="{Binding DailyAiReportStatus}" TextWrapping="Wrap"
+                                                   Foreground="#FDBA74" FontSize="10" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </Border>
                                 <TextBlock Text="Notifications internes — départs dans les 24 h"
                                            FontSize="11" FontWeight="SemiBold"
                                            Foreground="{StaticResource MutedBrush}" Margin="0,12,0,6" />

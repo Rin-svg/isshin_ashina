@@ -6,7 +6,7 @@
 - SDK .NET 10 pour compiler depuis les sources.
 - Git pour récupérer le dépôt.
 - WampServer avec le service MariaDB démarré sur le poste qui héberge le serveur Isshin.
-- Ollama installé et le modèle `llama3.2:1b` présent sur chaque poste qui exécutera l'application Isshin.
+- Ollama installé et le modèle `llama3.2:1b` présent sur chaque poste client, ainsi que sur le poste serveur pour produire les rapports quotidiens.
 
 ## Préparer le serveur central
 
@@ -143,9 +143,9 @@ La base MariaDB est centrale. Sauvegarder la base ainsi que le dossier configur�
 
 Les anciennes bases SQLite présentes dans `%LOCALAPPDATA%\IsshinAsshina\` ne sont pas importées automatiquement. Avant de mettre en service des données existantes, prévoir une migration contrôlée ; ne pas supprimer ces fichiers.
 
-## Ollama obligatoire sur chaque poste
+## Ollama obligatoire sur les postes clients et le serveur
 
-Suivre [`ia-ollama.md`](ia-ollama.md) sur chaque poste client (et sur le poste serveur s'il utilise également le client). Installer Ollama, exécuter `ollama pull llama3.2:1b` et laisser le service démarré sous le compte Windows du client. L'installateur et le démarrage d'Isshin contrôlent l'API locale `127.0.0.1:11434` et ce modèle ; Isshin ne démarre pas si l'un manque. Ollama n'est pas centralisé sur le serveur et aucun appel cloud n'est effectué. Ne saisissez pas de donnée personnelle dans les questions.
+Suivre [`ia-ollama.md`](ia-ollama.md) sur chaque poste client et sur le poste WampServer. Installer Ollama, exécuter `ollama pull llama3.2:1b` et laisser le service démarré sous le compte Windows concerné. L'installateur et le démarrage du client contrôlent l'API locale `127.0.0.1:11434` et ce modèle ; le client ne démarre pas si l'un manque. L'API du serveur utilise aussi son Ollama local pour créer automatiquement le rapport agrégé de la journée précédente ; en cas d'indisponibilité, elle réessaie toutes les 15 minutes. Les clients n'accèdent jamais à l'Ollama du serveur, et aucun appel cloud n'est effectué. Ne saisissez pas de donnée personnelle dans les questions.
 
 ## Limites avant mise en production
 
