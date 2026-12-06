@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IsshinAsshina.Infrastructur
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IsshinAsshina.App.Tests", "tests\IsshinAsshina.App.Tests\IsshinAsshina.App.Tests.csproj", "{24AADE9C-87B0-46F9-BD74-75A4BC7C57A4}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IsshinAsshina.Server", "src\IsshinAsshina.Server\IsshinAsshina.Server.csproj", "{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -101,6 +103,18 @@ Global
 		{24AADE9C-87B0-46F9-BD74-75A4BC7C57A4}.Release|x64.Build.0 = Release|Any CPU
 		{24AADE9C-87B0-46F9-BD74-75A4BC7C57A4}.Release|x86.ActiveCfg = Release|Any CPU
 		{24AADE9C-87B0-46F9-BD74-75A4BC7C57A4}.Release|x86.Build.0 = Release|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Debug|x64.Build.0 = Debug|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Debug|x86.Build.0 = Debug|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Release|x64.ActiveCfg = Release|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Release|x64.Build.0 = Release|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Release|x86.ActiveCfg = Release|Any CPU
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -112,5 +126,6 @@ Global
 		{0A4EC92B-9DF5-49C0-A890-F075B49646CB} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{5E726A51-36EA-4C8D-BDD7-5E1FB5F87BBA} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{24AADE9C-87B0-46F9-BD74-75A4BC7C57A4} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{670C0A21-6474-4A89-9CD2-A4D4504FEBCD} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

@@ -12,15 +12,15 @@ Le bouton « Déconnexion » ferme la session. Une session inactive expire autom
 
 | Rôle | Actions disponibles |
 |---|---|
-| Administrateur | Gestion de la flotte, des comptes et des départs ; ventes, paiements et annulations ; validation d'embarquement ; rapports |
-| Caissier | Vente de billets, consultation des départs et réservations, paiements, annulations et fidélité |
+| Administrateur | Gestion de la flotte, des comptes et des départs ; ventes, paiements, annulations et remboursements ; recherche d'historique ; validation d'embarquement ; rapports |
+| Caissier | Vente de billets, consultation des départs et réservations, recherche d'historique, paiements, annulations, remboursements et fidélité |
 | Contrôleur | Consultation des réservations et validation des billets à l'embarquement |
 
 Les services contrôlent aussi les autorisations : masquer un bouton ne constitue pas la seule protection.
 
 ## Préparer l'exploitation
 
-L'administrateur peut ajouter des bus, indiquer leur capacité et leur état, renseigner l'échéance de maintenance, créer les trajets, ajouter les classes tarifaires et planifier les départs. Un bus indisponible ne peut pas être utilisé pour une vente.
+L'administrateur peut ajouter des bus, indiquer leur capacité et leur état, renseigner l'échéance de maintenance, créer les trajets, ajouter les classes tarifaires et planifier les départs. Une classe peut recevoir une promotion de 1 à 90 %, avec dates locales `AAAA-MM-JJ HH:mm` (début inclus, fin exclue). Un bus indisponible ne peut pas être utilisé pour une vente.
 
 Sur une base neuve, l'application ajoute des données de démonstration. Elles sont synthétiques et servent à illustrer le tableau de bord ; ne les confondez pas avec des ventes réelles.
 
@@ -29,21 +29,31 @@ Sur une base neuve, l'application ajoute des données de démonstration. Elles s
 1. Dans la section des réservations, choisir le départ et la classe de voyage.
 2. Saisir le nom du passager. Le bouton « Fidélité » affiche son profil calculé à partir de ses billets payés ou embarqués.
 3. Sélectionner un siège libre sur le plan, puis choisir « Réserver le siège ».
-4. Sélectionner la réservation et choisir « Marquer payé » après encaissement.
+4. Sélectionner la réservation, saisir le montant reçu, choisir le mode de paiement puis « Enregistrer le paiement ». Plusieurs paiements sont possibles ; le billet passe à payé lorsque le solde est réglé. « Marquer payé » reste un raccourci pour encaisser le solde en espèces.
 5. Choisir « Générer le billet PDF ». Le PDF est au format horizontal **200 × 82 mm**, et non sur une page A4.
 6. Pour une réservation payée ou embarquée, saisir l'adresse du client dans « Envoyer la facture par courriel » et lancer l'envoi. La configuration SMTP doit être fournie par l'administrateur de l'installation ; un message confirme l'envoi ou signale l'échec.
 
-Le tarif et la classe sont enregistrés comme instantané de vente. La remise de fidélité est calculée lors de la réservation.
+Le tarif et la classe sont enregistrés comme instantané de vente. Une promotion active est appliquée avant la remise de fidélité.
 Les factures sont en A4 et les informations légales doivent être complétées par l'agence. Voir [la configuration SMTP et les limites](factures-courriel.md).
+
+## Rechercher un passager et rembourser
+
+Les administrateurs et caissiers peuvent rechercher un passager par au moins deux caractères de son nom. Jusqu'à 100 voyages récents sont affichés, avec le trajet, le départ, le siège, l'état et le tarif. La recherche est effectuée sur le serveur après déchiffrement des noms ; les noms restent chiffrés dans la base.
+
+Un remboursement partiel ou intégral est possible uniquement pour un billet payé, non embarqué et avant le départ, sans dépasser le montant encaissé restant. Le remboursement intégral annule le billet et libère le siège. Une annulation d'une réservation ayant reçu un acompte rembourse automatiquement les sommes encaissées.
+
+Quand le départ est complet, le caissier peut ajouter un passager à la liste d'attente. Une place libérée est attribuée à la plus ancienne inscription, sous forme d'une nouvelle réservation à régler. Le manifeste (trajet, passagers, sièges et statuts) peut être exporté en CSV depuis la sélection du départ.
 
 ## Contrôler l'embarquement
 
-Un administrateur ou un contrôleur sélectionne le départ, puis scanne le QR code ou colle son contenu dans le champ de validation et choisit « Valider le billet et embarquer ». Seuls les billets signés, payés et associés au bon départ peuvent être validés ; un billet déjà embarqué est refusé.
+Un administrateur ou un contrôleur sélectionne le départ, puis scanne le QR code avec un lecteur USB configuré comme clavier ou colle son contenu dans le champ de validation et choisit « Valider le billet et embarquer ». Seuls les billets signés, payés et associés au bon départ peuvent être validés ; un billet déjà embarqué est refusé.
 
 La lecture du QR et l'impression doivent encore être essayées avec le matériel réellement utilisé par l'agence.
 
 ## Tableau de bord, rapports et assistant
 
-Le tableau de bord présente les indicateurs disponibles, dont les départs à venir, le remplissage, les revenus selon le rôle, les alertes de maintenance et les anomalies de revenus. L'administrateur peut exporter un rapport HTML journalier (« Rapport 1 j ») ou hebdomadaire (« Rapport 7 j »).
+Le tableau de bord présente les indicateurs disponibles, dont les départs à venir, le remplissage, les revenus selon le rôle, les alertes de maintenance et les anomalies de revenus. Les notifications internes des prochaines 24 heures indiquent le trajet, le bus et les réservations payées ou à régulariser ; elles ne contactent pas les passagers. L'administrateur peut exporter les rapports HTML et CSV, comprenant ventes par période, classe et trajet, annulations et remboursements. Ces rapports sont agrégés et n'incluent pas les noms. Les manifestes constituent un export nominatif distinct. L'administrateur peut également charger les 100 dernières entrées du journal d'audit dans la section flotte.
 
-L'assistant est facultatif et nécessite Ollama en cours d'exécution. Il reçoit des indicateurs agrégés ainsi que la question saisie ; n'y incluez aucune donnée personnelle. Ses réponses sont informatives et ne remplacent pas les contrôles métier.
+Les remboursements sont visibles par historique; les modifications des classes ne réécrivent pas les anciens prix de vente, qui restent conservés sur chaque réservation.
+
+Ollama et le modèle `llama3.2:1b` doivent être installés et actifs localement sur chaque poste qui exécute Isshin ; l'application refuse de démarrer s'ils manquent. L'assistant reçoit des indicateurs agrégés ainsi que la question saisie ; n'y incluez aucune donnée personnelle. Ses réponses sont informatives et ne remplacent pas les contrôles métier.

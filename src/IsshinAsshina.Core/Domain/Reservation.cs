@@ -63,6 +63,7 @@ public sealed class Reservation
         CreatedAt = createdAt;
         TravelClassName = travelClassName.Trim();
         FareAmount = decimal.Round(fareAmount, 2, MidpointRounding.AwayFromZero);
+        TotalPaidAmount = 0m;
         TicketCategory = ticketCategory;
         IncludedBaggageKg = includedBaggageKg;
         Status = ReservationStatus.Reserved;
@@ -75,9 +76,11 @@ public sealed class Reservation
     public DateTimeOffset CreatedAt { get; private set; }
     public string TravelClassName { get; private set; } = "Non renseignée";
     public decimal FareAmount { get; private set; }
+    public decimal TotalPaidAmount { get; private set; }
     public TicketCategory TicketCategory { get; private set; }
     public int IncludedBaggageKg { get; private set; }
     public DateTimeOffset? PaidAtUtc { get; private set; }
+    public DateTimeOffset? CancelledAtUtc { get; private set; }
     public ReservationStatus Status { get; private set; }
 
     public void MarkPaid() => MarkPaid(CreatedAt);
@@ -92,6 +95,7 @@ public sealed class Reservation
 
         Status = ReservationStatus.Paid;
         PaidAtUtc = paidAtUtc;
+        TotalPaidAmount = FareAmount;
     }
 
     public void MarkBoarded()
@@ -100,14 +104,22 @@ public sealed class Reservation
         Status = ReservationStatus.Boarded;
     }
 
-    public void Cancel()
+    public void Cancel() => Cancel(CreatedAt);
+
+    public void Cancel(DateTimeOffset cancelledAtUtc)
     {
         if (Status is ReservationStatus.Boarded or ReservationStatus.Cancelled)
         {
             throw new InvalidOperationException("Cette réservation ne peut plus être annulée.");
         }
 
+        if (cancelledAtUtc.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("La date d'annulation doit être fournie en UTC.", nameof(cancelledAtUtc));
+        }
+
         Status = ReservationStatus.Cancelled;
+        CancelledAtUtc = cancelledAtUtc;
     }
 
     private void EnsureStatus(ReservationStatus requiredStatus)
