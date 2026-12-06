@@ -46,6 +46,7 @@ builder.Services.AddSingleton<IAuditIntegrityKey>(_ =>
     new DpapiAuditIntegrityKey(Path.Combine(dataDirectory, "audit-integrity-key.bin")));
 builder.Services.AddScoped<DatabaseInitializer>();
 builder.Services.AddScoped<IAuditTrail, AuditTrailService>();
+builder.Services.AddScoped<IAuditHistoryService, AuditTrailService>();
 builder.Services.AddScoped<IFirstRunSetupService, FirstRunSetupService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserPasswordHasher, Pbkdf2PasswordHasher>();
@@ -194,7 +195,10 @@ classes.MapPost("/", async (
         request.BaseFare,
         ct,
         request.Category,
-        request.IncludedBaggageKg)));
+        request.IncludedBaggageKg,
+        request.PromotionDiscountPercent,
+        request.PromotionStartsAtUtc,
+        request.PromotionEndsAtUtc)));
 classes.MapPut("/{id:guid}", async (
     Guid id,
     UpdateTravelClassRequest request,
@@ -207,7 +211,10 @@ classes.MapPut("/{id:guid}", async (
         request.BaseFare,
         ct,
         request.Category,
-        request.IncludedBaggageKg);
+        request.IncludedBaggageKg,
+        request.PromotionDiscountPercent,
+        request.PromotionStartsAtUtc,
+        request.PromotionEndsAtUtc);
     return Results.NoContent();
 });
 classes.MapDelete("/{id:guid}", async (
@@ -230,6 +237,11 @@ app.MapGet("/api/loyalty", async (
     ILoyaltyService service,
     CancellationToken ct) =>
     Results.Ok(await service.GetProfileAsync(passengerName, ct)));
+app.MapGet("/api/audit/recent", async (
+    int? limit,
+    IAuditHistoryService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.GetRecentEntriesAsync(limit ?? 100, ct)));
 
 var reservations = app.MapGroup("/api/reservations");
 reservations.MapGet("/departures", async (IReservationService service, CancellationToken ct) =>
@@ -244,6 +256,11 @@ reservations.MapGet("/departures/{id:guid}", async (
     IReservationService service,
     CancellationToken ct) =>
     Results.Ok(await service.GetReservationsAsync(id, ct)));
+reservations.MapGet("/departures/{id:guid}/manifest", async (
+    Guid id,
+    IReservationService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.GetDepartureManifestAsync(id, ct)));
 reservations.MapGet("/passenger-history", async (
     string passengerName,
     IReservationService service,
@@ -253,6 +270,11 @@ reservations.MapGet("/departure-notifications", async (
     IReservationService service,
     CancellationToken ct) =>
     Results.Ok(await service.GetUpcomingDepartureNotificationsAsync(ct)));
+reservations.MapGet("/departures/{id:guid}/waitlist", async (
+    Guid id,
+    IReservationService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.GetWaitlistAsync(id, ct)));
 reservations.MapGet("/classes", async (IReservationService service, CancellationToken ct) =>
     Results.Ok(await service.GetTravelClassesForSaleAsync(ct)));
 reservations.MapPost("/", async (
@@ -274,12 +296,30 @@ reservations.MapPost("/", async (
             ct);
     return Results.Ok(id);
 });
+reservations.MapPost("/waitlist", async (
+    JoinWaitlistRequest request,
+    IReservationService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.JoinWaitlistAsync(
+        request.DepartureId,
+        request.PassengerName,
+        request.TravelClassId,
+        ct)));
 reservations.MapPut("/{id:guid}/paid", async (
     Guid id,
     IReservationService service,
     CancellationToken ct) =>
 {
     await service.MarkPaidAsync(id, ct);
+    return Results.NoContent();
+});
+reservations.MapPost("/{id:guid}/payments", async (
+    Guid id,
+    RecordPaymentRequest request,
+    IReservationService service,
+    CancellationToken ct) =>
+{
+    await service.RecordPaymentAsync(id, request.Amount, request.Method, ct);
     return Results.NoContent();
 });
 reservations.MapPut("/{id:guid}/cancel", async (
@@ -296,6 +336,15 @@ reservations.MapPut("/{id:guid}/refund", async (
     CancellationToken ct) =>
 {
     await service.RefundAsync(id, ct);
+    return Results.NoContent();
+});
+reservations.MapPost("/{id:guid}/refunds", async (
+    Guid id,
+    RefundRequest request,
+    IReservationService service,
+    CancellationToken ct) =>
+{
+    await service.RefundAsync(id, request.Amount, ct);
     return Results.NoContent();
 });
 reservations.MapPut("/{id:guid}/boarded", async (

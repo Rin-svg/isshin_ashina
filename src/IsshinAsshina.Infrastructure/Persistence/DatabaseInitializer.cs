@@ -49,7 +49,13 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
             await context.Database.EnsureCreatedAsync(cancellationToken);
         }
 
+        await EnsureMariaDbTransactionalTablesAsync(cancellationToken);
         await EnsureRefundTableAsync(cancellationToken);
+        await EnsureRefundTransactionTableAsync(cancellationToken);
+        await EnsurePaymentTableAsync(cancellationToken);
+        await EnsureWaitlistTableAsync(cancellationToken);
+        await EnsureReservationOperationalColumnsAsync(cancellationToken);
+        await EnsureTravelClassPromotionColumnsAsync(cancellationToken);
         await InitializeAuditIntegrityAsync(cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -128,6 +134,53 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         await transaction.CommitAsync(cancellationToken);
     }
 
+    private async Task EnsureMariaDbTransactionalTablesAsync(CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            return;
+        }
+
+        foreach (var tableName in new[] { "Departures", "Reservations" })
+        {
+            var connection = context.Database.GetDbConnection();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT ENGINE
+                FROM INFORMATION_SCHEMA.TABLES
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = @tableName;
+                """;
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = "@tableName";
+            parameter.Value = tableName;
+            command.Parameters.Add(parameter);
+            if (connection.State != System.Data.ConnectionState.Open)
+            {
+                await connection.OpenAsync(cancellationToken);
+            }
+
+            var engine = Convert.ToString(
+                await command.ExecuteScalarAsync(cancellationToken),
+                System.Globalization.CultureInfo.InvariantCulture);
+            if (string.IsNullOrWhiteSpace(engine))
+            {
+                throw new InvalidOperationException($"La table MariaDB {tableName} est introuvable.");
+            }
+
+            if (!string.Equals(engine, "InnoDB", StringComparison.OrdinalIgnoreCase))
+            {
+                var alterStatement = tableName switch
+                {
+                    "Departures" => "ALTER TABLE `Departures` ENGINE=InnoDB;",
+                    "Reservations" => "ALTER TABLE `Reservations` ENGINE=InnoDB;",
+                    _ => throw new InvalidOperationException("Table MariaDB non autorisée.")
+                };
+                await context.Database.ExecuteSqlRawAsync(alterStatement, cancellationToken);
+            }
+        }
+    }
+
     private async Task EnsureRefundTableAsync(CancellationToken cancellationToken)
     {
         if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
@@ -162,6 +215,316 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         }
 
         throw new InvalidOperationException("Le fournisseur de base de données ne prend pas en charge les remboursements.");
+    }
+
+    private async Task EnsureWaitlistTableAsync(CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS `DepartureWaitlistEntries` (
+                    `Id` char(36) NOT NULL,
+                    `DepartureId` char(36) NOT NULL,
+                    `PassengerName` varchar(2048) NOT NULL,
+                    `CreatedAtUtc` datetime(6) NOT NULL,
+                    `TravelClassName` varchar(40) NOT NULL,
+                    `FareAmount` decimal(12,2) NOT NULL,
+                    `TicketCategory` int NOT NULL,
+                    `IncludedBaggageKg` int NOT NULL,
+                    `PromotedReservationId` char(36) NULL,
+                    `PromotedAtUtc` datetime(6) NULL,
+                    CONSTRAINT `PK_DepartureWaitlistEntries` PRIMARY KEY (`Id`),
+                    CONSTRAINT `FK_DepartureWaitlistEntries_Departures_DepartureId`
+                        FOREIGN KEY (`DepartureId`) REFERENCES `Departures` (`Id`) ON DELETE RESTRICT,
+                    INDEX `IX_Waitlist_Departure_Created_Promoted`
+                        (`DepartureId`, `CreatedAtUtc`, `PromotedAtUtc`)
+                ) ENGINE=InnoDB;
+                """,
+                cancellationToken);
+            return;
+        }
+
+        if (context.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS "DepartureWaitlistEntries" (
+                    "Id" TEXT NOT NULL CONSTRAINT "PK_DepartureWaitlistEntries" PRIMARY KEY,
+                    "DepartureId" TEXT NOT NULL,
+                    "PassengerName" TEXT NOT NULL,
+                    "CreatedAtUtc" TEXT NOT NULL,
+                    "TravelClassName" TEXT NOT NULL,
+                    "FareAmount" TEXT NOT NULL,
+                    "TicketCategory" INTEGER NOT NULL,
+                    "IncludedBaggageKg" INTEGER NOT NULL,
+                    "PromotedReservationId" TEXT NULL,
+                    "PromotedAtUtc" TEXT NULL,
+                    CONSTRAINT "FK_DepartureWaitlistEntries_Departures_DepartureId"
+                        FOREIGN KEY ("DepartureId") REFERENCES "Departures" ("Id") ON DELETE RESTRICT
+                );
+                CREATE INDEX IF NOT EXISTS "IX_Waitlist_Departure_Created_Promoted"
+                    ON "DepartureWaitlistEntries" ("DepartureId", "CreatedAtUtc", "PromotedAtUtc");
+                """,
+                cancellationToken);
+            return;
+        }
+
+        throw new InvalidOperationException("Le fournisseur de base de données ne prend pas en charge la liste d'attente.");
+    }
+
+    private async Task EnsurePaymentTableAsync(CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS `ReservationPayments` (
+                    `Id` char(36) NOT NULL,
+                    `ReservationId` char(36) NOT NULL,
+                    `Amount` decimal(12,2) NOT NULL,
+                    `Method` int NOT NULL,
+                    `ProcessedAtUtc` datetime(6) NOT NULL,
+                    CONSTRAINT `PK_ReservationPayments` PRIMARY KEY (`Id`),
+                    CONSTRAINT `FK_ReservationPayments_Reservations_ReservationId`
+                        FOREIGN KEY (`ReservationId`) REFERENCES `Reservations` (`Id`) ON DELETE RESTRICT,
+                    CONSTRAINT `CK_ReservationPayment_Amount` CHECK (`Amount` > 0),
+                    INDEX `IX_ReservationPayments_ReservationId_ProcessedAtUtc`
+                        (`ReservationId`, `ProcessedAtUtc`)
+                ) ENGINE=InnoDB;
+                """,
+                cancellationToken);
+            return;
+        }
+
+        if (context.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS "ReservationPayments" (
+                    "Id" TEXT NOT NULL CONSTRAINT "PK_ReservationPayments" PRIMARY KEY,
+                    "ReservationId" TEXT NOT NULL,
+                    "Amount" TEXT NOT NULL,
+                    "Method" INTEGER NOT NULL,
+                    "ProcessedAtUtc" TEXT NOT NULL,
+                    CONSTRAINT "FK_ReservationPayments_Reservations_ReservationId"
+                        FOREIGN KEY ("ReservationId") REFERENCES "Reservations" ("Id") ON DELETE RESTRICT,
+                    CONSTRAINT "CK_ReservationPayment_Amount" CHECK ("Amount" > 0)
+                );
+                CREATE INDEX IF NOT EXISTS "IX_ReservationPayments_ReservationId_ProcessedAtUtc"
+                    ON "ReservationPayments" ("ReservationId", "ProcessedAtUtc");
+                """,
+                cancellationToken);
+            return;
+        }
+
+        throw new InvalidOperationException("Le fournisseur de base de données ne prend pas en charge les paiements.");
+    }
+
+    private async Task EnsureRefundTransactionTableAsync(CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS `ReservationRefundTransactions` (
+                    `Id` char(36) NOT NULL,
+                    `ReservationId` char(36) NOT NULL,
+                    `Amount` decimal(12,2) NOT NULL,
+                    `ProcessedAtUtc` datetime(6) NOT NULL,
+                    CONSTRAINT `PK_ReservationRefundTransactions` PRIMARY KEY (`Id`),
+                    CONSTRAINT `FK_ReservationRefundTransactions_Reservations_ReservationId`
+                        FOREIGN KEY (`ReservationId`) REFERENCES `Reservations` (`Id`) ON DELETE RESTRICT,
+                    CONSTRAINT `CK_ReservationRefundTransaction_Amount` CHECK (`Amount` > 0),
+                    INDEX `IX_ReservationRefundTransactions_ReservationId_ProcessedAtUtc`
+                        (`ReservationId`, `ProcessedAtUtc`)
+                ) ENGINE=InnoDB;
+                """,
+                cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO `ReservationRefundTransactions`
+                    (`Id`, `ReservationId`, `Amount`, `ProcessedAtUtc`)
+                SELECT refund.`ReservationId`, refund.`ReservationId`, refund.`Amount`, refund.`ProcessedAtUtc`
+                FROM `ReservationRefunds` AS refund
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM `ReservationRefundTransactions` AS tx
+                    WHERE tx.`Id` = refund.`ReservationId`);
+                """,
+                cancellationToken);
+            return;
+        }
+
+        if (context.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS "ReservationRefundTransactions" (
+                    "Id" TEXT NOT NULL CONSTRAINT "PK_ReservationRefundTransactions" PRIMARY KEY,
+                    "ReservationId" TEXT NOT NULL,
+                    "Amount" TEXT NOT NULL,
+                    "ProcessedAtUtc" TEXT NOT NULL,
+                    CONSTRAINT "FK_ReservationRefundTransactions_Reservations_ReservationId"
+                        FOREIGN KEY ("ReservationId") REFERENCES "Reservations" ("Id") ON DELETE RESTRICT,
+                    CONSTRAINT "CK_ReservationRefundTransaction_Amount" CHECK ("Amount" > 0)
+                );
+                CREATE INDEX IF NOT EXISTS "IX_ReservationRefundTransactions_ReservationId_ProcessedAtUtc"
+                    ON "ReservationRefundTransactions" ("ReservationId", "ProcessedAtUtc");
+                INSERT OR IGNORE INTO "ReservationRefundTransactions"
+                    ("Id", "ReservationId", "Amount", "ProcessedAtUtc")
+                SELECT "ReservationId", "ReservationId", "Amount", "ProcessedAtUtc"
+                FROM "ReservationRefunds";
+                """,
+                cancellationToken);
+            return;
+        }
+
+        throw new InvalidOperationException("Le fournisseur ne prend pas en charge l'historique des remboursements.");
+    }
+
+    private async Task EnsureReservationOperationalColumnsAsync(CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var columns = new[]
+            {
+                "CancelledAtUtc",
+                "TotalPaidAmount"
+            };
+            foreach (var columnName in columns)
+            {
+                var connection = context.Database.GetDbConnection();
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+                    SELECT COUNT(*)
+                    FROM INFORMATION_SCHEMA.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE()
+                      AND TABLE_NAME = 'Reservations'
+                      AND COLUMN_NAME = @columnName;
+                    """;
+                var parameter = command.CreateParameter();
+                parameter.ParameterName = "@columnName";
+                parameter.Value = columnName;
+                command.Parameters.Add(parameter);
+                if (connection.State != System.Data.ConnectionState.Open)
+                {
+                    await connection.OpenAsync(cancellationToken);
+                }
+
+                var columnExists = Convert.ToInt32(
+                    await command.ExecuteScalarAsync(cancellationToken),
+                    System.Globalization.CultureInfo.InvariantCulture) > 0;
+                if (!columnExists)
+                {
+                    var alterStatement = columnName switch
+                    {
+                        "CancelledAtUtc" =>
+                            "ALTER TABLE `Reservations` ADD COLUMN `CancelledAtUtc` datetime(6) NULL;",
+                        "TotalPaidAmount" =>
+                            "ALTER TABLE `Reservations` ADD COLUMN `TotalPaidAmount` decimal(12,2) NOT NULL DEFAULT 0;",
+                        _ => throw new InvalidOperationException("Colonne de réservation non autorisée.")
+                    };
+                    await context.Database.ExecuteSqlRawAsync(alterStatement, cancellationToken);
+                }
+            }
+
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE `Reservations` SET `TotalPaidAmount` = `FareAmount` WHERE `Status` IN (1, 2) AND `TotalPaidAmount` = 0;",
+                cancellationToken);
+            return;
+        }
+
+        if (context.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var connection = context.Database.GetDbConnection();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA table_info(\"Reservations\");";
+            if (connection.State != System.Data.ConnectionState.Open)
+            {
+                await connection.OpenAsync(cancellationToken);
+            }
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var columns = new HashSet<string>(StringComparer.Ordinal);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                columns.Add(reader.GetString(1));
+            }
+
+            await reader.DisposeAsync();
+            if (!columns.Contains("CancelledAtUtc"))
+            {
+                await context.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE \"Reservations\" ADD COLUMN \"CancelledAtUtc\" TEXT NULL;",
+                    cancellationToken);
+            }
+            if (!columns.Contains("TotalPaidAmount"))
+            {
+                await context.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE \"Reservations\" ADD COLUMN \"TotalPaidAmount\" TEXT NOT NULL DEFAULT '0';",
+                    cancellationToken);
+            }
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE \"Reservations\" SET \"TotalPaidAmount\" = \"FareAmount\" WHERE \"Status\" IN (1, 2) AND \"TotalPaidAmount\" = '0';",
+                cancellationToken);
+
+            return;
+        }
+
+        throw new InvalidOperationException("Le fournisseur de base de données ne prend pas en charge les réservations.");
+    }
+
+    private async Task EnsureTravelClassPromotionColumnsAsync(CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            return;
+        }
+
+        var columns = new[]
+        {
+            "PromotionDiscountPercent",
+            "PromotionStartsAtUtc",
+            "PromotionEndsAtUtc"
+        };
+        foreach (var columnName in columns)
+        {
+            var connection = context.Database.GetDbConnection();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT COUNT(*)
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'TravelClasses'
+                  AND COLUMN_NAME = @columnName;
+                """;
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = "@columnName";
+            parameter.Value = columnName;
+            command.Parameters.Add(parameter);
+            if (connection.State != System.Data.ConnectionState.Open)
+            {
+                await connection.OpenAsync(cancellationToken);
+            }
+
+            var columnExists = Convert.ToInt32(
+                await command.ExecuteScalarAsync(cancellationToken),
+                System.Globalization.CultureInfo.InvariantCulture) > 0;
+            if (!columnExists)
+            {
+                var alterStatement = columnName switch
+                {
+                    "PromotionDiscountPercent" =>
+                        "ALTER TABLE `TravelClasses` ADD COLUMN `PromotionDiscountPercent` int NULL;",
+                    "PromotionStartsAtUtc" =>
+                        "ALTER TABLE `TravelClasses` ADD COLUMN `PromotionStartsAtUtc` datetime(6) NULL;",
+                    "PromotionEndsAtUtc" =>
+                        "ALTER TABLE `TravelClasses` ADD COLUMN `PromotionEndsAtUtc` datetime(6) NULL;",
+                    _ => throw new InvalidOperationException("Colonne de promotion non autorisée.")
+                };
+                await context.Database.ExecuteSqlRawAsync(alterStatement, cancellationToken);
+            }
+        }
     }
 
     private async Task InitializeAuditIntegrityAsync(CancellationToken cancellationToken)

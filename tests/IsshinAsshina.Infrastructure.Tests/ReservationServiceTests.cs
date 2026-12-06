@@ -94,6 +94,33 @@ public sealed class ReservationServiceTests
     }
 
     [Fact]
+    public async Task ReserveAsync_AppliesAnActivePromotionAndStoresTheDiscountedFare()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var travelClass = new TravelClass(
+            "Promotion",
+            10000m,
+            promotionDiscountPercent: 20,
+            promotionStartsAtUtc: fixture.Clock.GetUtcNow().AddHours(-1),
+            promotionEndsAtUtc: fixture.Clock.GetUtcNow().AddHours(1));
+        fixture.Context.TravelClasses.Add(travelClass);
+        await fixture.Context.SaveChangesAsync();
+
+        var reservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A14",
+            "Voyageur",
+            travelClass.Id);
+
+        var reservation = await fixture.Context.Reservations
+            .SingleAsync(item => item.Id == reservationId);
+        Assert.Equal(8000m, reservation.FareAmount);
+        var listedClass = Assert.Single(await fixture.Service.GetTravelClassesForSaleAsync());
+        Assert.Equal(20, listedClass.PromotionDiscountPercent);
+    }
+
+    [Fact]
     public async Task ReserveAsync_AppliesLoyaltyDiscountAfterOneHundredPoints()
     {
         await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
@@ -213,6 +240,138 @@ public sealed class ReservationServiceTests
     }
 
     [Fact]
+    public async Task PaymentsAndRefunds_TrackPartialAmountsAndReleaseSeatOnlyAfterFullRefund()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var travelClass = new TravelClass("Paiement fractionné", 10000m);
+        fixture.Context.TravelClasses.Add(travelClass);
+        await fixture.Context.SaveChangesAsync();
+        var reservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A12",
+            "Voyageur",
+            travelClass.Id);
+
+        await fixture.Service.RecordPaymentAsync(reservationId, 4000m, PaymentMethod.MobileMoney);
+        var reservation = await fixture.Context.Reservations
+            .SingleAsync(item => item.Id == reservationId);
+        Assert.Equal(ReservationStatus.Reserved, reservation.Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Service.RefundAsync(reservationId, 1000m));
+
+        await fixture.Service.RecordPaymentAsync(reservationId, 6000m, PaymentMethod.Cash);
+        reservation = await fixture.Context.Reservations
+            .SingleAsync(item => item.Id == reservationId);
+        Assert.Equal(ReservationStatus.Paid, reservation.Status);
+
+        await fixture.Service.RefundAsync(reservationId, 2500m);
+        Assert.DoesNotContain("A12", await fixture.Service.GetAvailableSeatNumbersAsync(departure.Id));
+        var item = Assert.Single(await fixture.Service.GetReservationsAsync(departure.Id));
+        Assert.Equal(10000m, item.AmountPaid);
+        Assert.Equal(2500m, item.RefundAmount);
+        Assert.Equal(PaymentMethod.Cash, item.LastPaymentMethod);
+
+        await fixture.Service.RefundAsync(reservationId);
+        reservation = await fixture.Context.Reservations
+            .SingleAsync(candidate => candidate.Id == reservationId);
+        Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
+        Assert.Contains("A12", await fixture.Service.GetAvailableSeatNumbersAsync(departure.Id));
+        var refund = await fixture.Context.ReservationRefunds
+            .SingleAsync(candidate => candidate.ReservationId == reservationId);
+        Assert.Equal(10000m, refund.Amount);
+        var refundTransactions = await fixture.Context.ReservationRefundTransactions
+            .Where(candidate => candidate.ReservationId == reservationId)
+            .Select(candidate => candidate.Amount)
+            .ToArrayAsync();
+        Assert.Equal(2, refundTransactions.Length);
+        Assert.Equal(10000m, refundTransactions.Sum());
+
+        var partialReservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A13",
+            "Passager annulant",
+            travelClass.Id);
+        await fixture.Service.RecordPaymentAsync(partialReservationId, 2000m, PaymentMethod.MobileMoney);
+        await fixture.Service.CancelAsync(partialReservationId);
+        var partialRefund = await fixture.Context.ReservationRefunds
+            .SingleAsync(candidate => candidate.ReservationId == partialReservationId);
+        Assert.Equal(2000m, partialRefund.Amount);
+        Assert.Contains("A13", await fixture.Service.GetAvailableSeatNumbersAsync(departure.Id));
+
+        var balanceReservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A16",
+            "Passager solde",
+            travelClass.Id);
+        await fixture.Service.RecordPaymentAsync(balanceReservationId, 3000m, PaymentMethod.MobileMoney);
+        await fixture.Service.MarkPaidAsync(balanceReservationId);
+        var balanceReservation = await fixture.Context.Reservations
+            .SingleAsync(candidate => candidate.Id == balanceReservationId);
+        Assert.Equal(ReservationStatus.Paid, balanceReservation.Status);
+        Assert.Equal(10000m, balanceReservation.TotalPaidAmount);
+    }
+
+    [Fact]
+    public async Task RecordPaymentAsync_ConcurrentPaymentsCannotExceedReservationFare()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var travelClass = new TravelClass("Concurrent", 10000m);
+        fixture.Context.TravelClasses.Add(travelClass);
+        await fixture.Context.SaveChangesAsync();
+        var reservationId = await fixture.Service.ReserveAsync(
+            departure.Id,
+            "A15",
+            "Voyageur",
+            travelClass.Id);
+        await using var secondContext = fixture.CreateContext();
+        var authorization = new AuthorizationService(fixture.Session);
+        var secondService = new ReservationService(
+            secondContext,
+            authorization,
+            new AuditTrailService(secondContext, fixture.Session, fixture.Clock, new TestAuditIntegrityKey()),
+            new LoyaltyService(secondContext, authorization),
+            fixture.Signer,
+            fixture.Clock);
+
+        var results = await Task.WhenAll(
+            CapturePaymentAsync(fixture.Service, reservationId, 6000m),
+            CapturePaymentAsync(secondService, reservationId, 6000m));
+
+        Assert.Single(results, success => success);
+        var totalPaid = await fixture.Context.ReservationPayments
+            .Where(payment => payment.ReservationId == reservationId)
+            .SumAsync(payment => payment.Amount);
+        Assert.Equal(6000m, totalPaid);
+        var reservation = await fixture.Context.Reservations
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == reservationId);
+        Assert.Equal(6000m, reservation.TotalPaidAmount);
+        Assert.Equal(ReservationStatus.Reserved, reservation.Status);
+    }
+
+    private static async Task<bool> CapturePaymentAsync(
+        ReservationService service,
+        Guid reservationId,
+        decimal amount)
+    {
+        try
+        {
+            await service.RecordPaymentAsync(reservationId, amount, PaymentMethod.Cash);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode is 5 or 6)
+        {
+            return false;
+        }
+    }
+
+    [Fact]
     public async Task RefundAsync_RejectsUnpaidReservationsAndControllers()
     {
         await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
@@ -263,6 +422,44 @@ public sealed class ReservationServiceTests
         Assert.Equal(1, notification.PaidPassengers);
         Assert.Equal(1, notification.UnpaidReservations);
         Assert.DoesNotContain("Passager secret", notification.DisplayName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Waitlist_PromotesTheOldestPassengerIntoAReleasedSeat()
+    {
+        await using var fixture = await CreateFixtureAsync(UserRole.Cashier);
+        var departure = await fixture.AddDepartureAsync();
+        var travelClass = new TravelClass("Attente", 7000m);
+        fixture.Context.TravelClasses.Add(travelClass);
+        await fixture.Context.SaveChangesAsync();
+
+        for (var index = 1; index <= 40; index++)
+        {
+            await fixture.Service.ReserveAsync(departure.Id, $"A{index:D2}", $"Passager {index}");
+        }
+
+        var firstEntryId = await fixture.Service.JoinWaitlistAsync(
+            departure.Id,
+            "Passager en attente",
+            travelClass.Id);
+        var waitlistItem = Assert.Single(await fixture.Service.GetWaitlistAsync(departure.Id));
+        Assert.Equal(firstEntryId, waitlistItem.Id);
+        Assert.Null(waitlistItem.PromotedReservationId);
+
+        var firstReservation = await fixture.Context.Reservations
+            .SingleAsync(reservation => reservation.DepartureId == departure.Id
+                && reservation.SeatNumber == "A01");
+        await fixture.Service.CancelAsync(firstReservation.Id);
+
+        waitlistItem = Assert.Single(await fixture.Service.GetWaitlistAsync(departure.Id));
+        Assert.NotNull(waitlistItem.PromotedReservationId);
+        Assert.Equal(fixture.Clock.GetUtcNow(), waitlistItem.PromotedAtUtc);
+        var promoted = await fixture.Context.Reservations
+            .SingleAsync(reservation => reservation.Id == waitlistItem.PromotedReservationId);
+        Assert.Equal("A01", promoted.SeatNumber);
+        Assert.Equal("Passager en attente", promoted.PassengerName);
+        Assert.Equal(7000m, promoted.FareAmount);
+        Assert.DoesNotContain("A01", await fixture.Service.GetAvailableSeatNumbersAsync(departure.Id));
     }
 
     [Fact]

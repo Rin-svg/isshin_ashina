@@ -22,14 +22,23 @@ public sealed record AddTravelClassRequest(
     string Name,
     decimal BaseFare,
     TicketCategory Category,
-    int IncludedBaggageKg);
+    int IncludedBaggageKg,
+    int? PromotionDiscountPercent = null,
+    DateTimeOffset? PromotionStartsAtUtc = null,
+    DateTimeOffset? PromotionEndsAtUtc = null);
 public sealed record UpdateTravelClassRequest(
     string Name,
     decimal BaseFare,
     TicketCategory Category,
-    int IncludedBaggageKg);
+    int IncludedBaggageKg,
+    int? PromotionDiscountPercent = null,
+    DateTimeOffset? PromotionStartsAtUtc = null,
+    DateTimeOffset? PromotionEndsAtUtc = null);
 public sealed record ReserveRequest(
     Guid DepartureId,
     string SeatNumber,
     string PassengerName,
     Guid? TravelClassId);
+public sealed record JoinWaitlistRequest(Guid DepartureId, string PassengerName, Guid TravelClassId);
+public sealed record RecordPaymentRequest(decimal Amount, PaymentMethod Method);
+public sealed record RefundRequest(decimal Amount);

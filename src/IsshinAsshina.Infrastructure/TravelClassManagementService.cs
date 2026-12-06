@@ -7,7 +7,8 @@ namespace IsshinAsshina.Infrastructure;
 
 public sealed class TravelClassManagementService(
     IsshinDbContext context,
-    IAuthorizationService authorizationService) : ITravelClassManagementService
+    IAuthorizationService authorizationService,
+    IAuditTrail auditTrail) : ITravelClassManagementService
 {
     public async Task<IReadOnlyList<TravelClassListItem>> GetTravelClassesAsync(
         CancellationToken cancellationToken = default)
@@ -21,7 +22,10 @@ public sealed class TravelClassManagementService(
                 travelClass.Name,
                 travelClass.BaseFare,
                 travelClass.Category,
-                travelClass.IncludedBaggageKg))
+                travelClass.IncludedBaggageKg,
+                travelClass.PromotionDiscountPercent,
+                travelClass.PromotionStartsAtUtc,
+                travelClass.PromotionEndsAtUtc))
             .ToListAsync(cancellationToken);
     }
 
@@ -30,13 +34,30 @@ public sealed class TravelClassManagementService(
         decimal baseFare,
         CancellationToken cancellationToken = default,
         TicketCategory category = TicketCategory.Standard,
-        int includedBaggageKg = 0)
+        int includedBaggageKg = 0,
+        int? promotionDiscountPercent = null,
+        DateTimeOffset? promotionStartsAtUtc = null,
+        DateTimeOffset? promotionEndsAtUtc = null)
     {
         authorizationService.RequireRole(UserRole.Administrator);
-        var travelClass = new TravelClass(name, baseFare, category, includedBaggageKg);
+        var travelClass = new TravelClass(
+            name,
+            baseFare,
+            category,
+            includedBaggageKg,
+            promotionDiscountPercent,
+            promotionStartsAtUtc,
+            promotionEndsAtUtc);
         await EnsureNameIsAvailableAsync(travelClass.Name, null, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         context.TravelClasses.Add(travelClass);
         await context.SaveChangesAsync(cancellationToken);
+        await auditTrail.AppendAsync(
+            "travel-class.created",
+            "TravelClass",
+            travelClass.Id.ToString("N"),
+            cancellationToken: cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return travelClass.Id;
     }
 
@@ -46,7 +67,10 @@ public sealed class TravelClassManagementService(
         decimal baseFare,
         CancellationToken cancellationToken = default,
         TicketCategory category = TicketCategory.Standard,
-        int includedBaggageKg = 0)
+        int includedBaggageKg = 0,
+        int? promotionDiscountPercent = null,
+        DateTimeOffset? promotionStartsAtUtc = null,
+        DateTimeOffset? promotionEndsAtUtc = null)
     {
         authorizationService.RequireRole(UserRole.Administrator);
         var travelClass = await context.TravelClasses
@@ -55,8 +79,22 @@ public sealed class TravelClassManagementService(
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var normalizedName = name.Trim();
         await EnsureNameIsAvailableAsync(normalizedName, travelClassId, cancellationToken);
-        travelClass.Update(name, baseFare, category, includedBaggageKg);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        travelClass.Update(
+            name,
+            baseFare,
+            category,
+            includedBaggageKg,
+            promotionDiscountPercent,
+            promotionStartsAtUtc,
+            promotionEndsAtUtc);
         await context.SaveChangesAsync(cancellationToken);
+        await auditTrail.AppendAsync(
+            "travel-class.updated",
+            "TravelClass",
+            travelClass.Id.ToString("N"),
+            cancellationToken: cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task DeleteTravelClassAsync(
@@ -67,8 +105,15 @@ public sealed class TravelClassManagementService(
         var travelClass = await context.TravelClasses
             .SingleOrDefaultAsync(candidate => candidate.Id == travelClassId, cancellationToken)
             ?? throw new KeyNotFoundException("La classe de voyage demandée n'existe pas.");
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         context.TravelClasses.Remove(travelClass);
         await context.SaveChangesAsync(cancellationToken);
+        await auditTrail.AppendAsync(
+            "travel-class.deleted",
+            "TravelClass",
+            travelClass.Id.ToString("N"),
+            cancellationToken: cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task EnsureNameIsAvailableAsync(

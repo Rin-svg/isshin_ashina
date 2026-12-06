@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
+using System.Text;
 using System.Runtime.CompilerServices;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
@@ -12,6 +14,7 @@ namespace IsshinAsshina.App.ViewModels;
 
 public sealed record DashboardPeriodOption(int Days, string DisplayName);
 public sealed record TicketCategoryOption(TicketCategory Category, string DisplayName);
+public sealed record PaymentMethodOption(PaymentMethod Method, string DisplayName);
 
 public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
@@ -35,6 +38,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _travelClassNameInput = string.Empty;
     private string _travelClassBaseFareInput = "5000";
     private string _travelClassBaggageInput = "0";
+    private string _travelClassPromotionDiscountInput = string.Empty;
+    private string _travelClassPromotionStartsInput = string.Empty;
+    private string _travelClassPromotionEndsInput = string.Empty;
     private TicketCategory _travelClassCategoryInput;
     private string _departureAtInput = string.Empty;
     private string _busMaintenanceDueInput = string.Empty;
@@ -46,6 +52,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _passengerHistorySearch = string.Empty;
     private string _passengerNameInput = string.Empty;
     private string _invoiceEmailInput = string.Empty;
+    private string _paymentAmountInput = string.Empty;
+    private string _refundAmountInput = string.Empty;
+    private PaymentMethod _selectedPaymentMethod = PaymentMethod.Cash;
     private string _loyaltyProfileDisplay = string.Empty;
     private string _boardingTicketCodeInput = string.Empty;
     private string? _selectedSeatNumber;
@@ -96,9 +105,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool CanSearchPassengerHistory => _session?.Role is UserRole.Administrator or UserRole.Cashier;
     public bool CanRefundSelectedReservation =>
         CanManageReservationPayments
-        && SelectedReservation is { Status: ReservationStatus.Paid, FareAmount: > 0, RefundedAtUtc: null };
+        && SelectedReservation is { Status: ReservationStatus.Paid, FareAmount: > 0 } reservation
+        && reservation.RefundAmount < reservation.AmountPaid;
     public bool CanBoardPassengers => _session?.Role is UserRole.Administrator or UserRole.Controller;
     public bool CanManageAccounts => _session?.Role == UserRole.Administrator;
+    public bool CanViewAuditHistory => _session?.Role == UserRole.Administrator;
     public string BoardingTicketCodeInput
     {
         get => _boardingTicketCodeInput;
@@ -136,6 +147,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public ObservableCollection<DepartureListItem> SaleDepartures { get; } = [];
     public ObservableCollection<string> AvailableSeatNumbers { get; } = [];
     public ObservableCollection<ReservationListItem> Reservations { get; } = [];
+    public ObservableCollection<DepartureWaitlistItem> WaitlistEntries { get; } = [];
+    public ObservableCollection<AuditHistoryItem> AuditHistory { get; } = [];
     public ObservableCollection<PassengerHistoryItem> PassengerHistory { get; } = [];
     public ObservableCollection<DepartureNotification> DepartureNotifications { get; } = [];
     public ObservableCollection<TravelClassListItem> SaleTravelClasses { get; } = [];
@@ -149,6 +162,31 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         new(TicketCategory.Vip, "VIP"),
         new(TicketCategory.Child, "Enfant")
     ];
+    public IReadOnlyList<PaymentMethodOption> PaymentMethodOptions { get; } =
+    [
+        new(PaymentMethod.Cash, "Espèces"),
+        new(PaymentMethod.MobileMoney, "Mobile money"),
+        new(PaymentMethod.BankTransfer, "Virement"),
+        new(PaymentMethod.Card, "Carte")
+    ];
+
+    public string PaymentAmountInput
+    {
+        get => _paymentAmountInput;
+        set => SetProperty(ref _paymentAmountInput, value);
+    }
+
+    public string RefundAmountInput
+    {
+        get => _refundAmountInput;
+        set => SetProperty(ref _refundAmountInput, value);
+    }
+
+    public PaymentMethod SelectedPaymentMethod
+    {
+        get => _selectedPaymentMethod;
+        set => SetProperty(ref _selectedPaymentMethod, value);
+    }
     public IReadOnlyList<DashboardPeriodOption> DashboardPeriodOptions { get; } =
     [
         new(7, "7 derniers jours"),
@@ -245,6 +283,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 TravelClassBaseFareInput = value.BaseFare.ToString(CultureInfo.CurrentCulture);
                 TravelClassCategoryInput = value.Category;
                 TravelClassBaggageInput = value.IncludedBaggageKg.ToString(CultureInfo.InvariantCulture);
+                TravelClassPromotionDiscountInput =
+                    value.PromotionDiscountPercent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                TravelClassPromotionStartsInput =
+                    value.PromotionStartsAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? string.Empty;
+                TravelClassPromotionEndsInput =
+                    value.PromotionEndsAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? string.Empty;
             }
         }
     }
@@ -275,6 +319,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             if (SetProperty(ref _selectedReservation, value))
             {
                 OnPropertyChanged(nameof(CanRefundSelectedReservation));
+                PaymentAmountInput = value is null
+                    ? string.Empty
+                    : Math.Max(0, value.FareAmount - value.AmountPaid).ToString(CultureInfo.CurrentCulture);
+                RefundAmountInput = value is null || value.AmountPaid <= value.RefundAmount
+                    ? string.Empty
+                    : Math.Max(0, value.AmountPaid - value.RefundAmount).ToString(CultureInfo.CurrentCulture);
             }
         }
     }
@@ -295,6 +345,24 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _invoiceEmailInput;
         set => SetProperty(ref _invoiceEmailInput, value);
+    }
+
+    public string TravelClassPromotionDiscountInput
+    {
+        get => _travelClassPromotionDiscountInput;
+        set => SetProperty(ref _travelClassPromotionDiscountInput, value);
+    }
+
+    public string TravelClassPromotionStartsInput
+    {
+        get => _travelClassPromotionStartsInput;
+        set => SetProperty(ref _travelClassPromotionStartsInput, value);
+    }
+
+    public string TravelClassPromotionEndsInput
+    {
+        get => _travelClassPromotionEndsInput;
+        set => SetProperty(ref _travelClassPromotionEndsInput, value);
     }
 
     public string? SelectedSeatNumber
@@ -584,6 +652,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         SaleDepartures.Clear();
         AvailableSeatNumbers.Clear();
         Reservations.Clear();
+        WaitlistEntries.Clear();
+        AuditHistory.Clear();
         SelectedReservation = null;
         SelectedSaleDeparture = null;
         PassengerHistory.Clear();
@@ -728,9 +798,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public async Task AddTravelClassAsync(CancellationToken cancellationToken = default)
     {
         if (!TryParseTravelClassFare(out var baseFare)
-            || !TryParseBaggageAllowance(out var baggageKg))
+            || !TryParseBaggageAllowance(out var baggageKg)
+            || !TryParsePromotion(out var promotionPercent, out var promotionStartsAtUtc, out var promotionEndsAtUtc))
         {
-            StatusMessage = "Le tarif doit être positif ou nul et la franchise bagage comprise entre 0 et 100 kg.";
+            StatusMessage = "Vérifiez le tarif, les bagages et la période de promotion (pourcentage 1–90, dates locales valides).";
             return;
         }
 
@@ -741,7 +812,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 baseFare,
                 cancellationToken,
                 TravelClassCategoryInput,
-                baggageKg);
+                baggageKg,
+                promotionPercent,
+                promotionStartsAtUtc,
+                promotionEndsAtUtc);
             ClearTravelClassEditor();
             StatusMessage = "Classe de voyage ajoutée.";
         }, cancellationToken);
@@ -756,9 +830,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
 
         if (!TryParseTravelClassFare(out var baseFare)
-            || !TryParseBaggageAllowance(out var baggageKg))
+            || !TryParseBaggageAllowance(out var baggageKg)
+            || !TryParsePromotion(out var promotionPercent, out var promotionStartsAtUtc, out var promotionEndsAtUtc))
         {
-            StatusMessage = "Le tarif doit être positif ou nul et la franchise bagage comprise entre 0 et 100 kg.";
+            StatusMessage = "Vérifiez le tarif, les bagages et la période de promotion (pourcentage 1–90, dates locales valides).";
             return;
         }
 
@@ -770,7 +845,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 baseFare,
                 cancellationToken,
                 TravelClassCategoryInput,
-                baggageKg);
+                baggageKg,
+                promotionPercent,
+                promotionStartsAtUtc,
+                promotionEndsAtUtc);
             ClearTravelClassEditor();
             StatusMessage = "Classe de voyage mise à jour.";
         }, cancellationToken);
@@ -904,6 +982,97 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }, cancellationToken);
     }
 
+    public async Task JoinSelectedDepartureWaitlistAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedSaleDeparture is not { } departure)
+        {
+            StatusMessage = "Sélectionnez un départ.";
+            return;
+        }
+
+        if (SelectedSaleTravelClassId is not { } travelClassId)
+        {
+            StatusMessage = "Sélectionnez une classe de voyage.";
+            return;
+        }
+
+        await RunReservationActionAsync(async service =>
+        {
+            await service.JoinWaitlistAsync(
+                departure.Id,
+                PassengerNameInput,
+                travelClassId,
+                cancellationToken);
+            StatusMessage = "Passager ajouté à la liste d'attente. Il sera affecté au prochain siège libéré.";
+        }, cancellationToken);
+    }
+
+    public async Task ExportSelectedDepartureManifestAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedSaleDeparture is not { } departure)
+        {
+            StatusMessage = "Sélectionnez un départ.";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
+            var manifest = await service.GetDepartureManifestAsync(departure.Id, cancellationToken);
+            var documentsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (string.IsNullOrWhiteSpace(documentsDirectory))
+            {
+                throw new InvalidOperationException("Le dossier Documents de cet utilisateur est introuvable.");
+            }
+
+            var exportDirectory = Path.Combine(documentsDirectory, "IsshinAsshina", "Manifestes");
+            Directory.CreateDirectory(exportDirectory);
+            var filePath = Path.Combine(
+                exportDirectory,
+                $"manifeste-{departure.Id:N}-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.csv");
+            var csv = new StringBuilder()
+                .AppendLine("Trajet;Départ;Bus;Siège;Passager;Classe;Statut");
+            foreach (var passenger in manifest)
+            {
+                csv.Append(CsvCell(passenger.RouteDisplayName)).Append(';')
+                    .Append(passenger.DepartureAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.CurrentCulture))
+                    .Append(';').Append(CsvCell(passenger.BusRegistration)).Append(';')
+                    .Append(CsvCell(passenger.SeatNumber)).Append(';')
+                    .Append(CsvCell(passenger.PassengerName)).Append(';')
+                    .Append(CsvCell(passenger.TravelClassName)).Append(';')
+                    .AppendLine(passenger.Status.ToString());
+            }
+
+            await File.WriteAllTextAsync(
+                filePath,
+                csv.ToString(),
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
+                cancellationToken);
+            StatusMessage = $"Manifeste exporté ({manifest.Count} passagers) : {filePath}";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre rôle ne permet pas d'exporter ce manifeste.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible d'exporter le manifeste de départ.");
+            StatusMessage = $"Échec de l'export du manifeste : {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public async Task MarkSelectedReservationPaidAsync(CancellationToken cancellationToken = default)
     {
         var passengerName = SelectedReservation?.PassengerName;
@@ -941,6 +1110,83 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             "Remboursement intégral enregistré. Le siège est de nouveau disponible.",
             cancellationToken);
         OnPropertyChanged(nameof(CanRefundSelectedReservation));
+    }
+
+    public async Task RecordPaymentForSelectedReservationAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedReservation is not { } reservation)
+        {
+            StatusMessage = "Sélectionnez une réservation.";
+            return;
+        }
+
+        if (!decimal.TryParse(PaymentAmountInput, NumberStyles.Number, CultureInfo.CurrentCulture, out var amount)
+            || amount <= 0)
+        {
+            StatusMessage = "Saisissez un montant de paiement positif.";
+            return;
+        }
+
+        await UpdateSelectedReservationAsync(
+            (service, reservationId) => service.RecordPaymentAsync(
+                reservationId,
+                amount,
+                SelectedPaymentMethod,
+                cancellationToken),
+            "Paiement enregistré. Le billet est confirmé si le solde est réglé.",
+            cancellationToken);
+    }
+
+    public async Task RefundPartialAmountAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedReservation is not { } reservation)
+        {
+            StatusMessage = "Sélectionnez une réservation payée.";
+            return;
+        }
+
+        if (!decimal.TryParse(RefundAmountInput, NumberStyles.Number, CultureInfo.CurrentCulture, out var amount)
+            || amount <= 0)
+        {
+            StatusMessage = "Saisissez un montant de remboursement positif.";
+            return;
+        }
+
+        await UpdateSelectedReservationAsync(
+            (service, reservationId) => service.RefundAsync(reservationId, amount, cancellationToken),
+            "Remboursement partiel enregistré.",
+            cancellationToken);
+    }
+
+    public async Task LoadAuditHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanViewAuditHistory || IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IAuditHistoryService>();
+            ReplaceItems(AuditHistory, await service.GetRecentEntriesAsync(100, cancellationToken));
+            StatusMessage = $"{AuditHistory.Count} entrée(s) récente(s) du journal d'audit.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Le journal d'audit est réservé aux administrateurs.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de charger le journal d'audit.");
+            StatusMessage = $"Échec du chargement du journal : {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     public async Task SearchPassengerHistoryAsync(CancellationToken cancellationToken = default)
@@ -1434,6 +1680,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             AvailableSeatNumbers.Clear();
             OnPropertyChanged(nameof(AvailableSeatNumbers));
             Reservations.Clear();
+            WaitlistEntries.Clear();
             return;
         }
 
@@ -1450,6 +1697,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             ReplaceItems(
                 Reservations,
                 await service.GetReservationsAsync(departure.Id, cancellationToken));
+            if (CanSellTickets)
+            {
+                ReplaceItems(
+                    WaitlistEntries,
+                    await service.GetWaitlistAsync(departure.Id, cancellationToken));
+            }
             if (SelectedReservation is { } selectedReservation)
             {
                 SelectedReservation = Reservations.FirstOrDefault(
@@ -1626,6 +1879,49 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         int.TryParse(TravelClassBaggageInput, NumberStyles.None, CultureInfo.InvariantCulture, out baggageKg)
         && baggageKg is >= 0 and <= 100;
 
+    private bool TryParsePromotion(
+        out int? discountPercent,
+        out DateTimeOffset? startsAtUtc,
+        out DateTimeOffset? endsAtUtc)
+    {
+        discountPercent = null;
+        startsAtUtc = null;
+        endsAtUtc = null;
+        if (string.IsNullOrWhiteSpace(TravelClassPromotionDiscountInput)
+            && string.IsNullOrWhiteSpace(TravelClassPromotionStartsInput)
+            && string.IsNullOrWhiteSpace(TravelClassPromotionEndsInput))
+        {
+            return true;
+        }
+
+        if (!int.TryParse(
+                TravelClassPromotionDiscountInput,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var parsedPercent)
+            || parsedPercent is < 1 or > 90
+            || !DateTime.TryParseExact(
+                TravelClassPromotionStartsInput,
+                "yyyy-MM-dd HH:mm",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var localStart)
+            || !DateTime.TryParseExact(
+                TravelClassPromotionEndsInput,
+                "yyyy-MM-dd HH:mm",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var localEnd))
+        {
+            return false;
+        }
+
+        discountPercent = parsedPercent;
+        startsAtUtc = new DateTimeOffset(DateTime.SpecifyKind(localStart, DateTimeKind.Local)).ToUniversalTime();
+        endsAtUtc = new DateTimeOffset(DateTime.SpecifyKind(localEnd, DateTimeKind.Local)).ToUniversalTime();
+        return endsAtUtc > startsAtUtc;
+    }
+
     private static bool TryParseCoordinate(
         string latitudeInput,
         string longitudeInput,
@@ -1661,6 +1957,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         TravelClassBaseFareInput = "5000";
         TravelClassCategoryInput = TicketCategory.Standard;
         TravelClassBaggageInput = "0";
+        TravelClassPromotionDiscountInput = string.Empty;
+        TravelClassPromotionStartsInput = string.Empty;
+        TravelClassPromotionEndsInput = string.Empty;
     }
 
     private static void ReplaceItems<T>(ObservableCollection<T> collection, IEnumerable<T> items)
@@ -1670,6 +1969,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             collection.Add(item);
         }
+    }
+
+    private static string CsvCell(string value)
+    {
+        var safeValue = value.Length > 0 && value[0] is '=' or '+' or '-' or '@'
+            ? "'" + value
+            : value;
+        return "\"" + safeValue.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }
 
     private void ClearDashboardData()

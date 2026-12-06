@@ -65,7 +65,12 @@ public sealed class AgencyReportService(
         var csv = new StringBuilder()
             .AppendLine("Type;Élément;Nombre;Montant FCFA")
             .Append("Synthèse;Revenus encaissés;;")
-            .AppendLine(snapshot.Revenue?.ToString("0.00", CultureInfo.InvariantCulture) ?? "Non disponible");
+            .AppendLine(snapshot.Revenue?.ToString("0.00", CultureInfo.InvariantCulture) ?? "Non disponible")
+            .Append("Synthèse;Réservations annulées;")
+            .Append(snapshot.CancelledReservationCount.ToString(CultureInfo.InvariantCulture))
+            .AppendLine(";")
+            .Append("Synthèse;Montant remboursé;;")
+            .AppendLine(snapshot.RefundedAmount.ToString("0.00", CultureInfo.InvariantCulture));
         foreach (var point in snapshot.RevenueHistory)
         {
             csv.Append("Revenu journalier;")
@@ -81,6 +86,16 @@ public sealed class AgencyReportService(
                 .Append(';')
                 .Append(travelClass.TicketsSold.ToString(CultureInfo.InvariantCulture))
                 .AppendLine(";");
+        }
+
+        foreach (var route in snapshot.SalesByRoute)
+        {
+            csv.Append("Ventes par trajet;")
+                .Append(CsvCell(route.RouteName))
+                .Append(';')
+                .Append(route.TicketsSold.ToString(CultureInfo.InvariantCulture))
+                .Append(';')
+                .AppendLine(route.Revenue.ToString("0.00", CultureInfo.InvariantCulture));
         }
 
         Directory.CreateDirectory(reportsDirectory);
@@ -132,6 +147,8 @@ public sealed class AgencyReportService(
         AppendMetric(html, "Départs à venir", snapshot.DepartureCount.ToString(culture));
         AppendMetric(html, "Réservations actives", snapshot.ActiveReservationCount.ToString(culture));
         AppendMetric(html, "Occupation", snapshot.OccupancyPercentage.ToString("N1", culture) + " %");
+        AppendMetric(html, "Réservations annulées", snapshot.CancelledReservationCount.ToString(culture));
+        AppendMetric(html, "Montant remboursé", $"{snapshot.RefundedAmount.ToString("N0", culture)} FCFA");
         html.Append("</section><h2>Ventes par classe</h2><ul>");
         foreach (var item in snapshot.TopTravelClasses)
         {
@@ -140,6 +157,18 @@ public sealed class AgencyReportService(
                 .Append(" — ")
                 .Append(item.TicketsSold.ToString(culture))
                 .Append(" billets</li>");
+        }
+
+        html.Append("</ul><h2>Ventes par trajet</h2><ul>");
+        foreach (var item in snapshot.SalesByRoute)
+        {
+            html.Append("<li>")
+                .Append(WebUtility.HtmlEncode(item.RouteName))
+                .Append(" — ")
+                .Append(item.TicketsSold.ToString(culture))
+                .Append(" billets — ")
+                .Append(item.Revenue.ToString("N0", culture))
+                .Append(" FCFA</li>");
         }
 
         html.Append("</ul><h2>Alertes opérationnelles</h2><ul>");

@@ -149,11 +149,26 @@ public partial class MainWindow : Window
     private async void OnReserveSeat(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ReserveSelectedSeatAsync();
 
+    private async void OnJoinWaitlist(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).JoinSelectedDepartureWaitlistAsync();
+
+    private async void OnExportDepartureManifest(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).ExportSelectedDepartureManifestAsync();
+
     private async void OnCheckPassengerLoyalty(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).RefreshLoyaltyProfileAsync();
 
     private async void OnMarkReservationPaid(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).MarkSelectedReservationPaidAsync();
+
+    private async void OnRecordReservationPayment(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).RecordPaymentForSelectedReservationAsync();
+
+    private async void OnRefundPartialAmount(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).RefundPartialAmountAsync();
+
+    private async void OnLoadAuditHistory(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).LoadAuditHistoryAsync();
 
     private async void OnCancelReservation(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).CancelSelectedReservationAsync();

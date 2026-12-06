@@ -16,6 +16,9 @@ public sealed class IsshinDbContext(
     public DbSet<Departure> Departures => Set<Departure>();
     public DbSet<ReservationEntity> Reservations => Set<ReservationEntity>();
     public DbSet<ReservationRefund> ReservationRefunds => Set<ReservationRefund>();
+    public DbSet<ReservationRefundTransaction> ReservationRefundTransactions => Set<ReservationRefundTransaction>();
+    public DbSet<ReservationPayment> ReservationPayments => Set<ReservationPayment>();
+    public DbSet<DepartureWaitlistEntry> DepartureWaitlistEntries => Set<DepartureWaitlistEntry>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
 
@@ -72,6 +75,10 @@ public sealed class IsshinDbContext(
             entity.Property(travelClass => travelClass.BaseFare).HasPrecision(12, 2);
             entity.Property(travelClass => travelClass.Category).HasConversion<int>();
             entity.ToTable(table => table.HasCheckConstraint(
+                "CK_TravelClass_PromotionDiscountPercent",
+                $"{Quote("PromotionDiscountPercent")} IS NULL OR "
+                + $"{Quote("PromotionDiscountPercent")} BETWEEN 1 AND 90"));
+            entity.ToTable(table => table.HasCheckConstraint(
                 "CK_TravelClass_BaseFare",
                 $"{Quote("BaseFare")} >= 0"));
         });
@@ -117,6 +124,7 @@ public sealed class IsshinDbContext(
         {
             entity.HasKey(reservation => reservation.Id);
             entity.Property(reservation => reservation.SeatNumber).HasMaxLength(10).IsRequired();
+            entity.Property(reservation => reservation.TotalPaidAmount).HasPrecision(12, 2);
             entity.Property(reservation => reservation.PassengerName)
                 .HasConversion(new ValueConverter<string, string>(
                     value => passengerDataProtector.Protect(value),
@@ -155,6 +163,55 @@ public sealed class IsshinDbContext(
             entity.ToTable("ReservationRefunds", table => table.HasCheckConstraint(
                 "CK_ReservationRefund_Amount",
                 $"{Quote("Amount")} > 0"));
+        });
+
+        modelBuilder.Entity<ReservationPayment>(entity =>
+        {
+            entity.HasKey(payment => payment.Id);
+            entity.Property(payment => payment.Amount).HasPrecision(12, 2);
+            entity.Property(payment => payment.Method).HasConversion<int>();
+            entity.HasIndex(payment => new { payment.ReservationId, payment.ProcessedAtUtc });
+            entity.HasOne<ReservationEntity>()
+                .WithMany()
+                .HasForeignKey(payment => payment.ReservationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_ReservationPayment_Amount",
+                $"{Quote("Amount")} > 0"));
+        });
+
+        modelBuilder.Entity<ReservationRefundTransaction>(entity =>
+        {
+            entity.HasKey(refund => refund.Id);
+            entity.Property(refund => refund.Amount).HasPrecision(12, 2);
+            entity.HasIndex(refund => new { refund.ReservationId, refund.ProcessedAtUtc });
+            entity.HasOne<ReservationEntity>()
+                .WithMany()
+                .HasForeignKey(refund => refund.ReservationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_ReservationRefundTransaction_Amount",
+                $"{Quote("Amount")} > 0"));
+        });
+
+        modelBuilder.Entity<DepartureWaitlistEntry>(entity =>
+        {
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.PassengerName)
+                .HasConversion(new ValueConverter<string, string>(
+                    value => passengerDataProtector.Protect(value),
+                    value => passengerDataProtector.Unprotect(value)))
+                .IsRequired();
+            entity.Property(entry => entry.PassengerName).HasMaxLength(2048);
+            entity.Property(entry => entry.TravelClassName).HasMaxLength(40).IsRequired();
+            entity.Property(entry => entry.FareAmount).HasPrecision(12, 2);
+            entity.Property(entry => entry.TicketCategory).HasConversion<int>();
+            entity.HasIndex(entry => new { entry.DepartureId, entry.CreatedAtUtc, entry.PromotedAtUtc })
+                .HasDatabaseName("IX_Waitlist_Departure_Created_Promoted");
+            entity.HasOne<Departure>()
+                .WithMany()
+                .HasForeignKey(entry => entry.DepartureId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<UserAccount>(entity =>

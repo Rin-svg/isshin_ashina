@@ -83,7 +83,12 @@ public sealed class AgencyReportServiceTests
             [new DashboardRevenuePoint("06/12", 12500m, 1)],
             [new DashboardTravelClassSales("=IMPORTDATA(\"x\")", 3)],
             [],
-            []);
+            [])
+        {
+            CancelledReservationCount = 2,
+            RefundedAmount = 2500m,
+            SalesByRoute = [new DashboardRouteSales("Abidjan → Bouaké", 3, 12500m)]
+        };
         var service = new AgencyReportService(
             new StubDashboardService(snapshot),
             new AdministratorAuthorizationService(),
@@ -98,6 +103,9 @@ public sealed class AgencyReportServiceTests
             Assert.EndsWith(".csv", reportPath);
             Assert.Contains("Revenus encaissés", csv);
             Assert.Contains("12500.00", csv);
+            Assert.Contains("Réservations annulées;2", csv);
+            Assert.Contains("Montant remboursé;;2500.00", csv);
+            Assert.Contains("Ventes par trajet", csv);
             Assert.Contains("'=IMPORTDATA", csv);
             Assert.DoesNotContain("Élodie", csv);
         }

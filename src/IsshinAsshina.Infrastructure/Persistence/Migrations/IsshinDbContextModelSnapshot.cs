@@ -80,10 +80,59 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("IsshinAsshina.Core.Domain.DepartureWaitlistEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DepartureId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("FareAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("IncludedBaggageKg")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PassengerName")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("PromotedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PromotedReservationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TicketCategory")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TravelClassName")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartureId", "CreatedAtUtc", "PromotedAtUtc")
+                        .HasDatabaseName("IX_Waitlist_Departure_Created_Promoted");
+
+                    b.ToTable("DepartureWaitlistEntries");
+                });
+
             modelBuilder.Entity("IsshinAsshina.Core.Domain.Reservation", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("CancelledAtUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -116,6 +165,10 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                     b.Property<int>("TicketCategory")
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal>("TotalPaidAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("TravelClassName")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -129,6 +182,35 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                     b.ToTable("Reservations", t =>
                         {
                             t.HasCheckConstraint("CK_Reservation_Status", "\"Status\" BETWEEN 0 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("IsshinAsshina.Core.Domain.ReservationPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("ProcessedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReservationId", "ProcessedAtUtc");
+
+                    b.ToTable("ReservationPayments", t =>
+                        {
+                            t.HasCheckConstraint("CK_ReservationPayment_Amount", "\"Amount\" > 0");
                         });
                 });
 
@@ -150,6 +232,32 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                     b.ToTable("ReservationRefunds", null, t =>
                         {
                             t.HasCheckConstraint("CK_ReservationRefund_Amount", "\"Amount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("IsshinAsshina.Core.Domain.ReservationRefundTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ProcessedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReservationId", "ProcessedAtUtc");
+
+                    b.ToTable("ReservationRefundTransactions", t =>
+                        {
+                            t.HasCheckConstraint("CK_ReservationRefundTransaction_Amount", "\"Amount\" > 0");
                         });
                 });
 
@@ -221,6 +329,15 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<int?>("PromotionDiscountPercent")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("PromotionEndsAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("PromotionStartsAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Name")
@@ -229,6 +346,8 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                     b.ToTable("TravelClasses", t =>
                         {
                             t.HasCheckConstraint("CK_TravelClass_BaseFare", "\"BaseFare\" >= 0");
+
+                            t.HasCheckConstraint("CK_TravelClass_PromotionDiscountPercent", "\"PromotionDiscountPercent\" IS NULL OR \"PromotionDiscountPercent\" BETWEEN 1 AND 90");
                         });
                 });
 
@@ -342,11 +461,38 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("IsshinAsshina.Core.Domain.DepartureWaitlistEntry", b =>
+                {
+                    b.HasOne("IsshinAsshina.Core.Domain.Departure", null)
+                        .WithMany()
+                        .HasForeignKey("DepartureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("IsshinAsshina.Core.Domain.Reservation", b =>
                 {
                     b.HasOne("IsshinAsshina.Core.Domain.Departure", null)
                         .WithMany()
                         .HasForeignKey("DepartureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IsshinAsshina.Core.Domain.ReservationPayment", b =>
+                {
+                    b.HasOne("IsshinAsshina.Core.Domain.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IsshinAsshina.Core.Domain.ReservationRefundTransaction", b =>
+                {
+                    b.HasOne("IsshinAsshina.Core.Domain.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

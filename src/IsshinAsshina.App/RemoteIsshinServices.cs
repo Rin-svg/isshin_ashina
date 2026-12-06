@@ -18,6 +18,7 @@ internal sealed class RemoteIsshinServices :
     ITravelClassManagementService,
     IDashboardService,
     ILoyaltyService,
+    IAuditHistoryService,
     IReservationService,
     ITicketSignatureService
 {
@@ -171,10 +172,20 @@ internal sealed class RemoteIsshinServices :
         decimal baseFare,
         CancellationToken cancellationToken = default,
         TicketCategory category = TicketCategory.Standard,
-        int includedBaggageKg = 0) =>
+        int includedBaggageKg = 0,
+        int? promotionDiscountPercent = null,
+        DateTimeOffset? promotionStartsAtUtc = null,
+        DateTimeOffset? promotionEndsAtUtc = null) =>
         await PostAsync<AddTravelClassRequest, Guid>(
             "api/classes",
-            new AddTravelClassRequest(name, baseFare, category, includedBaggageKg),
+            new AddTravelClassRequest(
+                name,
+                baseFare,
+                category,
+                includedBaggageKg,
+                promotionDiscountPercent,
+                promotionStartsAtUtc,
+                promotionEndsAtUtc),
             cancellationToken);
 
     public async Task UpdateTravelClassAsync(
@@ -183,10 +194,20 @@ internal sealed class RemoteIsshinServices :
         decimal baseFare,
         CancellationToken cancellationToken = default,
         TicketCategory category = TicketCategory.Standard,
-        int includedBaggageKg = 0) =>
+        int includedBaggageKg = 0,
+        int? promotionDiscountPercent = null,
+        DateTimeOffset? promotionStartsAtUtc = null,
+        DateTimeOffset? promotionEndsAtUtc = null) =>
         await PutAsync(
             $"api/classes/{travelClassId}",
-            new UpdateTravelClassRequest(name, baseFare, category, includedBaggageKg),
+            new UpdateTravelClassRequest(
+                name,
+                baseFare,
+                category,
+                includedBaggageKg,
+                promotionDiscountPercent,
+                promotionStartsAtUtc,
+                promotionEndsAtUtc),
             cancellationToken);
 
     public async Task DeleteTravelClassAsync(
@@ -215,6 +236,11 @@ internal sealed class RemoteIsshinServices :
             $"api/loyalty?passengerName={Uri.EscapeDataString(passengerName)}",
             cancellationToken);
 
+    public async Task<IReadOnlyList<AuditHistoryItem>> GetRecentEntriesAsync(
+        int limit = 100,
+        CancellationToken cancellationToken = default) =>
+        await GetAsync<AuditHistoryItem[]>($"api/audit/recent?limit={limit}", cancellationToken);
+
     public async Task<IReadOnlyList<string>> GetAvailableSeatNumbersAsync(
         Guid departureId,
         CancellationToken cancellationToken = default) =>
@@ -224,6 +250,13 @@ internal sealed class RemoteIsshinServices :
         Guid departureId,
         CancellationToken cancellationToken = default) =>
         await GetAsync<ReservationListItem[]>($"api/reservations/departures/{departureId}", cancellationToken);
+
+    public async Task<IReadOnlyList<DepartureManifestItem>> GetDepartureManifestAsync(
+        Guid departureId,
+        CancellationToken cancellationToken = default) =>
+        await GetAsync<DepartureManifestItem[]>(
+            $"api/reservations/departures/{departureId}/manifest",
+            cancellationToken);
 
     public async Task<IReadOnlyList<PassengerHistoryItem>> SearchPassengerHistoryAsync(
         string passengerName,
@@ -235,6 +268,13 @@ internal sealed class RemoteIsshinServices :
     public async Task<IReadOnlyList<DepartureNotification>> GetUpcomingDepartureNotificationsAsync(
         CancellationToken cancellationToken = default) =>
         await GetAsync<DepartureNotification[]>("api/reservations/departure-notifications", cancellationToken);
+
+    public async Task<IReadOnlyList<DepartureWaitlistItem>> GetWaitlistAsync(
+        Guid departureId,
+        CancellationToken cancellationToken = default) =>
+        await GetAsync<DepartureWaitlistItem[]>(
+            $"api/reservations/departures/{departureId}/waitlist",
+            cancellationToken);
 
     public async Task<IReadOnlyList<TravelClassListItem>> GetTravelClassesForSaleAsync(
         CancellationToken cancellationToken = default) =>
@@ -248,6 +288,16 @@ internal sealed class RemoteIsshinServices :
         await PostAsync<ReserveRequest, Guid>(
             "api/reservations",
             new ReserveRequest(departureId, seatNumber, passengerName, null),
+            cancellationToken);
+
+    public async Task<Guid> JoinWaitlistAsync(
+        Guid departureId,
+        string passengerName,
+        Guid travelClassId,
+        CancellationToken cancellationToken = default) =>
+        await PostAsync<JoinWaitlistRequest, Guid>(
+            "api/reservations/waitlist",
+            new JoinWaitlistRequest(departureId, passengerName, travelClassId),
             cancellationToken);
 
     public async Task<Guid> ReserveAsync(
@@ -264,11 +314,30 @@ internal sealed class RemoteIsshinServices :
     public async Task MarkPaidAsync(Guid reservationId, CancellationToken cancellationToken = default) =>
         await PutAsync($"api/reservations/{reservationId}/paid", new { }, cancellationToken);
 
+    public async Task RecordPaymentAsync(
+        Guid reservationId,
+        decimal amount,
+        PaymentMethod method,
+        CancellationToken cancellationToken = default) =>
+        await PostWithoutResponseAsync(
+            $"api/reservations/{reservationId}/payments",
+            new RecordPaymentRequest(amount, method),
+            cancellationToken);
+
     public async Task CancelAsync(Guid reservationId, CancellationToken cancellationToken = default) =>
         await PutAsync($"api/reservations/{reservationId}/cancel", new { }, cancellationToken);
 
     public async Task RefundAsync(Guid reservationId, CancellationToken cancellationToken = default) =>
         await PutAsync($"api/reservations/{reservationId}/refund", new { }, cancellationToken);
+
+    public async Task RefundAsync(
+        Guid reservationId,
+        decimal amount,
+        CancellationToken cancellationToken = default) =>
+        await PostWithoutResponseAsync(
+            $"api/reservations/{reservationId}/refunds",
+            new RefundRequest(amount),
+            cancellationToken);
 
     public async Task MarkBoardedAsync(Guid reservationId, CancellationToken cancellationToken = default) =>
         await PutAsync($"api/reservations/{reservationId}/boarded", new { }, cancellationToken);
@@ -313,6 +382,17 @@ internal sealed class RemoteIsshinServices :
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<TResponse>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("Le serveur a renvoyé une réponse vide.");
+    }
+
+    private async Task PostWithoutResponseAsync<TRequest>(
+        string path,
+        TRequest value,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Post, path);
+        request.Content = JsonContent.Create(value);
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     private async Task PutAsync<TRequest>(string path, TRequest value, CancellationToken cancellationToken)
@@ -391,17 +471,26 @@ internal sealed class RemoteIsshinServices :
         string Name,
         decimal BaseFare,
         TicketCategory Category,
-        int IncludedBaggageKg);
+        int IncludedBaggageKg,
+        int? PromotionDiscountPercent,
+        DateTimeOffset? PromotionStartsAtUtc,
+        DateTimeOffset? PromotionEndsAtUtc);
     private sealed record UpdateTravelClassRequest(
         string Name,
         decimal BaseFare,
         TicketCategory Category,
-        int IncludedBaggageKg);
+        int IncludedBaggageKg,
+        int? PromotionDiscountPercent,
+        DateTimeOffset? PromotionStartsAtUtc,
+        DateTimeOffset? PromotionEndsAtUtc);
     private sealed record ReserveRequest(
         Guid DepartureId,
         string SeatNumber,
         string PassengerName,
         Guid? TravelClassId);
+    private sealed record JoinWaitlistRequest(Guid DepartureId, string PassengerName, Guid TravelClassId);
+    private sealed record RecordPaymentRequest(decimal Amount, PaymentMethod Method);
+    private sealed record RefundRequest(decimal Amount);
     private sealed record TicketCodeRequest(string Code);
     private sealed record TicketPayloadRequest(string Payload);
     private sealed record TicketSignatureRequest(string Payload, string Signature);

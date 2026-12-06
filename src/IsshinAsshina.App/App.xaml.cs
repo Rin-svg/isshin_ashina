@@ -63,6 +63,8 @@ public partial class App : Application
                         provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<ILoyaltyService>(provider =>
                         provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IAuditHistoryService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<IReservationService>(provider =>
                         provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<ITicketSignatureService>(provider =>

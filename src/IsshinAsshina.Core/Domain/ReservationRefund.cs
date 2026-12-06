@@ -31,4 +31,20 @@ public sealed class ReservationRefund
     public Guid ReservationId { get; private set; }
     public decimal Amount { get; private set; }
     public DateTimeOffset ProcessedAtUtc { get; private set; }
+
+    public void AddAmount(decimal amount, DateTimeOffset processedAtUtc)
+    {
+        if (amount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount), "Le remboursement doit être positif.");
+        }
+
+        if (processedAtUtc.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("La date de remboursement doit être fournie en UTC.", nameof(processedAtUtc));
+        }
+
+        Amount = decimal.Round(Amount + amount, 2, MidpointRounding.AwayFromZero);
+        ProcessedAtUtc = processedAtUtc;
+    }
 }

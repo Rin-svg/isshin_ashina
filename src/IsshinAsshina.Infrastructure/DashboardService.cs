@@ -67,6 +67,8 @@ public sealed class DashboardService(
                 .AsNoTracking()
             join departure in context.Departures.AsNoTracking()
                 on reservation.DepartureId equals departure.Id
+            join route in context.Routes.AsNoTracking()
+                on departure.RouteId equals route.Id
             where (reservation.Status == ReservationStatus.Paid
                     || reservation.Status == ReservationStatus.Boarded)
                 && (!routeId.HasValue || departure.RouteId == routeId.Value)
@@ -74,7 +76,8 @@ public sealed class DashboardService(
             {
                 reservation.PaidAtUtc,
                 reservation.TravelClassName,
-                reservation.FareAmount
+                reservation.FareAmount,
+                RouteDisplayName = route.Origin + " → " + route.Destination
             };
         var sales = await salesQuery.ToListAsync(cancellationToken);
         var seats = upcomingDepartures.Sum(departure => departure.SeatCapacity);
@@ -108,6 +111,34 @@ public sealed class DashboardService(
             .ThenBy(item => item.Name)
             .Take(5)
             .ToArray();
+        var salesByRoute = sales
+            .GroupBy(item => item.RouteDisplayName)
+            .Select(group => new DashboardRouteSales(
+                group.Key,
+                group.Count(),
+                group.Sum(item => item.FareAmount)))
+            .OrderByDescending(item => item.Revenue)
+            .ThenBy(item => item.RouteName)
+            .ToArray();
+        var cancelledReservationCount = await (
+            from reservation in GetReservationsCancelledBetween(salesPeriodStart, now).AsNoTracking()
+            join departure in context.Departures.AsNoTracking()
+                on reservation.DepartureId equals departure.Id
+            where !routeId.HasValue || departure.RouteId == routeId.Value
+            select reservation.Id)
+            .CountAsync(cancellationToken);
+        var refundedAmounts = canViewRevenue
+            ? await (
+                from refund in GetRefundsBetween(salesPeriodStart, now).AsNoTracking()
+                join reservation in context.Reservations.AsNoTracking()
+                    on refund.ReservationId equals reservation.Id
+                join departure in context.Departures.AsNoTracking()
+                    on reservation.DepartureId equals departure.Id
+                where !routeId.HasValue || departure.RouteId == routeId.Value
+                select refund.Amount)
+                .ToListAsync(cancellationToken)
+            : [];
+        var refundedAmount = refundedAmounts.Sum();
         var tomorrowDepartures =
             from departure in GetDeparturesBetween(tomorrowStart, dayAfterTomorrowStart, inclusiveEnd: false)
                 .AsNoTracking()
@@ -178,7 +209,7 @@ public sealed class DashboardService(
             .ToListAsync(cancellationToken);
 
         return new DashboardSnapshot(
-            canViewRevenue ? sales.Sum(reservation => reservation.FareAmount) : null,
+            canViewRevenue ? sales.Sum(reservation => reservation.FareAmount) - refundedAmount : null,
             departuresToday,
             upcomingDepartures.Count,
             activeReservationCount,
@@ -186,7 +217,12 @@ public sealed class DashboardService(
             canViewRevenue ? revenueHistory : [],
             topClasses,
             operationalAlerts,
-            [new DashboardRouteFilter(null, "Tous les trajets"), .. routes]);
+            [new DashboardRouteFilter(null, "Tous les trajets"), .. routes])
+        {
+            CancelledReservationCount = cancelledReservationCount,
+            RefundedAmount = refundedAmount,
+            SalesByRoute = canViewRevenue ? salesByRoute : []
+        };
     }
 
     private IQueryable<Departure> GetDeparturesBetween(
@@ -218,6 +254,24 @@ public sealed class DashboardService(
             : context.Reservations.FromSqlInterpolated(
                 $"SELECT * FROM \"Reservations\" WHERE \"PaidAtUtc\" >= {start} AND \"PaidAtUtc\" <= {end}");
     }
+
+    private IQueryable<ReservationEntity> GetReservationsCancelledBetween(
+        DateTimeOffset start,
+        DateTimeOffset end) =>
+        context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true
+            ? context.Reservations.FromSqlInterpolated(
+                $"SELECT * FROM `Reservations` WHERE `CancelledAtUtc` >= {start} AND `CancelledAtUtc` <= {end}")
+            : context.Reservations.FromSqlInterpolated(
+                $"SELECT * FROM \"Reservations\" WHERE \"CancelledAtUtc\" >= {start} AND \"CancelledAtUtc\" <= {end}");
+
+    private IQueryable<ReservationRefundTransaction> GetRefundsBetween(
+        DateTimeOffset start,
+        DateTimeOffset end) =>
+        context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true
+            ? context.ReservationRefundTransactions.FromSqlInterpolated(
+                $"SELECT * FROM `ReservationRefundTransactions` WHERE `ProcessedAtUtc` >= {start} AND `ProcessedAtUtc` <= {end}")
+            : context.ReservationRefundTransactions.FromSqlInterpolated(
+                $"SELECT * FROM \"ReservationRefundTransactions\" WHERE \"ProcessedAtUtc\" >= {start} AND \"ProcessedAtUtc\" <= {end}");
 
     private IQueryable<Bus> GetBusesDueForMaintenance(DateTimeOffset start, DateTimeOffset end)
     {
