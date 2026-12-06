@@ -8,7 +8,7 @@ namespace IsshinAsshina.Infrastructure.Tests;
 public sealed class MySqlModelTests
 {
     [Fact]
-    public void ReservationIndex_UsesNullableGeneratedSeatKeyForCancelledReservations()
+    public void ReservationIndex_UsesNullableSeatKeyForCancelledReservations()
     {
         var options = new DbContextOptionsBuilder<IsshinDbContext>()
             .UseMySQL("Server=localhost;Database=isshin_test;User ID=test;Password=test")
@@ -23,9 +23,8 @@ public sealed class MySqlModelTests
         Assert.Equal(
             ["DepartureId", "SeatNumber", "ActiveSeatKey"],
             index.Properties.Select(property => property.Name));
-        Assert.Contains(
-            "CASE WHEN `Status` = 3 THEN NULL ELSE 1 END",
-            reservation.FindProperty("ActiveSeatKey")!.GetComputedColumnSql(),
-            StringComparison.Ordinal);
+        var activeSeatKey = reservation.FindProperty("ActiveSeatKey")!;
+        Assert.True(activeSeatKey.IsNullable);
+        Assert.Null(activeSeatKey.GetComputedColumnSql());
     }
 }

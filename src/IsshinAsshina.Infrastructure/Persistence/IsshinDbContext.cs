@@ -18,6 +18,25 @@ public sealed class IsshinDbContext(
     public DbSet<UserAccount> Users => Set<UserAccount>();
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
 
+    public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        UpdateMySqlActiveSeatKeys();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        UpdateMySqlActiveSeatKeys();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var isMySql = Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true;
@@ -110,7 +129,7 @@ public sealed class IsshinDbContext(
             if (Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
             {
                 entity.Property<int?>("ActiveSeatKey")
-                    .HasComputedColumnSql("CASE WHEN `Status` = 3 THEN NULL ELSE 1 END");
+                    .ValueGeneratedNever();
                 entity.HasIndex("DepartureId", "SeatNumber", "ActiveSeatKey")
                     .IsUnique()
                     .HasDatabaseName("IX_Reservations_ActiveSeat");
@@ -166,5 +185,20 @@ public sealed class IsshinDbContext(
                     + "AND \"PreviousHash\" GLOB '[0-9A-F]*' AND length(\"PreviousHash\") = 64"));
             }
         });
+    }
+
+    private void UpdateMySqlActiveSeatKeys()
+    {
+        if (Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            return;
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ReservationEntity>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified))
+        {
+            entry.Property<int?>("ActiveSeatKey").CurrentValue =
+                entry.Entity.Status == ReservationStatus.Cancelled ? null : 1;
+        }
     }
 }

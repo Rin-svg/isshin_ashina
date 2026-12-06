@@ -42,6 +42,27 @@ New-NetFirewallRule -DisplayName "Isshin API LAN" -Direction Inbound -Protocol T
 
 Ne créez aucune règle entrante pour le port MariaDB.
 
+## Démarrage automatique du serveur
+
+Comme les clés de protection sont liées à DPAPI `CurrentUser`, le serveur doit démarrer sous le même compte Windows que celui qui les a créées. Une tâche planifiée à l'ouverture de session permet de relancer automatiquement l'API après connexion au compte ; évitez de l'exécuter sous un autre compte ou comme service système.
+
+Pour le lanceur local créé lors de la configuration, enregistrer la tâche dans PowerShell sous le compte serveur :
+
+```powershell
+$serverScript = Join-Path $env:LOCALAPPDATA "IsshinAsshina\Server\Start-IsshinServer.ps1"
+$account = "$env:USERDOMAIN\$env:USERNAME"
+$action = New-ScheduledTaskAction -Execute "powershell.exe" `
+  -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$serverScript`""
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $account
+$principal = New-ScheduledTaskPrincipal -UserId $account -LogonType Interactive -RunLevel Limited
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable `
+  -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName "IsshinAsshina Server" -Action $action `
+  -Trigger $trigger -Principal $principal -Settings $settings
+```
+
+Cette tâche démarre l'API après l'ouverture de session Windows, pas avant la connexion de l'utilisateur. Vérifier son état dans le Planificateur de tâches après un redémarrage.
+
 ## Depuis les sources
 
 À la racine du dépôt, exécuter dans PowerShell :
@@ -70,7 +91,7 @@ Sur le poste serveur, `ISSHIN_API_URL` peut valoir `https://localhost:5080/`. Ch
 Une version publiée doit être fournie par le responsable du projet. Installer et lancer `IsshinAsshina.Server.exe` sur le poste WAMP, puis configurer `ISSHIN_API_URL` pour chaque poste client avant de lancer `IsshinAsshina.App.exe`.
 Pour l'envoi des factures, définir la configuration SMTP décrite dans [`factures-courriel.md`](factures-courriel.md) dans l'environnement du compte Windows qui lance l'application.
 
-La base MariaDB est centrale. Sauvegarder la base ainsi que le dossier `%ProgramData%\IsshinAsshina\Server\` du compte Windows serveur : il contient les clés DPAPI de protection des passagers, du journal d'audit et de signature des billets. Sans ces clés, les données chiffrées et les anciens billets ne sont plus exploitables. Les clés DPAPI sont liées au compte Windows du serveur ; sauvegarder/restaurer sous ce même compte et vérifier régulièrement une restauration.
+La base MariaDB est centrale. Sauvegarder la base ainsi que le dossier configuré par `ISSHIN_DATA_DIRECTORY` (par défaut `%ProgramData%\IsshinAsshina\Server\`; dans l'installation locale décrite ci-dessus, `%LOCALAPPDATA%\IsshinAsshina\Server\`) : il contient les clés DPAPI de protection des passagers, du journal d'audit et de signature des billets. Sans ces clés, les données chiffrées et les anciens billets ne sont plus exploitables. Les clés DPAPI sont liées au compte Windows du serveur ; sauvegarder/restaurer sous ce même compte et vérifier régulièrement une restauration.
 
 Les anciennes bases SQLite présentes dans `%LOCALAPPDATA%\IsshinAsshina\` ne sont pas importées automatiquement. Avant de mettre en service des données existantes, prévoir une migration contrôlée ; ne pas supprimer ces fichiers.
 
@@ -80,4 +101,4 @@ Suivre [`ia-ollama.md`](ia-ollama.md). L'application communique seulement avec O
 
 ## Limites avant mise en production
 
-Le serveur API, les adaptateurs réseau et la création de schéma MariaDB sont ajoutés, mais la connexion n'a pas encore été validée sur une instance WAMP réelle. Le projet n'est pas qualifié pour la production : tester la compatibilité MariaDB/WAMP, la concurrence entre plusieurs postes, le certificat TLS, le pare-feu, la restauration complète, SMTP, l'impression et le lecteur QR avant d'y confier des données réelles.
+La connexion, la création du schéma et l'accès HTTPS ont été validés sur WampServer avec MariaDB 11.5.2. Le projet n'est pas qualifié pour la production : tester la concurrence entre plusieurs postes, le renouvellement et l'approbation du certificat TLS, la restauration complète, SMTP, l'impression et le lecteur QR avant d'y confier des données réelles.
