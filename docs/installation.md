@@ -63,6 +63,46 @@ Register-ScheduledTask -TaskName "IsshinAsshina Server" -Action $action `
 
 Cette tâche démarre l'API après l'ouverture de session Windows, pas avant la connexion de l'utilisateur. Vérifier son état dans le Planificateur de tâches après un redémarrage.
 
+Installer également le contrôle de démarrage, qui attend l'API, vérifie la connexion à MariaDB et consigne le résultat après chaque ouverture de session :
+
+```powershell
+.\deployment\windows\Register-IsshinStartupCheck.ps1
+Get-Content "$env:LOCALAPPDATA\IsshinAsshina\Server\startup-verification.log"
+```
+
+## Sauvegardes automatiques et test de restauration
+
+Depuis la racine du dépôt, sous le compte Windows du serveur, enregistrer la tâche quotidienne :
+
+```powershell
+.\deployment\windows\Register-IsshinBackupTask.ps1
+```
+
+Elle s'exécute à l'ouverture de session et chaque jour à 03:00. Elle sauvegarde la base MariaDB ainsi que les trois clés DPAPI dans `%LOCALAPPDATA%\IsshinAsshina\Backups\`, protège les fichiers par ACL pour le compte serveur et conserve 30 jours de sauvegardes. Copier régulièrement ces sauvegardes vers un support distinct ; une sauvegarde uniquement sur le PC serveur ne protège pas contre la panne de ce disque.
+
+Effectuer une sauvegarde immédiate puis un test de restauration isolé :
+
+```powershell
+.\deployment\windows\Backup-IsshinServer.ps1
+$backup = Get-ChildItem "$env:LOCALAPPDATA\IsshinAsshina\Backups" -Directory |
+  Sort-Object Name -Descending | Select-Object -First 1
+.\deployment\windows\Test-IsshinBackup.ps1 -BackupPath $backup.FullName
+```
+
+Le test contrôle les SHA-256, restaure dans une base MariaDB temporaire, charge les clés DPAPI copiées et vérifie que l'API HTTPS démarre dessus. La base et le compte temporaires sont supprimés à la fin.
+
+## Déployer les clients
+
+Créer le paquet autonome depuis le poste serveur en utilisant l'URL courante du serveur :
+
+```powershell
+.\deployment\windows\Publish-IsshinClient.ps1 -ApiUrl "https://nom-ou-ip-du-serveur:5080/"
+```
+
+Le ZIP est créé dans `%USERPROFILE%\Downloads`. Avant de le déployer, comparer son SHA-256 à la valeur affichée par le script de publication, communiquée séparément aux clients. Le copier sur chaque poste client, le décompresser, puis exécuter `Install-IsshinClient.ps1 -ApiUrl "https://nom-ou-ip-du-serveur:5080/"` dans PowerShell sous le compte Windows du client. L'installation vérifie le hash du certificat, l'ajoute au magasin de confiance de cet utilisateur et crée un raccourci dans le menu Démarrer. Ne distribuez pas la clé privée du certificat : le paquet ne contient que le certificat public `.cer`.
+
+Avant le déploiement, créer dans l'interface d'administration DHCP du routeur une réservation pour la MAC Wi-Fi du serveur, en utilisant son adresse actuelle. Vérifier que l'adresse choisie appartient à la plage du routeur et qu'elle n'est pas réservée à un autre appareil. L'interface d'administration du routeur n'est pas accessible depuis le poste serveur ; cette étape doit être faite dans le routeur.
+
 ## Depuis les sources
 
 À la racine du dépôt, exécuter dans PowerShell :
