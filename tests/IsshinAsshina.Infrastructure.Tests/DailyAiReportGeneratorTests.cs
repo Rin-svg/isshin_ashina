@@ -50,8 +50,8 @@ public sealed class DailyAiReportGeneratorTests
         Assert.Equal("Rapport généré.", firstReport.Content);
         Assert.Equal(firstReport, secondReport);
         Assert.Equal(1, assistant.RequestCount);
-        Assert.Contains(reportDate.ToString("dd/MM/yyyy"), assistant.Question);
-        Assert.DoesNotContain("Nom privé test", assistant.Question);
+        Assert.Equal(reportDate, assistant.ReportDate);
+        Assert.DoesNotContain("Nom privé test", assistant.Snapshot!.ToString());
         Assert.Equal(4000m, assistant.Snapshot!.Revenue);
         Assert.Equal(1, assistant.Snapshot.DepartureCount);
         Assert.Equal(1, assistant.Snapshot.ActiveReservationCount);
@@ -109,7 +109,7 @@ public sealed class DailyAiReportGeneratorTests
     private sealed class StubAgencyAssistant(bool available = true) : IAgencyAssistant
     {
         public int RequestCount { get; private set; }
-        public string Question { get; private set; } = string.Empty;
+        public DateOnly? ReportDate { get; private set; }
         public DashboardSnapshot? Snapshot { get; private set; }
 
         public Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default) =>
@@ -120,8 +120,16 @@ public sealed class DailyAiReportGeneratorTests
             DashboardSnapshot snapshot,
             CancellationToken cancellationToken = default)
         {
+            throw new NotSupportedException("Daily report generation should use the dedicated method.");
+        }
+
+        public Task<AssistantResult> GenerateDailyReportAsync(
+            DateOnly reportDate,
+            DashboardSnapshot snapshot,
+            CancellationToken cancellationToken = default)
+        {
             RequestCount++;
-            Question = question;
+            ReportDate = reportDate;
             Snapshot = snapshot;
             return Task.FromResult(new AssistantResult(true, "Rapport généré."));
         }

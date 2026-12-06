@@ -20,7 +20,7 @@ Chaque client utilise exclusivement son Ollama local pour l'assistant interactif
 - Le tableau de bord signale les départs du lendemain remplis à moins de 50 % et les bus dont la maintenance est prévue dans les 30 jours. Les dates de maintenance sont gérées depuis l'administration de la flotte.
 - Sur une base neuve sans compte ni réservation, l'initialiseur ajoute 90 jours de départs et ventes synthétiques pour illustrer l'historique ; les réservations utilisent un libellé générique et ne contiennent aucune identité réelle. Cet ajout est idempotent et n'est pas appliqué à une base déjà configurée.
 - L'endpoint est fixé à `127.0.0.1`, les redirections HTTP sont désactivées et une URL externe n'est pas configurable.
-- Les questions sont limitées à 1 000 caractères, les prompts à 8 Kio, les réponses à 16 Kio et les appels à un toutes les trois secondes. Les requêtes expirent après 12 secondes.
+- Les questions sont limitées à 1 000 caractères, les prompts à 8 Kio, les réponses à 16 Kio et les appels à un toutes les trois secondes. L'assistant interactif expire après 12 secondes ; le rapport planifié dispose de 90 secondes pour permettre le chargement du modèle.
 - L'application journalise les événements d'appel et les erreurs techniques, pas le texte de la question ou la réponse.
 - Les réponses du modèle sont non fiables, informatives uniquement et ne peuvent pas lancer d'opération ni modifier les autorisations.
 - Le rapport quotidien est sauvegardé dans MariaDB, consultable par les administrateurs et ne contient que des agrégats (revenus, départs, réservations, annulations, remboursements et ventes par classe/trajet), sans identité de passager.

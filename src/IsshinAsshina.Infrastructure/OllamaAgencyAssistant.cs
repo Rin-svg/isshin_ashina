@@ -12,6 +12,7 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
 {
     private static readonly Uri LocalEndpoint = new("http://127.0.0.1:11434/");
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan DailyReportTimeout = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan AvailabilityTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan MinimumRequestInterval = TimeSpan.FromSeconds(3);
     private const int MaximumQuestionLength = 1000;
@@ -91,6 +92,29 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
         DashboardSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
+        return await AskAsync(question, snapshot, RequestTimeout, cancellationToken);
+    }
+
+    public async Task<AssistantResult> GenerateDailyReportAsync(
+        DateOnly reportDate,
+        DashboardSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        var question = $"""
+            Rédige le rapport quotidien de l'agence pour le {reportDate:dd/MM/yyyy}.
+            Fais une synthèse courte en français, avec les résultats, les points d'attention
+            et une recommandation uniquement si les indicateurs la justifient.
+            N'invente aucun chiffre et ne mentionne aucune donnée personnelle.
+            """;
+        return await AskAsync(question, snapshot, DailyReportTimeout, cancellationToken);
+    }
+
+    private async Task<AssistantResult> AskAsync(
+        string question,
+        DashboardSnapshot snapshot,
+        TimeSpan requestTimeout,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (string.IsNullOrWhiteSpace(question))
         {
@@ -127,7 +151,7 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
 
         _logger.LogInformation("Interrogation de l'assistant local {Model}.", RequiredModel);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(RequestTimeout);
+        timeout.CancelAfter(requestTimeout);
         try
         {
             using var response = await _httpClient.PostAsJsonAsync(

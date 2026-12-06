@@ -116,13 +116,7 @@ public sealed class DailyAiReportGenerator(
                 .ThenBy(item => item.RouteName, StringComparer.Ordinal)
                 .ToArray()
         };
-        var question = $"""
-            Rédige le rapport quotidien de l'agence pour le {reportDate:dd/MM/yyyy}.
-            Fais une synthèse courte en français, avec les résultats, les points d'attention
-            et une recommandation uniquement si les indicateurs la justifient.
-            N'invente aucun chiffre et ne mentionne aucune donnée personnelle.
-            """;
-        var result = await assistant.AskAsync(question, snapshot, cancellationToken);
+        var result = await assistant.GenerateDailyReportAsync(reportDate, snapshot, cancellationToken);
         if (result.IsAvailable != true || string.IsNullOrWhiteSpace(result.Message))
         {
             throw new InvalidOperationException($"La génération du rapport IA a échoué : {result.Message}");
