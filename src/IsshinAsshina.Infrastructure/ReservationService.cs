@@ -483,10 +483,18 @@ public sealed class ReservationService : IReservationService
     {
         var sqliteException = exception as SqliteException
             ?? exception.InnerException as SqliteException;
-        return sqliteException is { SqliteErrorCode: 19 }
+        if (sqliteException is { SqliteErrorCode: 19 }
             && sqliteException.Message.Contains(
                 "Reservations.DepartureId, Reservations.SeatNumber",
-                StringComparison.OrdinalIgnoreCase);
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return exception is DbUpdateException
+            && exception.InnerException?.Message.Contains(
+                "IX_Reservations_ActiveSeat",
+                StringComparison.OrdinalIgnoreCase) == true;
     }
 
     private static int ParseSeatIndex(string seatNumber)

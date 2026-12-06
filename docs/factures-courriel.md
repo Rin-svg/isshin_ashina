@@ -26,10 +26,11 @@ $env:ISSHIN_SMTP_SENDER = "billets@example.com"
 $env:ISSHIN_SMTP_SENDER_NAME = "Isshin Asshina"
 $env:ISSHIN_SMTP_USERNAME = "billets@example.com"
 $env:ISSHIN_SMTP_PASSWORD = Read-Host "Mot de passe SMTP"
+$env:ISSHIN_API_URL = "https://<nom-ou-ip-du-serveur>:5080/"
 dotnet run --project src/IsshinAsshina.App
 ```
 
-Ne pas inscrire de secrets dans le dépôt, un script partagé ou les journaux. Utiliser un compte d'expédition dédié et un environnement de test avant d'activer l'envoi réel. L'application n'envoie pas de courriel de test au démarrage.
+Le serveur API central doit être démarré et son certificat TLS approuvé sur le poste. Ne pas inscrire de secrets dans le dépôt, un script partagé ou les journaux. Utiliser un compte d'expédition dédié et un environnement de test avant d'activer l'envoi réel. L'application n'envoie pas de courriel de test au démarrage.
 
 ## Limites
 

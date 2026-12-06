@@ -36,9 +36,19 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         ("Abidjan", "San-Pédro", 420)
     ];
 
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    public async Task InitializeAsync(
+        CancellationToken cancellationToken = default,
+        bool applyMigrations = true)
     {
-        await context.Database.MigrateAsync(cancellationToken);
+        if (applyMigrations)
+        {
+            await context.Database.MigrateAsync(cancellationToken);
+        }
+        else
+        {
+            await context.Database.EnsureCreatedAsync(cancellationToken);
+        }
+
         await InitializeAuditIntegrityAsync(cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -167,16 +177,17 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
 
     private async Task ProtectLegacyPassengerNamesAsync(CancellationToken cancellationToken)
     {
-        var legacyReservations = await context.Reservations
-            .FromSqlRaw(
-                "SELECT * FROM \"Reservations\" WHERE \"PassengerName\" NOT LIKE 'enc:v1:%'")
+        var reservations = await context.Reservations
             .ToListAsync(cancellationToken);
+        var legacyReservations = reservations
+            .Where(reservation => !reservation.PassengerName.StartsWith("enc:v1:", StringComparison.Ordinal))
+            .ToArray();
         foreach (var reservation in legacyReservations)
         {
             context.Entry(reservation).Property(entity => entity.PassengerName).IsModified = true;
         }
 
-        if (legacyReservations.Count > 0)
+        if (legacyReservations.Length > 0)
         {
             await context.SaveChangesAsync(cancellationToken);
         }
@@ -197,10 +208,11 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         }
 
         var today = DateTimeOffset.UtcNow.Date;
-        var historicalDataExists = await context.Departures
-            .FromSqlInterpolated($"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" < {today}")
+        var departureDates = await context.Departures
             .AsNoTracking()
-            .AnyAsync(cancellationToken);
+            .Select(departure => departure.DepartureAt)
+            .ToListAsync(cancellationToken);
+        var historicalDataExists = departureDates.Any(departureAt => departureAt < today);
         if (historicalDataExists)
         {
             return;

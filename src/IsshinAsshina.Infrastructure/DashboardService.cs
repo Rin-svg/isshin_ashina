@@ -2,6 +2,7 @@ using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure;
 
@@ -38,9 +39,7 @@ public sealed class DashboardService(
         var departurePeriodEnd = now.AddDays(periodDays);
 
         var upcomingDeparturesQuery =
-            from departure in context.Departures
-                .FromSqlInterpolated(
-                    $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {now} AND \"DepartureAt\" <= {departurePeriodEnd}")
+            from departure in GetDeparturesBetween(now, departurePeriodEnd, inclusiveEnd: true)
                 .AsNoTracking()
             join bus in context.Buses.AsNoTracking() on departure.BusId equals bus.Id
             where !routeId.HasValue || departure.RouteId == routeId.Value
@@ -50,9 +49,7 @@ public sealed class DashboardService(
                 bus.SeatCapacity,
             };
         var upcomingDepartures = await upcomingDeparturesQuery.ToListAsync(cancellationToken);
-        var departuresToday = await context.Departures
-            .FromSqlInterpolated(
-                $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {todayStart} AND \"DepartureAt\" < {tomorrowStart}")
+        var departuresToday = await GetDeparturesBetween(todayStart, tomorrowStart, inclusiveEnd: false)
             .AsNoTracking()
             .CountAsync(departure => !routeId.HasValue || departure.RouteId == routeId.Value, cancellationToken);
 
@@ -66,9 +63,7 @@ public sealed class DashboardService(
                 .CountAsync(cancellationToken);
 
         var salesQuery =
-            from reservation in context.Reservations
-                .FromSqlInterpolated(
-                    $"SELECT * FROM \"Reservations\" WHERE \"PaidAtUtc\" >= {salesPeriodStart} AND \"PaidAtUtc\" <= {now}")
+            from reservation in GetSalesBetween(salesPeriodStart, now)
                 .AsNoTracking()
             join departure in context.Departures.AsNoTracking()
                 on reservation.DepartureId equals departure.Id
@@ -114,9 +109,7 @@ public sealed class DashboardService(
             .Take(5)
             .ToArray();
         var tomorrowDepartures =
-            from departure in context.Departures
-                .FromSqlInterpolated(
-                    $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {tomorrowStart} AND \"DepartureAt\" < {dayAfterTomorrowStart}")
+            from departure in GetDeparturesBetween(tomorrowStart, dayAfterTomorrowStart, inclusiveEnd: false)
                 .AsNoTracking()
             join bus in context.Buses.AsNoTracking() on departure.BusId equals bus.Id
             join route in context.Routes.AsNoTracking() on departure.RouteId equals route.Id
@@ -159,9 +152,7 @@ public sealed class DashboardService(
             .Cast<DashboardAnomaly>()
             .ToList();
         var maintenanceWindowEnd = now.AddDays(30);
-        var busesDueForMaintenance = await context.Buses
-            .FromSqlInterpolated(
-                $"SELECT * FROM \"Buses\" WHERE \"MaintenanceDueAtUtc\" >= {now} AND \"MaintenanceDueAtUtc\" <= {maintenanceWindowEnd}")
+        var busesDueForMaintenance = await GetBusesDueForMaintenance(now, maintenanceWindowEnd)
             .AsNoTracking()
             .Select(bus => new { bus.Registration, bus.MaintenanceDueAtUtc })
             .ToListAsync(cancellationToken);
@@ -196,6 +187,45 @@ public sealed class DashboardService(
             topClasses,
             operationalAlerts,
             [new DashboardRouteFilter(null, "Tous les trajets"), .. routes]);
+    }
+
+    private IQueryable<Departure> GetDeparturesBetween(
+        DateTimeOffset start,
+        DateTimeOffset end,
+        bool inclusiveEnd)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return inclusiveEnd
+                ? context.Departures.FromSqlInterpolated(
+                    $"SELECT * FROM `Departures` WHERE `DepartureAt` >= {start} AND `DepartureAt` <= {end}")
+                : context.Departures.FromSqlInterpolated(
+                    $"SELECT * FROM `Departures` WHERE `DepartureAt` >= {start} AND `DepartureAt` < {end}");
+        }
+
+        return inclusiveEnd
+            ? context.Departures.FromSqlInterpolated(
+                $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {start} AND \"DepartureAt\" <= {end}")
+            : context.Departures.FromSqlInterpolated(
+                $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {start} AND \"DepartureAt\" < {end}");
+    }
+
+    private IQueryable<ReservationEntity> GetSalesBetween(DateTimeOffset start, DateTimeOffset end)
+    {
+        return context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true
+            ? context.Reservations.FromSqlInterpolated(
+                $"SELECT * FROM `Reservations` WHERE `PaidAtUtc` >= {start} AND `PaidAtUtc` <= {end}")
+            : context.Reservations.FromSqlInterpolated(
+                $"SELECT * FROM \"Reservations\" WHERE \"PaidAtUtc\" >= {start} AND \"PaidAtUtc\" <= {end}");
+    }
+
+    private IQueryable<Bus> GetBusesDueForMaintenance(DateTimeOffset start, DateTimeOffset end)
+    {
+        return context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true
+            ? context.Buses.FromSqlInterpolated(
+                $"SELECT * FROM `Buses` WHERE `MaintenanceDueAtUtc` >= {start} AND `MaintenanceDueAtUtc` <= {end}")
+            : context.Buses.FromSqlInterpolated(
+                $"SELECT * FROM \"Buses\" WHERE \"MaintenanceDueAtUtc\" >= {start} AND \"MaintenanceDueAtUtc\" <= {end}");
     }
 
     private static IReadOnlyList<DashboardAnomaly> DetectRevenueAnomaly(

@@ -5,7 +5,42 @@
 - Windows 10 ou 11 en x64.
 - SDK .NET 10 pour compiler depuis les sources.
 - Git pour récupérer le dépôt.
+- WampServer avec le service MariaDB démarré sur le poste qui héberge le serveur Isshin.
 - Ollama est facultatif : le tableau de bord reste disponible sans lui.
+
+## Préparer le serveur central
+
+L'interface WPF ne se connecte jamais directement à MariaDB. Le projet `IsshinAsshina.Server` héberge l'API, les règles métier et les clés DPAPI ; seuls les postes du réseau local communiquent avec cette API. Ne partagez pas le port MariaDB avec les postes clients.
+
+Dans phpMyAdmin, créer une base `isshin_asshina` en `utf8mb4_general_ci` et un compte dédié limité à `localhost` avec les droits nécessaires sur cette base. Ne pas utiliser `root` dans l'application. Au premier démarrage, le serveur crée les tables et les données de démonstration ; aucun compte administrateur n'est précréé.
+
+Exemple SQL à adapter dans phpMyAdmin ; utiliser un mot de passe unique généré pour ce compte :
+
+```sql
+CREATE DATABASE isshin_asshina CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE USER 'isshin_api'@'localhost' IDENTIFIED BY '<mot-de-passe-unique>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
+  ON isshin_asshina.* TO 'isshin_api'@'localhost';
+```
+
+Le port MariaDB de WAMP dépend de la configuration locale (souvent 3306 ou 3307) : le renseigner dans la chaîne ci-dessous. Dans une console PowerShell du compte Windows qui exécutera le serveur, configurer la connexion MariaDB, le certificat TLS et l'adresse réseau :
+
+```powershell
+$env:ISSHIN_DB_CONNECTION = "Server=127.0.0.1;Port=3306;Database=isshin_asshina;User ID=isshin_api;Password=<mot-de-passe>"
+$env:ISSHIN_API_LISTEN_URL = "https://0.0.0.0:5080"
+$env:ASPNETCORE_Kestrel__Certificates__Default__Path = "C:\ProgramData\IsshinAsshina\server.pfx"
+$env:ASPNETCORE_Kestrel__Certificates__Default__Password = "<mot-de-passe-du-certificat>"
+```
+
+Le certificat TLS doit être approuvé par les postes clients. Autoriser le port TCP 5080 dans le pare-feu Windows uniquement depuis le sous-réseau local ; ne pas transférer ce port sur le routeur ni exposer l'API à Internet. L'API refuse une écoute HTTP non locale.
+
+Exemple de règle entrante limitée au sous-réseau local (à exécuter en PowerShell administrateur) :
+
+```powershell
+New-NetFirewallRule -DisplayName "Isshin API LAN" -Direction Inbound -Protocol TCP -LocalPort 5080 -Action Allow -RemoteAddress LocalSubnet
+```
+
+Ne créez aucune règle entrante pour le port MariaDB.
 
 ## Depuis les sources
 
@@ -15,36 +50,29 @@
 dotnet restore
 dotnet build .\IsshinAsshina.sln -c Release -warnaserror
 dotnet test .\IsshinAsshina.sln -c Release
+```
+
+Démarrer l'API sur le poste WAMP, puis lancer l'application cliente. Les deux commandes s'exécutent dans des consoles séparées :
+
+```powershell
+dotnet run --project .\src\IsshinAsshina.Server
+```
+
+```powershell
+$env:ISSHIN_API_URL = "https://<nom-ou-ip-du-serveur>:5080/"
 dotnet run --project .\src\IsshinAsshina.App
 ```
 
-Au premier lancement, l'application applique ses migrations et propose de créer le premier compte administrateur. Choisissez un nom d'utilisateur et un mot de passe d'au moins 12 caractères. Il n'existe aucun identifiant par défaut.
+Sur le poste serveur, `ISSHIN_API_URL` peut valoir `https://localhost:5080/`. Chaque client doit utiliser une URL dont le certificat TLS est approuvé par Windows. Au premier lancement, l'application propose de créer le premier administrateur ; choisissez un mot de passe d'au moins 12 caractères. Il n'existe aucun identifiant par défaut.
 
 ## Installation publiée
 
-Une version publiée doit être fournie par le responsable du projet. Après publication pour `win-x64`, lancer `IsshinAsshina.App.exe`. L'application crée automatiquement son dossier de données et sa base locale.
+Une version publiée doit être fournie par le responsable du projet. Installer et lancer `IsshinAsshina.Server.exe` sur le poste WAMP, puis configurer `ISSHIN_API_URL` pour chaque poste client avant de lancer `IsshinAsshina.App.exe`.
 Pour l'envoi des factures, définir la configuration SMTP décrite dans [`factures-courriel.md`](factures-courriel.md) dans l'environnement du compte Windows qui lance l'application.
 
-Pour un essai de premier démarrage isolé (sans toucher au dossier utilisateur normal), fournir un chemin absolu dédié :
+La base MariaDB est centrale. Sauvegarder la base ainsi que le dossier `%ProgramData%\IsshinAsshina\Server\` du compte Windows serveur : il contient les clés DPAPI de protection des passagers, du journal d'audit et de signature des billets. Sans ces clés, les données chiffrées et les anciens billets ne sont plus exploitables. Les clés DPAPI sont liées au compte Windows du serveur ; sauvegarder/restaurer sous ce même compte et vérifier régulièrement une restauration.
 
-```powershell
-.\IsshinAsshina.App.exe --data-directory "$env:TEMP\IsshinAsshina-smoke-test"
-```
-
-Cette option redirige la base, les clés DPAPI et les rapports. Vérifier le chemin avant l'exécution et ne pas réutiliser un dossier de données réel.
-
-## Données locales et sauvegardes
-
-La base, les clés DPAPI et les rapports sont stockés sous `%LOCALAPPDATA%\IsshinAsshina\` :
-
-- `IsshinAsshina.db` : base SQLite ;
-- `ticket-signing-key.bin` : clé de signature des billets ;
-- `passenger-data-key.bin` : clé protégée par DPAPI utilisée pour chiffrer les noms des passagers ;
-- `Reports\` : rapports HTML exportés.
-
-Pour une sauvegarde cohérente, fermer l'application puis sauvegarder ensemble la base SQLite et les deux fichiers de clés. La base seule ne suffit pas : sans les clés originales, les noms chiffrés ne peuvent pas être lus et les anciens QR ne peuvent pas être vérifiés. Les clés DPAPI `CurrentUser` ne sont utilisables que par le même compte Windows ; une restauration sous un autre compte ou sur un autre ordinateur nécessite une procédure de transfert sécurisée à définir avant déploiement.
-
-La base SQLite est conçue pour un seul poste et ne doit pas être partagée sur un lecteur réseau. Une sauvegarde de la base ne remplace pas un test périodique de restauration.
+Les anciennes bases SQLite présentes dans `%LOCALAPPDATA%\IsshinAsshina\` ne sont pas importées automatiquement. Avant de mettre en service des données existantes, prévoir une migration contrôlée ; ne pas supprimer ces fichiers.
 
 ## Assistant Ollama (facultatif)
 
@@ -52,4 +80,4 @@ Suivre [`ia-ollama.md`](ia-ollama.md). L'application communique seulement avec O
 
 ## Limites avant mise en production
 
-Le projet n'est pas encore qualifié pour la production ni pour plusieurs postes. Une revue de sécurité ciblée et des tests automatisés du plan de sièges et des capacités par rôle ont été effectués, mais la revue exhaustive reste à faire. La recette SMTP avec un compte réel, les essais sur imprimante et lecteur QR, l'installation sur une machine vierge et le test de restauration des sauvegardes restent à valider.
+Le serveur API, les adaptateurs réseau et la création de schéma MariaDB sont ajoutés, mais la connexion n'a pas encore été validée sur une instance WAMP réelle. Le projet n'est pas qualifié pour la production : tester la compatibilité MariaDB/WAMP, la concurrence entre plusieurs postes, le certificat TLS, le pare-feu, la restauration complète, SMTP, l'impression et le lecteur QR avant d'y confier des données réelles.

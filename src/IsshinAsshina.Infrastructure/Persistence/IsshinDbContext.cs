@@ -20,6 +20,9 @@ public sealed class IsshinDbContext(
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var isMySql = Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true;
+        string Quote(string identifier) => isMySql ? $"`{identifier}`" : $"\"{identifier}\"";
+
         modelBuilder.Entity<Bus>(entity =>
         {
             entity.HasKey(bus => bus.Id);
@@ -28,39 +31,49 @@ public sealed class IsshinDbContext(
             entity.Property(bus => bus.Status).HasConversion<int>();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Bus_Status",
-                "\"Status\" BETWEEN 0 AND 2"));
+                $"{Quote("Status")} BETWEEN 0 AND 2"));
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Bus_SeatCapacity",
-                "\"SeatCapacity\" BETWEEN 4 AND 100"));
+                $"{Quote("SeatCapacity")} BETWEEN 4 AND 100"));
         });
 
         modelBuilder.Entity<TravelClass>(entity =>
         {
             entity.HasKey(travelClass => travelClass.Id);
-            entity.Property(travelClass => travelClass.Name)
+            var travelClassName = entity.Property(travelClass => travelClass.Name)
                 .HasMaxLength(40)
-                .UseCollation("NOCASE")
                 .IsRequired();
+            if (Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                travelClassName.UseCollation("NOCASE");
+            }
+
             entity.HasIndex(travelClass => travelClass.Name).IsUnique();
             entity.Property(travelClass => travelClass.BaseFare).HasPrecision(12, 2);
             entity.Property(travelClass => travelClass.Category).HasConversion<int>();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_TravelClass_BaseFare",
-                "\"BaseFare\" >= 0"));
+                $"{Quote("BaseFare")} >= 0"));
         });
 
         modelBuilder.Entity<Route>(entity =>
         {
             entity.HasKey(route => route.Id);
-            entity.Property(route => route.Origin).HasMaxLength(100).UseCollation("NOCASE").IsRequired();
-            entity.Property(route => route.Destination).HasMaxLength(100).UseCollation("NOCASE").IsRequired();
+            var origin = entity.Property(route => route.Origin).HasMaxLength(100).IsRequired();
+            var destination = entity.Property(route => route.Destination).HasMaxLength(100).IsRequired();
+            if (Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                origin.UseCollation("NOCASE");
+                destination.UseCollation("NOCASE");
+            }
+
             entity.HasIndex(route => new { route.Origin, route.Destination }).IsUnique();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Route_DifferentLocations",
-                "\"Origin\" <> \"Destination\""));
+                $"{Quote("Origin")} <> {Quote("Destination")}"));
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Route_Duration",
-                "\"DurationMinutes\" BETWEEN 1 AND 2880"));
+                $"{Quote("DurationMinutes")} BETWEEN 1 AND 2880"));
         });
 
         modelBuilder.Entity<Departure>(entity =>
@@ -69,7 +82,7 @@ public sealed class IsshinDbContext(
             entity.HasIndex(departure => new { departure.BusId, departure.DepartureAt });
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Departure_TimeRange",
-                "\"ArrivalAt\" > \"DepartureAt\""));
+                $"{Quote("ArrivalAt")} > {Quote("DepartureAt")}"));
             entity.HasOne<Bus>()
                 .WithMany()
                 .HasForeignKey(departure => departure.BusId)
@@ -93,10 +106,22 @@ public sealed class IsshinDbContext(
             entity.Property(reservation => reservation.TicketCategory).HasConversion<int>();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Reservation_Status",
-                "\"Status\" BETWEEN 0 AND 3"));
-            entity.HasIndex(reservation => new { reservation.DepartureId, reservation.SeatNumber })
-                .IsUnique()
-                .HasFilter("\"Status\" <> 3");
+                $"{Quote("Status")} BETWEEN 0 AND 3"));
+            if (Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                entity.Property<int?>("ActiveSeatKey")
+                    .HasComputedColumnSql("CASE WHEN `Status` = 3 THEN NULL ELSE 1 END");
+                entity.HasIndex("DepartureId", "SeatNumber", "ActiveSeatKey")
+                    .IsUnique()
+                    .HasDatabaseName("IX_Reservations_ActiveSeat");
+            }
+            else
+            {
+                entity.HasIndex(reservation => new { reservation.DepartureId, reservation.SeatNumber })
+                    .IsUnique()
+                    .HasFilter("\"Status\" <> 3");
+            }
+
             entity.HasOne<Departure>()
                 .WithMany()
                 .HasForeignKey(reservation => reservation.DepartureId)
@@ -106,16 +131,21 @@ public sealed class IsshinDbContext(
         modelBuilder.Entity<UserAccount>(entity =>
         {
             entity.HasKey(user => user.Id);
-            entity.Property(user => user.Username).HasMaxLength(100).UseCollation("NOCASE").IsRequired();
+            var username = entity.Property(user => user.Username).HasMaxLength(100).IsRequired();
+            if (Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                username.UseCollation("NOCASE");
+            }
+
             entity.Property(user => user.PasswordHash).HasMaxLength(256).IsRequired();
             entity.Property(user => user.Role).HasConversion<int>();
             entity.HasIndex(user => user.Username).IsUnique();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_User_FailedLoginCount",
-                "\"FailedLoginCount\" BETWEEN 0 AND 11"));
+                $"{Quote("FailedLoginCount")} BETWEEN 0 AND 11"));
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_User_Role",
-                "\"Role\" BETWEEN 0 AND 2"));
+                $"{Quote("Role")} BETWEEN 0 AND 2"));
         });
 
         modelBuilder.Entity<AuditLogEntry>(entity =>
@@ -128,10 +158,13 @@ public sealed class IsshinDbContext(
             entity.Property(entry => entry.EntryHash).HasMaxLength(64).IsRequired();
             entity.Property(entry => entry.IntegrityMac).HasMaxLength(64).IsRequired();
             entity.HasIndex(entry => entry.PreviousHash).IsUnique();
-            entity.ToTable(table => table.HasCheckConstraint(
-                "CK_AuditLog_HashLengths",
-                "\"EntryHash\" GLOB '[0-9A-F]*' AND length(\"EntryHash\") = 64 "
-                + "AND \"PreviousHash\" GLOB '[0-9A-F]*' AND length(\"PreviousHash\") = 64"));
+            if (!isMySql)
+            {
+                entity.ToTable(table => table.HasCheckConstraint(
+                    "CK_AuditLog_HashLengths",
+                    "\"EntryHash\" GLOB '[0-9A-F]*' AND length(\"EntryHash\") = 64 "
+                    + "AND \"PreviousHash\" GLOB '[0-9A-F]*' AND length(\"PreviousHash\") = 64"));
+            }
         });
     }
 }

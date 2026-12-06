@@ -486,7 +486,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         catch (Exception exception)
         {
             _logger.LogError(exception, "La création du compte administrateur initial a échoué.");
-            StatusMessage = "La création du compte a échoué. Vérifiez la base de données et réessayez.";
+            StatusMessage = "La création du compte a échoué. Vérifiez la connexion au serveur central et réessayez.";
         }
         finally
         {
@@ -533,7 +533,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         catch (Exception exception)
         {
             _logger.LogError(exception, "Une erreur est survenue lors de la connexion.");
-            StatusMessage = "La connexion a échoué. Vérifiez la base de données et réessayez.";
+            StatusMessage = "La connexion a échoué. Vérifiez la connexion au serveur central et réessayez.";
         }
         finally
         {
