@@ -54,6 +54,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _passengerHistorySearch = string.Empty;
     private string _passengerNameInput = string.Empty;
     private string _invoiceEmailInput = string.Empty;
+    private string _administratorEmailInput = string.Empty;
     private string _paymentAmountInput = string.Empty;
     private string _refundAmountInput = string.Empty;
     private PaymentMethod _selectedPaymentMethod = PaymentMethod.Cash;
@@ -235,7 +236,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool HasDailyAiReport => _dailyAiReport is not null;
     public string DailyAiReportEmailStatus => _dailyAiReport?.EmailSentAtUtc is { } sentAt
         ? $"Envoyé aux administrateurs le {sentAt.ToLocalTime():dd/MM/yyyy à HH:mm}."
-        : "Le rapport n'a pas encore été envoyé; le serveur réessaiera automatiquement.";
+        : "Envoi en attente; vérifiez qu'un administrateur actif a une adresse courriel enregistrée et que le SMTP du serveur est fonctionnel. Le serveur réessaiera automatiquement.";
 
     public string DailyAiReportStatus
     {
@@ -380,6 +381,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _invoiceEmailInput;
         set => SetProperty(ref _invoiceEmailInput, value);
+    }
+
+    public string AdministratorEmailInput
+    {
+        get => _administratorEmailInput;
+        set => SetProperty(ref _administratorEmailInput, value);
     }
 
     public string TravelClassPromotionDiscountInput
@@ -1349,19 +1356,31 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public async Task GenerateSelectedTicketPdfAsync(CancellationToken cancellationToken = default)
     {
+        if (!CanManageReservationPayments)
+        {
+            StatusMessage = "Votre rôle ne permet pas de générer des billets.";
+            return;
+        }
+
         if (SelectedReservation is not { } reservation)
         {
             StatusMessage = "Sélectionnez une réservation.";
             return;
         }
 
-        if (SelectedSaleDeparture is not { } departure)
+        if (SelectedSaleDeparture is not { } departure || departure.Id != reservation.DepartureId)
         {
-            StatusMessage = "Sélectionnez un départ.";
+            StatusMessage = "Sélectionnez le départ associé à cette réservation.";
             return;
         }
 
-        await RunReservationActionAsync(async service =>
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
         {
             using var scope = _scopeFactory.CreateScope();
             var pdfService = scope.ServiceProvider.GetRequiredService<IBilletPdfService>();
@@ -1381,7 +1400,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 reservation.IncludedBaggageKg);
             var path = await pdfService.GenerateAsync(ticket, cancellationToken);
             StatusMessage = $"Billet recto-verso généré : {path}";
-        }, cancellationToken);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session ne permet pas de générer des billets.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "La génération du billet PDF a échoué.");
+            StatusMessage = "Le billet PDF n'a pas pu être généré. Vérifiez la connexion au serveur et l'accès au dossier Tickets.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     public async Task EmailSelectedInvoiceAsync(CancellationToken cancellationToken = default)
@@ -1418,28 +1451,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         IsBusy = true;
         try
         {
-            var invoiceNumber = $"FACT-{reservation.Id:N}".ToUpperInvariant();
             using var scope = _scopeFactory.CreateScope();
-            var pdfService = scope.ServiceProvider.GetRequiredService<IInvoicePdfService>();
-            var emailService = scope.ServiceProvider.GetRequiredService<IInvoiceEmailService>();
-            var invoicePdf = await pdfService.GenerateAsync(
-                new InvoicePdfRequest(
-                    invoiceNumber,
-                    DateTimeOffset.UtcNow,
-                    reservation.PassengerName,
-                    departure.Origin,
-                    departure.Destination,
-                    departure.BusRegistration,
-                    reservation.SeatNumber,
-                    reservation.TravelClassName,
-                    reservation.TicketCategory,
-                    reservation.IncludedBaggageKg,
-                    reservation.FareAmount),
-                cancellationToken);
-            await emailService.SendInvoiceAsync(
+            var emailService = scope.ServiceProvider.GetRequiredService<IInvoiceDeliveryService>();
+            var invoiceNumber = await emailService.SendInvoiceAsync(
+                reservation.Id,
+                departure.Id,
                 InvoiceEmailInput,
-                invoiceNumber,
-                invoicePdf,
                 cancellationToken);
             StatusMessage = $"Facture {invoiceNumber} envoyée à l'adresse indiquée.";
         }
@@ -1456,10 +1473,67 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             Logout();
             StatusMessage = "Votre session ne permet pas l'envoi de factures.";
         }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Logout();
+            StatusMessage = "Votre session ne permet pas l'envoi de factures.";
+        }
+        catch (HttpRequestException exception)
+        {
+            _logger.LogError(exception, "Le serveur n'a pas pu envoyer la facture.");
+            StatusMessage = $"Le serveur n'a pas pu envoyer la facture : {exception.Message}";
+        }
         catch (Exception exception)
         {
             _logger.LogError(exception, "L'envoi de la facture a échoué.");
             StatusMessage = "La facture n'a pas pu être envoyée. Vérifiez la configuration SMTP ou réessayez plus tard.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task UpdateAdministratorEmailAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanManageAccounts)
+        {
+            StatusMessage = "Seuls les administrateurs peuvent modifier leur adresse de contact.";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var accountService = scope.ServiceProvider.GetRequiredService<IAccountManagementService>();
+            if (!await accountService.UpdateCurrentEmailAsync(AdministratorEmailInput, cancellationToken))
+            {
+                StatusMessage = "L'adresse n'a pas été enregistrée. Vérifiez votre session administrateur.";
+                return;
+            }
+
+            AdministratorEmailInput = string.Empty;
+            StatusMessage = "Adresse de contact enregistrée. Les rapports en attente seront envoyés à cette adresse lors du prochain essai.";
+        }
+        catch (ArgumentException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session administrateur a expiré.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible de mettre à jour l'adresse de l'administrateur.");
+            StatusMessage = "L'adresse n'a pas pu être enregistrée. Vérifiez la connexion au serveur.";
         }
         finally
         {
@@ -1566,7 +1640,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 ? "Le serveur n'a pas retourné de rapport."
                 : report.EmailSentAtUtc is { } sentAt
                     ? $"Rapport actualisé et envoyé aux administrateurs le {sentAt.ToLocalTime():dd/MM HH:mm}."
-                    : "Rapport prêt. Courriel en attente : configurez le SMTP sur le serveur; une nouvelle tentative sera faite.";
+                    : "Rapport prêt. Envoi en attente : vérifiez qu'un administrateur actif a une adresse courriel enregistrée et que le SMTP du serveur est fonctionnel; une nouvelle tentative sera faite.";
         }
         catch (UnauthorizedAccessException)
         {
@@ -1586,7 +1660,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 _logger.LogError(refreshException, "Impossible de charger le rapport après un échec d'envoi courriel.");
             }
 
-            DailyAiReportStatus = "Le rapport est prêt, mais son courriel n'a pas été envoyé. Vérifiez le SMTP du serveur; une nouvelle tentative sera faite.";
+            DailyAiReportStatus = "Le rapport est prêt, mais son courriel n'a pas été envoyé. Vérifiez les adresses des administrateurs actifs et le SMTP du serveur; une nouvelle tentative est prévue.";
         }
         catch (Exception exception)
         {
@@ -1600,7 +1674,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 {
                     SetDailyAiReport(availableReport);
                     DailyAiReportStatus =
-                        "Le rapport enregistré reste disponible. Sa mise à jour ou son e-mail a échoué; vérifiez Ollama et le SMTP du serveur.";
+                        "Le rapport enregistré reste disponible. Sa mise à jour ou son e-mail a échoué; vérifiez Ollama, les adresses des administrateurs actifs et le SMTP du serveur.";
                 }
                 else
                 {
@@ -1612,7 +1686,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             {
                 _logger.LogError(refreshException, "Impossible de charger le rapport après l'échec de sa génération.");
                 DailyAiReportStatus =
-                    "Le rapport n'a pas pu être actualisé. Vérifiez Ollama, le SMTP et la connexion au serveur.";
+                    "Le rapport n'a pas pu être actualisé. Vérifiez Ollama, les adresses des administrateurs actifs, le SMTP et la connexion au serveur.";
             }
         }
         finally

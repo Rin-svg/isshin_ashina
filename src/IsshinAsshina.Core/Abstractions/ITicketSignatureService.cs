@@ -2,6 +2,9 @@ namespace IsshinAsshina.Core.Abstractions;
 
 public interface ITicketSignatureService
 {
-    string CreateSignature(string payload);
-    bool VerifySignature(string payload, string signature);
+    Task<string> CreateSignatureAsync(string payload, CancellationToken cancellationToken = default);
+    Task<bool> VerifySignatureAsync(
+        string payload,
+        string signature,
+        CancellationToken cancellationToken = default);
 }

@@ -83,6 +83,36 @@ public sealed class AccountManagementServiceTests
                 UserRole.Cashier));
     }
 
+    [Fact]
+    public async Task UpdateCurrentEmailAsync_SavesEmailForAuthenticatedAdministrator()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var context = CreateContext(connection);
+        var account = new UserAccount("admin", "hash", UserRole.Administrator);
+        context.Users.Add(account);
+        await context.SaveChangesAsync();
+
+        var sessions = new UserSessionService(TimeProvider.System);
+        sessions.Start(new AuthenticationResult(true, account.Id, account.Username, account.Role));
+        var service = new AccountManagementService(context, new Pbkdf2PasswordHasher(), sessions);
+
+        Assert.True(await service.UpdateCurrentEmailAsync(" admin@example.com "));
+        Assert.Equal("admin@example.com", (await context.Users.SingleAsync()).Email);
+    }
+
+    [Fact]
+    public async Task UpdateCurrentEmailAsync_RequiresAdministratorSession()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var context = CreateContext(connection);
+        var service = new AccountManagementService(
+            context,
+            new Pbkdf2PasswordHasher(),
+            new UserSessionService(TimeProvider.System));
+
+        Assert.False(await service.UpdateCurrentEmailAsync("admin@example.com"));
+    }
+
     private static UserSessionService CreateAdministratorSession()
     {
         var sessions = new UserSessionService(TimeProvider.System);

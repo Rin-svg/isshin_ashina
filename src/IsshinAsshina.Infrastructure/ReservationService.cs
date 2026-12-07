@@ -850,8 +850,18 @@ public sealed class ReservationService : IReservationService
                 out var ticket,
                 out var unsignedPayload,
                 out var signature)
-            || ticket is null
-            || !_ticketSignatureService.VerifySignature(unsignedPayload, signature))
+            || ticket is null)
+        {
+            return await RejectTicketAsync(
+                "unknown",
+                "Billet invalide : signature manquante ou incorrecte.",
+                cancellationToken);
+        }
+
+        if (!await _ticketSignatureService.VerifySignatureAsync(
+                unsignedPayload,
+                signature,
+                cancellationToken))
         {
             return await RejectTicketAsync(
                 "unknown",

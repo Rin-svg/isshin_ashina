@@ -64,6 +64,13 @@ builder.Services.AddSingleton<IDailyAiReportEmailTransport, MailKitDailyAiReport
 builder.Services.AddScoped<DailyAiReportEmailService>();
 builder.Services.AddScoped<IDailyAiReportService, DailyAiReportService>();
 builder.Services.AddHostedService<DailyAiReportBackgroundService>();
+builder.Services.AddScoped<IInvoicePdfService, InvoicePdfService>();
+builder.Services.AddSingleton<IInvoiceEmailTransport, MailKitInvoiceEmailTransport>();
+builder.Services.AddScoped<IInvoiceEmailService>(provider => new InvoiceEmailService(
+    provider.GetRequiredService<SmtpEmailSettings>(),
+    provider.GetRequiredService<IInvoiceEmailTransport>(),
+    provider.GetRequiredService<IAuthorizationService>()));
+builder.Services.AddScoped<IInvoiceDeliveryService, InvoiceDeliveryService>();
 builder.Services.AddScoped<ILoyaltyService, LoyaltyService>();
 builder.Services.AddScoped<IReservationService, ReservationService>();
 builder.Services.AddScoped<ITicketSignatureService>(_ =>
@@ -161,6 +168,11 @@ app.MapPost("/api/accounts", async (
         request.Email,
         request.Role,
         ct)));
+app.MapPost("/api/accounts/email", async (
+    UpdateAccountEmailRequest request,
+    IAccountManagementService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.UpdateCurrentEmailAsync(request.Email, ct)));
 
 var fleet = app.MapGroup("/api/fleet");
 fleet.MapGet("/buses", async (IFleetManagementService service, CancellationToken ct) =>
@@ -323,6 +335,16 @@ reservations.MapGet("/departures/{id:guid}", async (
     IReservationService service,
     CancellationToken ct) =>
     Results.Ok(await service.GetReservationsAsync(id, ct)));
+reservations.MapPost("/{id:guid}/invoice", async (
+    Guid id,
+    SendInvoiceRequest request,
+    IInvoiceDeliveryService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.SendInvoiceAsync(
+        id,
+        request.DepartureId,
+        request.RecipientEmail,
+        ct)));
 reservations.MapGet("/departures/{id:guid}/manifest", async (
     Guid id,
     IReservationService service,
@@ -427,21 +449,23 @@ reservations.MapPost("/validate-ticket", async (
     IReservationService service,
     CancellationToken ct) =>
     Results.Ok(await service.ValidateAndBoardTicketAsync(request.Code, ct)));
-app.MapPost("/api/tickets/sign", (
+app.MapPost("/api/tickets/sign", async (
     TicketPayloadRequest request,
     ITicketSignatureService service,
-    IAuthorizationService authorization) =>
+    IAuthorizationService authorization,
+    CancellationToken ct) =>
 {
     authorization.RequireRole(UserRole.Administrator, UserRole.Cashier);
-    return Results.Ok(service.CreateSignature(request.Payload));
+    return Results.Ok(await service.CreateSignatureAsync(request.Payload, ct));
 });
-app.MapPost("/api/tickets/verify", (
+app.MapPost("/api/tickets/verify", async (
     TicketSignatureRequest request,
     ITicketSignatureService service,
-    IAuthorizationService authorization) =>
+    IAuthorizationService authorization,
+    CancellationToken ct) =>
 {
     authorization.RequireRole(UserRole.Administrator, UserRole.Cashier, UserRole.Controller);
-    return Results.Ok(service.VerifySignature(request.Payload, request.Signature));
+    return Results.Ok(await service.VerifySignatureAsync(request.Payload, request.Signature, ct));
 });
 
 await using (var scope = app.Services.CreateAsyncScope())
@@ -455,3 +479,5 @@ await app.RunAsync();
 public sealed record TicketCodeRequest(string Code);
 public sealed record TicketPayloadRequest(string Payload);
 public sealed record TicketSignatureRequest(string Payload, string Signature);
+public sealed record UpdateAccountEmailRequest(string Email);
+public sealed record SendInvoiceRequest(Guid DepartureId, string RecipientEmail);

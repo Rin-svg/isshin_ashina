@@ -10,4 +10,8 @@ public interface IAccountManagementService
         string email,
         UserRole role,
         CancellationToken cancellationToken = default);
+
+    Task<bool> UpdateCurrentEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default);
 }

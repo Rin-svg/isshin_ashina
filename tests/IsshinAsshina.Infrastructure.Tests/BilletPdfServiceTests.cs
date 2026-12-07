@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Globalization;
+using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Tickets;
 
@@ -12,7 +13,7 @@ public sealed class BilletPdfServiceTests
     public async Task GenerateAsync_CreatesSinglePageBoardingPassAtTicketDimensions()
     {
         using var signer = new HmacTicketSignatureService(Enumerable.Range(0, 32).Select(value => (byte)value).ToArray());
-        var service = new BilletPdfService(signer);
+        var service = new BilletPdfService(new AsynchronousTicketSignatureService(signer));
         var request = new TicketPdfRequest(
             Guid.NewGuid(),
             "Voyageur Test",
@@ -42,5 +43,28 @@ public sealed class BilletPdfServiceTests
         Assert.InRange(widthPoints, 200 * 72 / 25.4 - 0.1, 200 * 72 / 25.4 + 0.1);
         Assert.InRange(heightPoints, 82 * 72 / 25.4 - 0.1, 82 * 72 / 25.4 + 0.1);
         File.Delete(path);
+    }
+
+    private sealed class AsynchronousTicketSignatureService(HmacTicketSignatureService signer)
+        : ITicketSignatureService
+    {
+        public async Task<string> CreateSignatureAsync(
+            string payload,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            cancellationToken.ThrowIfCancellationRequested();
+            return signer.CreateSignature(payload);
+        }
+
+        public async Task<bool> VerifySignatureAsync(
+            string payload,
+            string signature,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            cancellationToken.ThrowIfCancellationRequested();
+            return signer.VerifySignature(payload, signature);
+        }
     }
 }

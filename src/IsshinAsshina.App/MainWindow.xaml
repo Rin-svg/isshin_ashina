@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:IsshinAsshina.App.Controls"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="Isshin Asshina — Gestion de transport"
         Icon="pack://application:,,,/Assets/IsshinAsshina.ico"
         Width="1280"
@@ -1206,11 +1207,13 @@
                                             IsEnabled="{Binding IsNotBusy}" Click="OnAddRoute" />
                                     <ListBox ItemsSource="{Binding Routes}" SelectedItem="{Binding SelectedRoute}"
                                              DisplayMemberPath="DisplayName" Height="110" />
-                                    <TextBlock Text="Les liens ouvrent Google Maps dans votre navigateur. Aucun suivi des bus en temps réel n'est effectué."
+                                    <TextBlock Text="L'itinéraire Google Maps s'affiche ici. Aucun suivi des bus en temps réel n'est effectué."
                                                FontSize="10" Foreground="{StaticResource MutedBrush}"
                                                TextWrapping="Wrap" Margin="0,8,0,8" />
                                     <Button Content="Itinéraire Google Maps" Style="{StaticResource SecondaryButton}"
                                             HorizontalAlignment="Left" Click="OnOpenRouteInGoogleMaps" />
+                                    <wv2:WebView2 x:Name="RouteMapBrowser" Height="360" Margin="0,12,0,0"
+                                                  Visibility="Collapsed" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -1398,11 +1401,17 @@
                                         <TextBox Style="{StaticResource InputBox}"  MaxLength="512"
                                                  Text="{Binding BoardingTicketCodeInput, UpdateSourceTrigger=PropertyChanged}"
                                                  ToolTip="Scannez ou collez le contenu du QR code" />
-                                        <Button Content="Valider le billet et embarquer"
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <Button Content="Scanner avec la caméra"
+                                                    Style="{StaticResource SecondaryButton}"
+                                                    IsEnabled="{Binding IsNotBusy}"
+                                                    Click="OnScanTicketQr" />
+                                            <Button Content="Valider le billet et embarquer"
                                                 Style="{StaticResource ActionButton}"
-                                                HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                Margin="8,0,0,0"
                                                 IsEnabled="{Binding IsNotBusy}"
                                                 Click="OnValidateAndBoardTicket" />
+                                        </WrapPanel>
                                     </StackPanel>
                                     <ListBox ItemsSource="{Binding Reservations}"
                                              SelectedItem="{Binding SelectedReservation}"
@@ -1482,6 +1491,17 @@
                                        Foreground="{StaticResource InkBrush}" />
                             <TextBlock Text="Seul un administrateur connecté peut créer des comptes."
                                        FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16" />
+                            <TextBlock Text="Adresse courriel de l'administrateur connecté" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource InputBox}" MaxLength="254"
+                                     Text="{Binding AdministratorEmailInput, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Adresse de réception des rapports quotidiens"
+                                     Margin="0,0,0,8" />
+                            <Button Content="Enregistrer mon adresse de contact"
+                                    Style="{StaticResource SecondaryButton}"
+                                    HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
+                                    Click="OnUpdateAdministratorEmail" Margin="0,0,0,18" />
+                            <TextBlock Text="Comptes supplémentaires" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{StaticResource InkBrush}" Margin="0,0,0,10" />
                             <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
                             <TextBox Style="{StaticResource InputBox}" MaxLength="100"
                                      Text="{Binding NewAccountUsername, UpdateSourceTrigger=PropertyChanged}"

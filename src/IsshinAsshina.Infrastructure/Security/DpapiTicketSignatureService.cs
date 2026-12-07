@@ -27,6 +27,17 @@ public sealed class DpapiTicketSignatureService : ITicketSignatureService, IDisp
     public bool VerifySignature(string payload, string signature) =>
         _signer.VerifySignature(payload, signature);
 
+    public Task<string> CreateSignatureAsync(
+        string payload,
+        CancellationToken cancellationToken = default) =>
+        _signer.CreateSignatureAsync(payload, cancellationToken);
+
+    public Task<bool> VerifySignatureAsync(
+        string payload,
+        string signature,
+        CancellationToken cancellationToken = default) =>
+        _signer.VerifySignatureAsync(payload, signature, cancellationToken);
+
     public void Dispose() => _signer.Dispose();
 
     private static byte[] LoadOrCreateKey(string path)

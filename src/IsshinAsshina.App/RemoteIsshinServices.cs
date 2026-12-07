@@ -21,7 +21,8 @@ internal sealed class RemoteIsshinServices :
     ILoyaltyService,
     IAuditHistoryService,
     IReservationService,
-    ITicketSignatureService
+    ITicketSignatureService,
+    IInvoiceDeliveryService
 {
     private readonly HttpClient _httpClient;
     private string? _accessToken;
@@ -96,6 +97,14 @@ internal sealed class RemoteIsshinServices :
         await PostAsync<CreateAccountRequest, bool>(
             "api/accounts",
             new CreateAccountRequest(username, password, email, role),
+            cancellationToken);
+
+    public async Task<bool> UpdateCurrentEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default) =>
+        await PostAsync<UpdateAccountEmailRequest, bool>(
+            "api/accounts/email",
+            new UpdateAccountEmailRequest(email),
             cancellationToken);
 
     public async Task<IReadOnlyList<BusListItem>> GetBusesAsync(CancellationToken cancellationToken = default) =>
@@ -384,17 +393,32 @@ internal sealed class RemoteIsshinServices :
             new TicketCodeRequest(signedTicketCode),
             cancellationToken);
 
-    public string CreateSignature(string payload) =>
+    public Task<string> CreateSignatureAsync(
+        string payload,
+        CancellationToken cancellationToken = default) =>
         PostAsync<TicketPayloadRequest, string>(
             "api/tickets/sign",
             new TicketPayloadRequest(payload),
-            CancellationToken.None).GetAwaiter().GetResult();
+            cancellationToken);
 
-    public bool VerifySignature(string payload, string signature) =>
+    public Task<bool> VerifySignatureAsync(
+        string payload,
+        string signature,
+        CancellationToken cancellationToken = default) =>
         PostAsync<TicketSignatureRequest, bool>(
             "api/tickets/verify",
             new TicketSignatureRequest(payload, signature),
-            CancellationToken.None).GetAwaiter().GetResult();
+            cancellationToken);
+
+    public Task<string> SendInvoiceAsync(
+        Guid reservationId,
+        Guid departureId,
+        string recipientEmail,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<SendInvoiceRequest, string>(
+            $"api/reservations/{reservationId}/invoice",
+            new SendInvoiceRequest(departureId, recipientEmail),
+            cancellationToken);
 
     private async Task<TResponse> GetAsync<TResponse>(string path, CancellationToken cancellationToken)
     {
@@ -489,6 +513,8 @@ internal sealed class RemoteIsshinServices :
     private sealed record LoginRequest(string Username, string Password);
     private sealed record LoginResponse(AuthenticationResult Authentication, string AccessToken);
     private sealed record CreateAccountRequest(string Username, string Password, string Email, UserRole Role);
+    private sealed record UpdateAccountEmailRequest(string Email);
+    private sealed record SendInvoiceRequest(Guid DepartureId, string RecipientEmail);
     private sealed record AddBusRequest(string Registration, int SeatCapacity);
     private sealed record BusStatusRequest(BusStatus Status);
     private sealed record MaintenanceRequest(DateTimeOffset? MaintenanceDueAtUtc);

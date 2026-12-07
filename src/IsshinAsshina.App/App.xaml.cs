@@ -56,6 +56,8 @@ public partial class App : Application
                         provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<IAccountManagementService>(provider =>
                         provider.GetRequiredService<RemoteIsshinServices>());
+                    services.AddSingleton<IInvoiceDeliveryService>(provider =>
+                        provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<IFleetManagementService>(provider =>
                         provider.GetRequiredService<RemoteIsshinServices>());
                     services.AddSingleton<ITravelClassManagementService>(provider =>
@@ -86,12 +88,6 @@ public partial class App : Application
                             "IsshinAsshina",
                             "Reports")));
                     services.AddScoped<IBilletPdfService, BilletPdfService>();
-                    services.AddScoped<IInvoicePdfService, InvoicePdfService>();
-                    services.AddSingleton<IInvoiceEmailTransport, MailKitInvoiceEmailTransport>();
-                    services.AddScoped<IInvoiceEmailService>(provider => new InvoiceEmailService(
-                        SmtpEmailSettings.FromEnvironment(),
-                        provider.GetRequiredService<IInvoiceEmailTransport>(),
-                        provider.GetRequiredService<IAuthorizationService>()));
                     services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();
                     services.AddSingleton<ITarificationService, TarificationService>();
                     services.AddTransient<MainWindowViewModel>();

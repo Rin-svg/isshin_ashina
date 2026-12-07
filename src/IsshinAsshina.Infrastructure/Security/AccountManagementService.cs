@@ -59,4 +59,28 @@ public sealed class AccountManagementService(
         await context.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    public async Task<bool> UpdateCurrentEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        var session = sessionService.Current;
+        if (session?.Role != UserRole.Administrator)
+        {
+            return false;
+        }
+
+        var normalizedEmail = InvoiceEmailService.ParseEmailAddress(email, nameof(email));
+        var account = await context.Users.SingleOrDefaultAsync(
+            user => user.Id == session.UserId && user.IsActive && user.Role == UserRole.Administrator,
+            cancellationToken);
+        if (account is null)
+        {
+            return false;
+        }
+
+        account.UpdateEmail(normalizedEmail);
+        await context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
 }

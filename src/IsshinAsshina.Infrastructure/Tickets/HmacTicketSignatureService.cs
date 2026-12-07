@@ -25,6 +25,14 @@ public sealed class HmacTicketSignatureService : ITicketSignatureService, IDispo
         return Convert.ToHexString(HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(payload)));
     }
 
+    public Task<string> CreateSignatureAsync(
+        string payload,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(CreateSignature(payload));
+    }
+
     public bool VerifySignature(string payload, string signature)
     {
         ArgumentNullException.ThrowIfNull(payload);
@@ -46,6 +54,15 @@ public sealed class HmacTicketSignatureService : ITicketSignatureService, IDispo
 
         var expectedSignature = HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(payload));
         return CryptographicOperations.FixedTimeEquals(expectedSignature, providedSignature);
+    }
+
+    public Task<bool> VerifySignatureAsync(
+        string payload,
+        string signature,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(VerifySignature(payload, signature));
     }
 
     public void Dispose() => CryptographicOperations.ZeroMemory(_key);

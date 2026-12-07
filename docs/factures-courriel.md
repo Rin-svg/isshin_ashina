@@ -1,6 +1,6 @@
 # Factures par courriel
 
-Depuis la gestion des réservations, un administrateur ou un caissier peut sélectionner une réservation payée ou embarquée, saisir l'adresse du client et générer puis envoyer une facture PDF. Le document reprend le passager, le trajet, le bus, le siège, la formule, la franchise bagage et le tarif enregistré sur la réservation. Le numéro de facture est déterministe pour cette réservation afin qu'une nouvelle tentative conserve la même référence.
+Depuis la gestion des réservations, un administrateur ou un caissier peut sélectionner une réservation payée ou embarquée, saisir l'adresse du client et générer puis envoyer une facture PDF. L'application transmet la demande au serveur central; le serveur vérifie la réservation et construit le document à partir des données enregistrées avant l'envoi. Le numéro de facture est déterministe pour cette réservation afin qu'une nouvelle tentative conserve la même référence.
 
 L'envoi ne change pas l'état du paiement. Le résultat (succès ou erreur) est affiché dans l'application ; aucun historique de livraison ni accusé de réception n'est conservé. Une erreur SMTP peut survenir après acceptation par le serveur distant, auquel cas une reprise peut entraîner un courriel en double.
 
@@ -46,7 +46,9 @@ Pour Gmail, sélectionner **Gmail avec OAuth2** dans le script. Il faut d'abord 
 
 Pour une application OAuth externe conservée en mode test, Google peut faire expirer le jeton de renouvellement après sept jours; il faudra alors relancer la configuration et le consentement. Une application Google Workspace soumise à des règles d'organisation peut également exiger l'approbation de l'administrateur.
 
-Le serveur API central doit être démarré et son certificat TLS approuvé sur le poste. Utiliser un compte d'expédition dédié et un environnement de test avant d'activer l'envoi réel. L'application n'envoie pas de courriel de test au démarrage.
+Le serveur API central doit être démarré et son certificat TLS approuvé sur le poste. Utiliser un compte d'expédition dédié et un environnement de test avant d'activer l'envoi réel. L'adresse saisie dans le formulaire est le destinataire de la facture; la configuration SMTP du serveur fournit l'expéditeur. L'application n'envoie pas de courriel de test au démarrage.
+
+Les rapports quotidiens sont envoyés aux comptes administrateur actifs dont l'adresse e-mail est enregistrée. Un administrateur peut mettre à jour sa propre adresse dans **Gestion des comptes**. Si aucun administrateur actif n'a d'adresse, le rapport reste en attente; ce problème est distinct de la configuration SMTP.
 
 ## Rapport IA quotidien aux administrateurs
 
@@ -59,3 +61,7 @@ Après modification de l'environnement du serveur, redémarrer l'API pour qu'ell
 ## Limites
 
 Le PDF est un justificatif interne et mentionne que les informations légales et fiscales restent à compléter par l'agence. Vérifier les obligations locales avant de l'utiliser comme facture officielle. L'application ne suit pas encore la livraison, ne stocke pas l'historique des envois et ne prévient pas automatiquement les doublons en cas de réessai.
+
+## Validation des billets par caméra
+
+Dans **Réservations du départ**, un contrôleur ou administrateur peut cliquer **Scanner avec la caméra**. L'application utilise une caméra Windows accessible, décode le QR code localement, puis envoie le code signé à l'API pour validation. Aucune image n'est envoyée au serveur. Si la caméra est bloquée, autoriser son utilisation dans les paramètres de confidentialité Windows; la saisie ou le collage du code reste disponible.

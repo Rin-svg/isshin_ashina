@@ -49,6 +49,12 @@ public sealed class UserAccount
         return LockedUntilUtc is { } lockedUntil && lockedUntil > now;
     }
 
+    public void UpdateEmail(string email)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        Email = email.Trim();
+    }
+
     public void RecordFailedLogin(DateTimeOffset now)
     {
         EnsureUtc(now, nameof(now));

@@ -30,23 +30,21 @@ public sealed class BilletPdfService : IBilletPdfService
         }
     }
 
-    public Task<string> GenerateAsync(
+    public async Task<string> GenerateAsync(
         TicketPdfRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var outputDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "IsshinAsshina",
-            "Tickets");
-        Directory.CreateDirectory(outputDirectory);
-
         var fileName = $"ISS-{request.TicketNumber}-{request.DepartureAt:yyyyMMdd-HHmm}.pdf";
         var invalidCharacters = Path.GetInvalidFileNameChars();
         var safeName = new string(fileName.Select(character =>
             invalidCharacters.Contains(character) ? '-' : character).ToArray());
+        var outputDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "IsshinAsshina",
+            "Tickets");
         var outputPath = Path.Combine(outputDirectory, safeName);
 
         var qrData = new TicketQrData(
@@ -55,7 +53,11 @@ public sealed class BilletPdfService : IBilletPdfService
             request.SeatNumber,
             request.DepartureAt.UtcDateTime.Ticks);
         var unsignedPayload = qrData.ToPayload();
-        var qrPayload = $"{unsignedPayload}|{_ticketSignatureService.CreateSignature(unsignedPayload)}";
+        var signature = await _ticketSignatureService.CreateSignatureAsync(unsignedPayload, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(outputDirectory);
+
+        var qrPayload = $"{unsignedPayload}|{signature}";
         var qrBytes = CreateQrPng(qrPayload);
 
         Document.Create(document =>
@@ -247,7 +249,7 @@ public sealed class BilletPdfService : IBilletPdfService
             });
         }).GeneratePdf(outputPath);
 
-        return Task.FromResult(outputPath);
+        return outputPath;
     }
 
     private static string CreateBarcodeSvg(string ticketNumber)

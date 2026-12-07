@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Collections.Specialized;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -18,7 +17,6 @@ namespace IsshinAsshina.App;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _sessionTimer;
-    private readonly DispatcherTimer _busTimer;
     private readonly AxisAngleRotation3D _busRotation = new(new Vector3D(0, 1, 0), -18);
     private readonly RotateTransform3D _busTransform;
     private bool _isSynchronizingSeatMap;
@@ -32,14 +30,6 @@ public partial class MainWindow : Window
         {
             Interval = TimeSpan.FromSeconds(15)
         };
-        _busTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(33)
-        };
-        _busTimer.Tick += (_, _) =>
-        {
-            _busRotation.Angle = (_busRotation.Angle + 0.462) % 360;
-        };
         _sessionTimer.Tick += (_, _) => viewModel.RefreshSession();
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.SaleDepartures.CollectionChanged += OnSaleDeparturesChanged;
@@ -47,17 +37,12 @@ public partial class MainWindow : Window
         {
             _sessionTimer.Start();
             ApplyResponsiveLayout();
-            UpdateBusAnimation();
+            StartBusAnimation();
             AnimateActivePanel();
         };
-        BusViewport.IsVisibleChanged += (_, _) => UpdateBusAnimation();
-        Activated += (_, _) => UpdateBusAnimation();
-        Deactivated += (_, _) => UpdateBusAnimation();
-        StateChanged += (_, _) => UpdateBusAnimation();
         Closed += (_, _) =>
         {
             _sessionTimer.Stop();
-            _busTimer.Stop();
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             viewModel.SaleDepartures.CollectionChanged -= OnSaleDeparturesChanged;
         };
@@ -212,7 +197,7 @@ public partial class MainWindow : Window
     private async void OnAddRoute(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).AddRouteAsync();
 
-    private void OnOpenRouteInGoogleMaps(object sender, RoutedEventArgs e)
+    private async void OnOpenRouteInGoogleMaps(object sender, RoutedEventArgs e)
     {
         var route = ((MainWindowViewModel)DataContext).SelectedRoute;
         if (route is null)
@@ -232,7 +217,20 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("L'adresse de l'itinéraire Google Maps est invalide.");
         }
 
-        Process.Start(new ProcessStartInfo(mapUri.AbsoluteUri) { UseShellExecute = true });
+        try
+        {
+            await RouteMapBrowser.EnsureCoreWebView2Async();
+            RouteMapBrowser.Visibility = Visibility.Visible;
+            RouteMapBrowser.CoreWebView2.Navigate(mapUri.AbsoluteUri);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            MessageBox.Show(
+                "La carte intégrée n'a pas pu démarrer. Vérifiez que Microsoft Edge WebView2 Runtime est installé.",
+                "Google Maps",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 
     private async void OnAddTravelClass(object sender, RoutedEventArgs e) =>
@@ -322,6 +320,22 @@ public partial class MainWindow : Window
     private async void OnValidateAndBoardTicket(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ValidateAndBoardTicketAsync();
 
+    private async void OnScanTicketQr(object sender, RoutedEventArgs e)
+    {
+        var scanner = new QrScannerWindow
+        {
+            Owner = this
+        };
+        if (scanner.ShowDialog() != true || string.IsNullOrWhiteSpace(scanner.ScannedCode))
+        {
+            return;
+        }
+
+        var viewModel = (MainWindowViewModel)DataContext;
+        viewModel.BoardingTicketCodeInput = scanner.ScannedCode;
+        await viewModel.ValidateAndBoardTicketAsync();
+    }
+
     private async void OnGenerateTicketPdf(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).GenerateSelectedTicketPdfAsync();
 
@@ -374,6 +388,9 @@ public partial class MainWindow : Window
             await viewModel.ApplyDashboardFiltersAsync();
         }
     }
+
+    private async void OnUpdateAdministratorEmail(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).UpdateAdministratorEmailAsync();
 
     private async void OnGenerateDailyReport(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).GenerateAgencyReportAsync(1);
@@ -1037,16 +1054,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private void UpdateBusAnimation()
+    private void StartBusAnimation()
     {
-        if (IsLoaded && IsVisible && IsActive && WindowState == WindowState.Normal && BusViewport.IsVisible)
-        {
-            _busTimer.Start();
-        }
-        else
-        {
-            _busTimer.Stop();
-        }
+        _busRotation.BeginAnimation(
+            AxisAngleRotation3D.AngleProperty,
+            new DoubleAnimation(-18, 342, TimeSpan.FromSeconds(16))
+            {
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever
+            },
+            HandoffBehavior.SnapshotAndReplace);
     }
 
     private void AnimateActivePanel()

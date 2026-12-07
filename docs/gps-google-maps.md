@@ -4,7 +4,7 @@
 
 Un administrateur peut saisir, lors de la création d'un trajet, les coordonnées GPS de son point de départ et de son point d'arrivée en degrés décimaux WGS84. Chaque point exige latitude et longitude ensemble ; les plages acceptées sont respectivement -90 à 90 et -180 à 180. Les coordonnées sont facultatives : sans elles, Google Maps reçoit les noms des villes.
 
-Après avoir sélectionné un trajet, « Itinéraire Google Maps » ouvre dans le navigateur un itinéraire routier entre ces deux points. Aucun abonnement Google Maps Platform ni clé API n'est nécessaire pour ce lien externe. L'ordinateur doit disposer d'un navigateur et d'un accès Internet pour charger la carte.
+Après avoir sélectionné un trajet, « Itinéraire Google Maps » affiche l'itinéraire routier dans la fenêtre de l'application. Microsoft Edge WebView2 Runtime et un accès Internet sont nécessaires pour charger la carte. Aucun abonnement Google Maps Platform ni clé API n'est nécessaire.
 
 ## Limites
 
