@@ -157,7 +157,6 @@ try {
             $callback.Response.ContentType = 'text/html; charset=utf-8'
             $callback.Response.ContentLength64 = $responseBytes.Length
             $callback.Response.OutputStream.Write($responseBytes, 0, $responseBytes.Length)
-            $callback.Response.Close()
 
             $tokenResponse = Invoke-RestMethod -Method Post `
                 -Uri 'https://oauth2.googleapis.com/token' `
@@ -227,7 +226,9 @@ try {
     Write-Host 'Aucun courriel de test n’a été envoyé.'
 } finally {
     if ($null -ne $listener) {
-        $listener.Stop()
+        if ($listener.IsListening) {
+            $listener.Stop()
+        }
         $listener.Close()
     }
     if ($clientSecretPointer -ne [IntPtr]::Zero) {
