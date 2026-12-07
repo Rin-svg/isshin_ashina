@@ -496,7 +496,7 @@
                         <TextBlock Text="Créez le compte administrateur avec une adresse e-mail valide. Choisissez un mot de passe d'au moins 12 caractères ; aucun mot de passe par défaut n'est créé."
                                    TextWrapping="Wrap" Foreground="#94A3B8" FontSize="13" Margin="0,0,0,20" />
                         <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
-                        <TextBox x:Name="SetupUsername" Style="{StaticResource InputBox}"
+                        <TextBox x:Name="SetupUsername" Style="{StaticResource InputBox}" MaxLength="100"
                                  Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBlock Text="Adresse e-mail de l'administrateur" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
                         <TextBox x:Name="SetupEmail" Style="{StaticResource InputBox}" />
@@ -521,7 +521,7 @@
                         <TextBlock Text="Connectez-vous à votre espace de travail." FontSize="14"
                                    Foreground="{StaticResource MutedBrush}" Margin="0,7,0,24" />
                         <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
-                        <TextBox x:Name="LoginUsername" Style="{StaticResource InputBox}"
+                        <TextBox x:Name="LoginUsername" Style="{StaticResource InputBox}" MaxLength="100"
                                  Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBlock Text="Mot de passe" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
                         <PasswordBox x:Name="LoginPassword" Style="{StaticResource PasswordInputBox}" />
@@ -961,7 +961,7 @@
                                         <TextBlock Text="{Binding AssistantResponse}" TextWrapping="Wrap"
                                                    FontSize="11" Foreground="#94A3B8" MinHeight="72" />
                                     </Border>
-                                    <TextBox Style="{StaticResource InputBox}"
+                                    <TextBox Style="{StaticResource InputBox}" MaxLength="1000"
                                              Text="{Binding AssistantQuestion, UpdateSourceTrigger=PropertyChanged}"
                                              Height="44" Margin="0,0,0,8"
                                              ToolTip="Posez une question à l'assistant" />
@@ -1044,7 +1044,7 @@
                                                FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                Margin="0,4,0,16" />
                                     <TextBlock Text="NOM DE LA CLASSE" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Style="{StaticResource InputBox}"
+                                    <TextBox Style="{StaticResource InputBox}"  MaxLength="40"
                                              Text="{Binding TravelClassNameInput, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="0,0,0,12" />
                                     <TextBlock Text="TARIF DE BASE (FCFA)" Style="{StaticResource FieldLabel}" />
@@ -1059,7 +1059,7 @@
                                               Height="42" Padding="10,7" BorderBrush="#334155"
                                               Margin="0,0,0,12" />
                                     <TextBlock Text="BAGAGES INCLUS (KG, 0 À 100)" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Style="{StaticResource InputBox}"
+                                    <TextBox Style="{StaticResource InputBox}"  MaxLength="3"
                                              Text="{Binding TravelClassBaggageInput, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="0,0,0,14" />
                                     <TextBlock Text="PROMOTION (REMISE %, VIDE POUR DÉSACTIVER)" Style="{StaticResource FieldLabel}" />
@@ -1120,12 +1120,12 @@
                                     <WrapPanel Margin="0,0,0,8">
                                         <StackPanel Width="145" Margin="0,0,12,8">
                                             <TextBlock Text="IMMATRICULATION" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Style="{StaticResource InputBox}"
+                                            <TextBox Style="{StaticResource InputBox}" MaxLength="20"
                                                      Text="{Binding BusRegistrationInput, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <StackPanel Width="100" Margin="0,0,12,8">
                                             <TextBlock Text="PLACES" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Style="{StaticResource InputBox}"
+                                            <TextBox Style="{StaticResource InputBox}" MaxLength="3"
                                                      Text="{Binding BusCapacityInput, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <Button Content="Ajouter un bus" Style="{StaticResource ActionButton}"
@@ -1145,7 +1145,7 @@
                                     <TextBlock Text="Prochaine maintenance (AAAA-MM-JJ, vide pour effacer)"
                                                Style="{StaticResource FieldLabel}" Margin="0,8,0,6" />
                                     <WrapPanel>
-                                        <TextBox Width="150" Style="{StaticResource InputBox}"
+                                        <TextBox Width="150" Style="{StaticResource InputBox}" MaxLength="10"
                                                  Text="{Binding BusMaintenanceDueInput, UpdateSourceTrigger=PropertyChanged}" />
                                         <Button Content="Enregistrer" Style="{StaticResource SecondaryButton}"
                                                 Margin="8,0,0,0" IsEnabled="{Binding IsNotBusy}"
@@ -1163,17 +1163,17 @@
                                     <WrapPanel>
                                         <StackPanel Width="125" Margin="0,0,8,8">
                                             <TextBlock Text="DÉPART" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Style="{StaticResource InputBox}"
+                                            <TextBox Style="{StaticResource InputBox}"  MaxLength="100"
                                                      Text="{Binding RouteOriginInput, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <StackPanel Width="125" Margin="0,0,8,8">
                                             <TextBlock Text="ARRIVÉE" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Style="{StaticResource InputBox}"
+                                            <TextBox Style="{StaticResource InputBox}"  MaxLength="100"
                                                      Text="{Binding RouteDestinationInput, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <StackPanel Width="86" Margin="0,0,8,8">
                                             <TextBlock Text="MINUTES" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Style="{StaticResource InputBox}"
+                                            <TextBox Style="{StaticResource InputBox}" MaxLength="4"
                                                      Text="{Binding RouteDurationInput, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                     </WrapPanel>
@@ -1243,7 +1243,7 @@
                                     </StackPanel>
                                     <StackPanel Width="180" Margin="0,0,10,8">
                                         <TextBlock Text="DATE &amp; HEURE (AAAA-MM-JJ HH:mm)" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Style="{StaticResource InputBox}"
+                                        <TextBox Style="{StaticResource InputBox}" MaxLength="16"
                                                  Text="{Binding DepartureAtInput, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <Button Content="Planifier le départ" Style="{StaticResource ActionButton}"
@@ -1356,7 +1356,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBox Style="{StaticResource InputBox}"
+                                        <TextBox Style="{StaticResource InputBox}" MaxLength="150"
                                                  Text="{Binding PassengerNameInput, UpdateSourceTrigger=PropertyChanged}"
                                                  Margin="0,0,8,0" />
                                         <Button Grid.Column="1" Content="Fidélité"
@@ -1395,7 +1395,7 @@
                                     <StackPanel Margin="0,0,0,12"
                                                 Visibility="{Binding CanBoardPassengers, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock Text="VALIDATION DU BILLET" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Style="{StaticResource InputBox}"
+                                        <TextBox Style="{StaticResource InputBox}"  MaxLength="512"
                                                  Text="{Binding BoardingTicketCodeInput, UpdateSourceTrigger=PropertyChanged}"
                                                  ToolTip="Scannez ou collez le contenu du QR code" />
                                         <Button Content="Valider le billet et embarquer"
@@ -1462,7 +1462,7 @@
                                     <StackPanel Margin="0,8,0,0"
                                                 Visibility="{Binding CanManageReservationPayments, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock Text="ENVOYER LA FACTURE PAR COURRIEL" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Style="{StaticResource InputBox}"
+                                        <TextBox Style="{StaticResource InputBox}" MaxLength="254"
                                                  Text="{Binding InvoiceEmailInput, UpdateSourceTrigger=PropertyChanged}"
                                                  ToolTip="Adresse courriel du client" />
                                         <Button Content="Générer et envoyer la facture PDF"
@@ -1483,7 +1483,7 @@
                             <TextBlock Text="Seul un administrateur connecté peut créer des comptes."
                                        FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16" />
                             <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
-                            <TextBox Style="{StaticResource InputBox}"
+                            <TextBox Style="{StaticResource InputBox}" MaxLength="100"
                                      Text="{Binding NewAccountUsername, UpdateSourceTrigger=PropertyChanged}"
                                      Margin="0,0,0,12" />
                             <TextBlock Text="Adresse e-mail" Style="{StaticResource FieldLabel}" />
