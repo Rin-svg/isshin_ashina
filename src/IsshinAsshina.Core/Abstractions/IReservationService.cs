@@ -15,6 +15,21 @@ public interface IReservationService
         Guid departureId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<DepartureManifestItem>> GetDepartureManifestAsync(
+        Guid departureId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PassengerHistoryItem>> SearchPassengerHistoryAsync(
+        string passengerName,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DepartureNotification>> GetUpcomingDepartureNotificationsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DepartureWaitlistItem>> GetWaitlistAsync(
+        Guid departureId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<TravelClassListItem>> GetTravelClassesForSaleAsync(
         CancellationToken cancellationToken = default);
 
@@ -31,12 +46,33 @@ public interface IReservationService
         Guid travelClassId,
         CancellationToken cancellationToken = default);
 
+    Task<Guid> JoinWaitlistAsync(
+        Guid departureId,
+        string passengerName,
+        Guid travelClassId,
+        CancellationToken cancellationToken = default);
+
     Task MarkPaidAsync(
         Guid reservationId,
         CancellationToken cancellationToken = default);
 
+    Task RecordPaymentAsync(
+        Guid reservationId,
+        decimal amount,
+        PaymentMethod method,
+        CancellationToken cancellationToken = default);
+
     Task CancelAsync(
         Guid reservationId,
+        CancellationToken cancellationToken = default);
+
+    Task RefundAsync(
+        Guid reservationId,
+        CancellationToken cancellationToken = default);
+
+    Task RefundAsync(
+        Guid reservationId,
+        decimal amount,
         CancellationToken cancellationToken = default);
 
     Task MarkBoardedAsync(

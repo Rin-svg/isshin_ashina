@@ -4,7 +4,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
-> **État actuel :** le socle SQLite, l'authentification avec rôles, la gestion de flotte et d'horaires, les réservations avec contrainte anti-doublon, le tableau de bord et l'assistant Ollama local sont présents. Le billet est un PDF d'une page de 200 × 82 mm; son QR porte une signature HMAC dont la clé est protégée par DPAPI sur Windows, et le contrôle peut valider l'embarquement. Les tests de réservation concurrente couvrent deux contextes SQLite locaux. Le tableau de bord signale les départs sous-remplis, la maintenance à venir et les écarts de revenus; la fidélité attribue des points et applique des remises; l'administrateur peut exporter un rapport HTML journalier ou hebdomadaire. Les connexions et le cycle de vie des réservations alimentent un audit chaîné dont les entrées sont authentifiées par HMAC avec une clé DPAPI; sa chaîne et ses signatures sont vérifiées au démarrage, et l'historique antérieur est authentifié après vérification de sa chaîne existante. Les noms des passagers sont chiffrés par AES-GCM avec une clé protégée par DPAPI, et les anciens noms en clair sont chiffrés au démarrage. Les trajets prennent en charge les coordonnées GPS des arrêts et les liens d'itinéraire Google Maps; les offres de billets configurent catégorie et franchise bagage, instantanées sur la réservation. Une facture PDF peut être générée et envoyée par SMTP pour une réservation payée ou embarquée. Le build Release passe sans avertissement et les 116 tests Core, Infrastructure et App réussissent. Le démarrage de la publication a réussi avec un dossier utilisateur isolé sur le poste de développement; ce test ne remplace pas l'installation sur une machine vierge. La revue de sécurité a relevé deux problèmes de sévérité moyenne — double validation concurrente d'un billet et exposition du tarif aux contrôleurs — corrigés et couverts par des tests; voir [`SECURITY-REVIEW.md`](SECURITY-REVIEW.md). L'authentification HMAC réduit le risque de réécriture de la base seule, mais ne détecte pas le rollback/suppression de l'historique et ne protège pas contre un attaquant ayant le même compte Windows; une ancre externe reste nécessaire pour ces scénarios. La recette SMTP réelle, l'installation sur machine vierge, la restauration de sauvegarde et les tests sur matériel réel restent à faire : le projet n'est pas qualifié pour la production ni pour plusieurs postes simultanés.
+> **État actuel :** l'application WPF utilise désormais une API centrale (`IsshinAsshina.Server`) et MariaDB pour permettre à plusieurs postes du réseau local de partager les réservations. Le serveur conserve les clés DPAPI de chiffrement des passagers, d'audit et de signature des billets ; les clients ne se connectent pas directement à MariaDB. SQLite reste utilisé dans les tests et par les migrations historiques. L'API et les adaptateurs réseau compilent, mais leur validation contre WampServer/MariaDB, les essais de concurrence multi-poste, la configuration TLS/pare-feu, la migration des anciennes bases SQLite, l'installation sur machine vierge et la restauration des sauvegardes restent à faire. Ne pas utiliser cette configuration avec des données réelles avant cette recette.
 >
 > **Jalon J1 — terminé pour M1 et M2 :** migrations, données d'exemple, services de flotte et d'horaires, première configuration administrateur, hachage PBKDF2-SHA512, verrouillage progressif, sessions avec expiration et politique centralisée des rôles sont implémentés et testés.
 
@@ -32,7 +32,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 | Interface | **WPF** (`net10.0-windows`) + **MVVM** | Meilleur compromis pour une appli de gestion Windows animée avec 3D native (`Viewport3D`). |
 | 3D | `HelixToolkit.Wpf` (ou `Viewport3D` natif) | Visualisation du bus et des sièges sans moteur de jeu. |
 | Graphiques | `LiveChartsCore.SkiaSharpView.WPF` | Graphiques interactifs et animés. |
-| Base de données | **SQLite** + **EF Core** avec migrations | Locale, simple à déployer, requêtes paramétrées par construction. |
+| Base de données | **MariaDB** sur WampServer via l'API centrale ; SQLite pour les tests historiques | Une seule base partagée, sans exposer son port aux postes clients. |
 | QR code | `QRCoder` | Génération locale, sans service externe. |
 | MVVM / DI | `CommunityToolkit.Mvvm` + `Microsoft.Extensions.Hosting` | Standard, peu de code répétitif. |
 | Journalisation | `Serilog` (fichier) | Détails techniques dans les logs, jamais dans les messages à l'utilisateur. |
@@ -41,7 +41,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > ⚠️ **WPF ne fonctionne que sous Windows.** Un membre sous macOS/Linux peut compiler et tester `Core` et `Infrastructure` (ils visent `net10.0`), mais pas lancer l'interface. Prévoir une machine Windows pour les membres UI (M4).
 
-> **Déploiement et SQLite :** SQLite stocke un fichier local ; ne placez pas ce fichier sur un partage réseau et ne l'ouvrez pas depuis plusieurs postes. Le scénario multi-poste doit être décidé au J0 : il faudra un service central et une base serveur (ou une autre architecture explicitement testée) pour garantir l'absence de double réservation entre postes. La concurrence SQLite décrite plus bas concerne une même base locale.
+> **Déploiement réseau :** les postes clients passent par `IsshinAsshina.Server` en HTTPS ; ils ne partagent pas un fichier SQLite et ne se connectent pas à MariaDB. Le serveur garde les clés DPAPI et doit rester sur le compte Windows qui les a créées. Voir [`docs/installation.md`](docs/installation.md) avant d'ouvrir l'API au réseau.
 
 ### Architecture en couches
 
@@ -57,9 +57,10 @@ IsshinAsshina.sln
 │   │   ├── Security/                  #   Hachage, verrouillage, chiffrement, audit, signature des billets
 │   │   ├── Tickets/                   #   QR code signé, billet PDF 200 × 82 mm
 │   │   └── Ai/                        #   Client Ollama
-│   └── IsshinAsshina.App/             # net10.0-windows — WPF, MVVM, vues, 3D, animations
-│       ├── Views/  ViewModels/  Controls/  Themes/  Assets/
-│       └── Program/App.xaml.cs        #   Composition racine (injection de dépendances)
+│   ├── IsshinAsshina.App/             # net10.0-windows — WPF, MVVM, vues, 3D, animations
+│   │   ├── Views/  ViewModels/  Controls/  Themes/  Assets/
+│   │   └── App.xaml.cs                #   Composition racine (injection de dépendances)
+│   └── IsshinAsshina.Server/          # net10.0 — API réseau et accès centralisé à MariaDB
 ├── tests/
 │   ├── IsshinAsshina.Core.Tests/
 │   ├── IsshinAsshina.Infrastructure.Tests/
@@ -528,7 +529,7 @@ git push --force-with-lease      # uniquement sur SA branche, jamais sur main
 
 ### 5.3 Secrets et configuration
 
-- Aucun secret dans le dépôt. Les clés (signature des billets, chiffrement) sont **générées au premier lancement** et protégées par **DPAPI** (`ProtectedData`) dans le dossier de données utilisateur (`%LOCALAPPDATA%\IsshinAsshina\`), **hors du dépôt**.
+- Aucun secret dans le dépôt. Les clés DPAPI (signature des billets, chiffrement et audit) sont **générées au premier lancement du serveur** sous `%ProgramData%\IsshinAsshina\Server\`, hors du dépôt et du poste client.
 - `appsettings.json` ne contient que des valeurs non sensibles (URL d'Ollama `http://localhost:11434`, nom du modèle, délais).
 - `.gitignore` doit exclure : `bin/`, `obj/`, `.vs/`, `*.user`, `*.db`, `*.db-shm`, `*.db-wal`, `secrets.*`, `appsettings.*.local.json`, `Reports/`.
 
@@ -565,14 +566,18 @@ dotnet restore
 dotnet build -c Release
 dotnet test
 
-# Base de données (migrations EF Core)
+# Migrations EF Core historiques (SQLite/tests uniquement)
 dotnet tool restore
 dotnet ef migrations add <NomMigration> --project src/IsshinAsshina.Infrastructure
 dotnet ef database update --project src/IsshinAsshina.Infrastructure
 
-# Lancer l'application
+# Configurer ISSHIN_DB_CONNECTION, TLS et l'écoute réseau selon docs/installation.md,
+# puis démarrer l'API sur l'hôte WampServer
+dotnet run --project src/IsshinAsshina.Server
+
+# Sur chaque poste client, définir ISSHIN_API_URL vers l'API HTTPS
 dotnet run --project src/IsshinAsshina.App
-# Au premier démarrage, un assistant crée le compte administrateur ; les migrations et exemples sont initialisés automatiquement.
+# Le premier lancement crée les tables et exemples ; l'assistant crée le premier compte administrateur.
 
 # Vérifier les dépendances vulnérables
 dotnet list package --vulnerable --include-transitive

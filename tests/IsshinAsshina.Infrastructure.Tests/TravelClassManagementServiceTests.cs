@@ -131,7 +131,10 @@ public sealed class TravelClassManagementServiceTests
         await context.Database.MigrateAsync();
         var session = new UserSessionService(TimeProvider.System);
         session.Start(new AuthenticationResult(true, Guid.NewGuid(), "test", role));
-        var service = new TravelClassManagementService(context, new AuthorizationService(session));
+        var service = new TravelClassManagementService(
+            context,
+            new AuthorizationService(session),
+            new AuditTrailService(context, session, TimeProvider.System, new TestAuditIntegrityKey()));
         return new ServiceFixture(connection, context, service);
     }
 

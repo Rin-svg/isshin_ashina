@@ -25,6 +25,10 @@ public interface IFleetManagementService
         DateTimeOffset? maintenanceDueAtUtc,
         CancellationToken cancellationToken = default);
 
+    Task DeleteBusAsync(
+        Guid busId,
+        CancellationToken cancellationToken = default);
+
     Task<Guid> AddRouteAsync(
         string origin,
         string destination,
@@ -34,6 +38,20 @@ public interface IFleetManagementService
         double? originLongitude = null,
         double? destinationLatitude = null,
         double? destinationLongitude = null);
+            Task UpdateRouteAsync(
+        Guid routeId,
+        string origin,
+        string destination,
+        int durationMinutes,
+        CancellationToken cancellationToken = default,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null);
+
+    Task DeleteRouteAsync(
+        Guid routeId,
+        CancellationToken cancellationToken = default);
 
     Task<Guid> ScheduleDepartureAsync(
         Guid routeId,

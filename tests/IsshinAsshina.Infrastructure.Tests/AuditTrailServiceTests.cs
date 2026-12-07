@@ -32,11 +32,33 @@ public sealed class AuditTrailServiceTests
         Assert.Equal(2, entries.Length);
         Assert.Equal(actorId, entries[0].ActorUserId);
         Assert.Equal(entries[0].EntryHash, entries[1].PreviousHash);
+        var recentEntries = await auditTrail.GetRecentEntriesAsync(1);
+        Assert.Equal("reservation.paid", Assert.Single(recentEntries).Action);
 
         await context.Database.ExecuteSqlRawAsync(
             "UPDATE \"AuditLogEntries\" SET \"Action\" = 'reservation.modified' WHERE \"Id\" = 1");
 
         Assert.False(await auditTrail.VerifyIntegrityAsync());
+    }
+
+    [Fact]
+    public async Task GetRecentEntriesAsync_RequiresAdministrator()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var context = new IsshinDbContext(
+            new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options,
+            TestPassengerDataProtector.Instance);
+        await context.Database.MigrateAsync();
+        var session = new UserSessionService(TimeProvider.System);
+        session.Start(new AuthenticationResult(true, Guid.NewGuid(), "cashier", UserRole.Cashier));
+        var service = new AuditTrailService(
+            context,
+            session,
+            TimeProvider.System,
+            new TestAuditIntegrityKey());
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetRecentEntriesAsync());
     }
 
     [Fact]

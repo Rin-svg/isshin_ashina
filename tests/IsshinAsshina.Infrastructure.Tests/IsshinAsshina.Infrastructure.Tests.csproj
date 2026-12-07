@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\IsshinAsshina.Server\IsshinAsshina.Server.csproj" />
     <ProjectReference Include="..\..\src\IsshinAsshina.Infrastructure\IsshinAsshina.Infrastructure.csproj" />
   </ItemGroup>
 

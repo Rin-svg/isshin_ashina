@@ -12,7 +12,10 @@ public interface ITravelClassManagementService
         decimal baseFare,
         CancellationToken cancellationToken = default,
         TicketCategory category = TicketCategory.Standard,
-        int includedBaggageKg = 0);
+        int includedBaggageKg = 0,
+        int? promotionDiscountPercent = null,
+        DateTimeOffset? promotionStartsAtUtc = null,
+        DateTimeOffset? promotionEndsAtUtc = null);
 
     Task UpdateTravelClassAsync(
         Guid travelClassId,
@@ -20,7 +23,10 @@ public interface ITravelClassManagementService
         decimal baseFare,
         CancellationToken cancellationToken = default,
         TicketCategory category = TicketCategory.Standard,
-        int includedBaggageKg = 0);
+        int includedBaggageKg = 0,
+        int? promotionDiscountPercent = null,
+        DateTimeOffset? promotionStartsAtUtc = null,
+        DateTimeOffset? promotionEndsAtUtc = null);
 
     Task DeleteTravelClassAsync(
         Guid travelClassId,

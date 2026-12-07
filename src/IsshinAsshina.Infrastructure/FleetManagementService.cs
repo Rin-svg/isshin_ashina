@@ -128,6 +128,24 @@ public sealed class FleetManagementService : IFleetManagementService
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task DeleteBusAsync(
+        Guid busId,
+        CancellationToken cancellationToken = default)
+    {
+        RequireAdministrator();
+        var bus = await _context.Buses.SingleOrDefaultAsync(candidate => candidate.Id == busId, cancellationToken)
+            ?? throw new KeyNotFoundException("Le bus demandé n'existe pas.");
+        var hasDepartures = await _context.Departures
+            .AnyAsync(departure => departure.BusId == busId, cancellationToken);
+        if (hasDepartures)
+        {
+            throw new InvalidOperationException("Impossible de supprimer un bus qui a des départs planifiés ou passés.");
+        }
+
+        _context.Buses.Remove(bus);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<Guid> AddRouteAsync(
         string origin,
         string destination,
@@ -150,6 +168,55 @@ public sealed class FleetManagementService : IFleetManagementService
         _context.Routes.Add(route);
         await _context.SaveChangesAsync(cancellationToken);
         return route.Id;
+    }
+        public async Task UpdateRouteAsync(
+        Guid routeId,
+        string origin,
+        string destination,
+        int durationMinutes,
+        CancellationToken cancellationToken = default,
+        double? originLatitude = null,
+        double? originLongitude = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null)
+    {
+        RequireAdministrator();
+        var route = await _context.Routes.SingleOrDefaultAsync(candidate => candidate.Id == routeId, cancellationToken)
+            ?? throw new KeyNotFoundException("Le trajet demandé n'existe pas.");
+        var hasDepartures = await _context.Departures
+            .AnyAsync(departure => departure.RouteId == routeId, cancellationToken);
+        if (hasDepartures)
+        {
+            throw new InvalidOperationException("Impossible de modifier un trajet qui a des départs planifiés ou passés.");
+        }
+
+        route.Update(
+            origin,
+            destination,
+            durationMinutes,
+            originLatitude,
+            originLongitude,
+            destinationLatitude,
+            destinationLongitude);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteRouteAsync(
+        Guid routeId,
+        CancellationToken cancellationToken = default)
+    {
+        RequireAdministrator();
+        var route = await _context.Routes.SingleOrDefaultAsync(candidate => candidate.Id == routeId, cancellationToken)
+            ?? throw new KeyNotFoundException("Le trajet demandé n'existe pas.");
+        var hasDepartures = await _context.Departures
+            .AnyAsync(departure => departure.RouteId == routeId, cancellationToken);
+        if (hasDepartures)
+        {
+            throw new InvalidOperationException("Impossible de supprimer un trajet qui a des départs planifiés ou passés.");
+        }
+
+        _context.Routes.Remove(route);
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<Guid> ScheduleDepartureAsync(
