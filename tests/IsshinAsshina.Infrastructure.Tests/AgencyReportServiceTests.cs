@@ -1,13 +1,14 @@
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure;
+using System.Text;
 
 namespace IsshinAsshina.Infrastructure.Tests;
 
 public sealed class AgencyReportServiceTests
 {
     [Fact]
-    public async Task GenerateAsync_CreatesEscapedAdministratorOnlyDailyHtmlReport()
+    public async Task GenerateAsync_CreatesFormattedAdministratorOnlyDailyPdfReport()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"IsshinAsshina-reports-{Guid.NewGuid():N}");
         var snapshot = new DashboardSnapshot(
@@ -30,14 +31,12 @@ public sealed class AgencyReportServiceTests
         try
         {
             var reportPath = await service.GenerateAsync(1);
-            var html = await File.ReadAllTextAsync(reportPath);
+            var pdf = await File.ReadAllBytesAsync(reportPath);
 
-            Assert.EndsWith(".html", reportPath);
+            Assert.EndsWith(".pdf", reportPath);
             Assert.Contains("rapport-journalier", Path.GetFileName(reportPath));
-            Assert.Contains(12500m.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " FCFA", html);
-            Assert.Contains("&lt;VIP&gt;", html);
-            Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", html);
-            Assert.DoesNotContain("<script>", html);
+            Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(pdf, 0, 5));
+            Assert.True(pdf.Length > 2_000);
             Assert.Equal(1, dashboard.LastPeriodDays);
         }
         finally

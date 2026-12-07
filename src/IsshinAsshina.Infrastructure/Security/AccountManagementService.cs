@@ -2,6 +2,7 @@ using System.Text;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
+using IsshinAsshina.Infrastructure.Invoices;
 using Microsoft.EntityFrameworkCore;
 
 namespace IsshinAsshina.Infrastructure.Security;
@@ -14,6 +15,7 @@ public sealed class AccountManagementService(
     public async Task<bool> CreateAsync(
         string username,
         string password,
+        string email,
         UserRole role,
         CancellationToken cancellationToken = default)
     {
@@ -41,6 +43,7 @@ public sealed class AccountManagementService(
             throw new ArgumentOutOfRangeException(nameof(password));
         }
 
+        var normalizedEmail = InvoiceEmailService.ParseEmailAddress(email, nameof(email));
         if (await context.Users.AnyAsync(
                 user => user.Username == normalizedUsername,
                 cancellationToken))
@@ -51,7 +54,8 @@ public sealed class AccountManagementService(
         context.Users.Add(new UserAccount(
             normalizedUsername,
             passwordHasher.Hash(password),
-            role));
+            role,
+            normalizedEmail));
         await context.SaveChangesAsync(cancellationToken);
         return true;
     }

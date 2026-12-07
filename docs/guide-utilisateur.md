@@ -2,9 +2,11 @@
 
 ## Première ouverture et connexion
 
-Lorsqu'aucun compte n'existe, l'écran de première configuration permet de créer le premier administrateur. Il choisit le nom d'utilisateur et un mot de passe d'au moins 12 caractères, puis se connecte depuis l'écran de connexion.
+Lorsqu'aucun compte n'existe, l'écran de première configuration permet de créer le premier administrateur. Il choisit le nom d'utilisateur, son adresse e-mail et un mot de passe d'au moins 12 caractères, puis se connecte depuis l'écran de connexion.
 
-Une fois connecté, l'administrateur crée les comptes des employés dans « Gestion des comptes » et choisit leur rôle. Seul un administrateur connecté peut créer des comptes, y compris d'autres administrateurs. La création d'un compte ne demande pas de ressaisir le mot de passe de l'administrateur.
+Une fois connecté, l'administrateur crée les comptes des employés dans « Gestion des comptes », renseigne l'adresse e-mail de chaque personne et choisit son rôle. Seul un administrateur connecté peut créer des comptes, y compris d'autres administrateurs. La création d'un compte ne demande pas de ressaisir le mot de passe de l'administrateur.
+
+Les comptes créés avant l'ajout du champ e-mail restent sans adresse et ne recevront pas les rapports automatiques. Créez un compte administrateur avec une adresse valide pour qu'il reçoive les rapports; une adresse ne peut pas être ajoutée à un compte existant depuis l'interface actuelle.
 
 Le bouton « Déconnexion » ferme la session. Une session inactive expire automatiquement.
 
@@ -52,7 +54,7 @@ La lecture du QR et l'impression doivent encore être essayées avec le matérie
 
 ## Tableau de bord, rapports et assistant
 
-Le tableau de bord présente les indicateurs disponibles, dont les départs à venir, le remplissage, les revenus selon le rôle, les alertes de maintenance et les anomalies de revenus. Les notifications internes des prochaines 24 heures indiquent le trajet, le bus et les réservations payées ou à régulariser ; elles ne contactent pas les passagers. L'administrateur peut exporter les rapports HTML et CSV, comprenant ventes par période, classe et trajet, annulations et remboursements. Ces rapports sont agrégés et n'incluent pas les noms. Les manifestes constituent un export nominatif distinct. L'administrateur peut également charger les 100 dernières entrées du journal d'audit dans la section flotte.
+Le tableau de bord présente les indicateurs disponibles, dont les départs à venir, le remplissage, les revenus selon le rôle, les alertes de maintenance et les anomalies de revenus. Les notifications internes des prochaines 24 heures indiquent le trajet, le bus et les réservations payées ou à régulariser ; elles ne contactent pas les passagers. L'administrateur peut exporter des rapports journaliers ou hebdomadaires de gestion en PDF, ainsi que les données détaillées au format CSV. Un rapport quotidien distinct, généré automatiquement par l'IA à partir de données agrégées, est présenté par rubriques; « Exporter en PDF » en produit une version A4 mise en page, avec l'identité visuelle Isshin Asshina, des repères chronologiques et une présentation bleu et blanc. Le serveur envoie ce même PDF aux adresses e-mail des administrateurs actifs. L'envoi requiert une configuration SMTP sur le serveur; en cas d'échec, la tâche réessaie. Les rapports sont agrégés et n'incluent pas les noms. Les manifestes constituent un export nominatif distinct. L'administrateur peut également charger les 100 dernières entrées du journal d'audit dans la section flotte.
 
 Les remboursements sont visibles par historique; les modifications des classes ne réécrivent pas les anciens prix de vente, qui restent conservés sur chaque réservation.
 

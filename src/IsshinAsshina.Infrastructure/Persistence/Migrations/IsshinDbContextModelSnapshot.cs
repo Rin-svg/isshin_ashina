@@ -60,6 +60,9 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("EmailSentAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("GeneratedAtUtc")
                         .HasColumnType("TEXT");
 
@@ -375,6 +378,10 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("FailedLoginCount")
                         .HasColumnType("INTEGER");
 
@@ -447,6 +454,9 @@ namespace IsshinAsshina.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("OccurredAtUtc")
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("OccurredAtUtcTicks")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("PreviousHash")
                         .IsRequired()

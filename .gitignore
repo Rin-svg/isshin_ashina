@@ -72,6 +72,8 @@ artifacts/
 secrets.*
 appsettings.*.local.json
 Reports/
+!src/IsshinAsshina.Infrastructure/Reports/
+!src/IsshinAsshina.Infrastructure/Reports/*.cs
 
 # Tye
 .tye/
