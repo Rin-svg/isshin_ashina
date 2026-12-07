@@ -43,10 +43,7 @@ public sealed class MailKitInvoiceEmailTransport : IInvoiceEmailTransport
             ? SecureSocketOptions.SslOnConnect
             : SecureSocketOptions.StartTls;
         await client.ConnectAsync(settings.Host, settings.Port, secureSocketOptions, cancellationToken);
-        if (!string.IsNullOrWhiteSpace(settings.Username))
-        {
-            await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
-        }
+        await SmtpAuthentication.AuthenticateAsync(client, settings, cancellationToken);
 
         await client.SendAsync(
             new SmtpSendRequest(message, senderMailbox, [recipientMailbox]),

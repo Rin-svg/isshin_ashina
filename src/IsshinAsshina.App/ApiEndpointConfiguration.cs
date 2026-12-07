@@ -4,7 +4,7 @@ internal static class ApiEndpointConfiguration
 {
     public static Uri Resolve(string? configuredUrl)
     {
-        var apiUrl = configuredUrl ?? "http://localhost:5080/";
+        var apiUrl = configuredUrl ?? "https://localhost:5080/";
         if (!Uri.TryCreate(apiUrl, UriKind.Absolute, out var address)
             || address.Scheme is not ("http" or "https")
             || !string.IsNullOrEmpty(address.UserInfo)

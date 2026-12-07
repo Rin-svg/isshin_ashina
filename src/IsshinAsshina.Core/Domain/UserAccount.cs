@@ -7,6 +7,11 @@ public sealed class UserAccount
     }
 
     public UserAccount(string username, string passwordHash, UserRole role)
+        : this(username, passwordHash, role, null)
+    {
+    }
+
+    public UserAccount(string username, string passwordHash, UserRole role, string? email)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
         ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
@@ -25,12 +30,14 @@ public sealed class UserAccount
         Username = normalizedUsername;
         PasswordHash = passwordHash;
         Role = role;
+        Email = email;
         IsActive = true;
     }
 
     public Guid Id { get; private set; }
     public string Username { get; private set; } = string.Empty;
     public string PasswordHash { get; private set; } = string.Empty;
+    public string? Email { get; private set; }
     public UserRole Role { get; private set; }
     public bool IsActive { get; private set; }
     public int FailedLoginCount { get; private set; }

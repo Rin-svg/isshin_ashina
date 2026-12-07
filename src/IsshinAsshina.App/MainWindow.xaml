@@ -3,10 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:IsshinAsshina.App.Controls"
         Title="Isshin Asshina — Gestion de transport"
+        Icon="pack://application:,,,/Assets/IsshinAsshina.ico"
         Width="1280"
         Height="820"
-        MinWidth="1024"
-        MinHeight="700"
+        MinWidth="720"
+        MinHeight="560"
+        SizeChanged="OnWindowSizeChanged"
         WindowStartupLocation="CenterScreen"
         Background="#0B0F19"
         PreviewMouseDown="OnUserActivity"
@@ -17,6 +19,87 @@
         <SolidColorBrush x:Key="MutedBrush" Color="#94A3B8" />
         <SolidColorBrush x:Key="AccentBrush" Color="#3B82F6" />
         <SolidColorBrush x:Key="CardBrush" Color="#141B2D" />
+
+        <Style TargetType="{x:Type Thumb}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Thumb}">
+                        <Border x:Name="ThumbSurface" Background="#3B82F6"
+                                BorderBrush="#93C5FD" BorderThickness="1" CornerRadius="7" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbSurface" Property="Background" Value="#60A5FA" />
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="ThumbSurface" Property="Background" Value="#2563EB" />
+                                <Setter TargetName="ThumbSurface" Property="BorderBrush" Value="#BFDBFE" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType={x:Type ScrollBar}}}"
+                             Value="Vertical">
+                    <Setter Property="MinHeight" Value="42" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType={x:Type ScrollBar}}}"
+                             Value="Horizontal">
+                    <Setter Property="MinWidth" Value="42" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="{x:Type ScrollBar}">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="MinWidth" Value="16" />
+            <Setter Property="Background" Value="#0B1220" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ScrollBar}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="#334155" BorderThickness="1" CornerRadius="8"
+                                SnapsToDevicePixels="True">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand"
+                                                  Focusable="False" IsTabStop="False"
+                                                  Background="Transparent" BorderThickness="0">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Background="Transparent" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb />
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand"
+                                                  Focusable="False" IsTabStop="False"
+                                                  Background="Transparent" BorderThickness="0">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Background="Transparent" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Horizontal">
+                                <Setter Property="Width" Value="Auto" />
+                                <Setter Property="MinWidth" Value="0" />
+                                <Setter Property="Height" Value="16" />
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="ActionButton" TargetType="Button">
             <Setter Property="Height" Value="42" />
@@ -401,7 +484,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Column="1" Margin="34,28,34,26">
+        <Grid x:Name="MainContentGrid" Grid.Column="1" Margin="34,28,34,26">
             <StackPanel x:Name="SetupPanel" Visibility="{Binding RequiresSetup, Converter={StaticResource BooleanToVisibilityConverter}}"
                         Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Border Style="{StaticResource Card}" Padding="30">
@@ -410,11 +493,13 @@
                                    Foreground="{StaticResource InkBrush}" />
                         <TextBlock Text="Première configuration" FontSize="14" Foreground="{StaticResource MutedBrush}"
                                    Margin="0,7,0,22" />
-                        <TextBlock Text="Créez le compte administrateur. Choisissez un mot de passe d'au moins 12 caractères ; aucun mot de passe par défaut n'est créé."
+                        <TextBlock Text="Créez le compte administrateur avec une adresse e-mail valide. Choisissez un mot de passe d'au moins 12 caractères ; aucun mot de passe par défaut n'est créé."
                                    TextWrapping="Wrap" Foreground="#94A3B8" FontSize="13" Margin="0,0,0,20" />
                         <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
                         <TextBox x:Name="SetupUsername" Style="{StaticResource InputBox}"
                                  Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Adresse e-mail de l'administrateur" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                        <TextBox x:Name="SetupEmail" Style="{StaticResource InputBox}" />
                         <TextBlock Text="Mot de passe" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
                         <PasswordBox x:Name="SetupPassword" Style="{StaticResource PasswordInputBox}" />
                         <TextBlock Text="Confirmer le mot de passe" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
@@ -451,7 +536,7 @@
             <ScrollViewer x:Name="AuthenticatedPanel" VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding IsAuthenticated, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <StackPanel>
-                    <Grid Margin="0,0,0,24">
+                    <StackPanel Margin="0,0,0,24">
                         <StackPanel>
                             <TextBlock Text="Tableau de bord" Foreground="{StaticResource MutedBrush}"
                                        FontSize="12" FontWeight="SemiBold" />
@@ -459,14 +544,14 @@
                                        FontSize="27" FontWeight="Bold" Margin="0,5,0,0" />
                         </StackPanel>
                         <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#1C2538"
-                                CornerRadius="20" Padding="12,8">
+                                CornerRadius="20" Padding="12,8" Margin="0,10,0,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="●" Foreground="#60A5FA" FontSize="10" Margin="0,0,7,0" />
                                 <TextBlock Text="Session active" Foreground="#93C5FD" FontSize="11"
                                            FontWeight="SemiBold" />
                             </StackPanel>
                         </Border>
-                    </Grid>
+                    </StackPanel>
 
                     <Border x:Name="StatusBanner" Background="#332A18" CornerRadius="8" Padding="13,10"
                             Margin="0,0,0,18" Visibility="{Binding HasStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -475,10 +560,14 @@
                     </Border>
 
                     <Border x:Name="OverviewSection" Style="{StaticResource Card}" Margin="0,0,0,20" Padding="0" ClipToBounds="True">
-                        <Grid Height="270">
+                        <Grid x:Name="OverviewLayout" Height="270">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.25*" />
-                                <ColumnDefinition Width="0.75*" />
+                                <ColumnDefinition x:Name="OverviewVisualColumn" Width="1.25*" />
+                                <ColumnDefinition x:Name="OverviewDetailsColumn" Width="0.75*" />
                             </Grid.ColumnDefinitions>
 
                             <Border Grid.Column="0">
@@ -501,7 +590,7 @@
                                 </Viewport3D>
                             </Border>
 
-                            <StackPanel Grid.Column="1" Margin="26,24,26,20" VerticalAlignment="Center">
+                            <StackPanel x:Name="OverviewDetails" Grid.Column="1" Margin="26,24,26,20" VerticalAlignment="Center">
                                 <Border Width="46" Height="46" CornerRadius="23" Background="#0F172A"
                                         HorizontalAlignment="Left" Margin="0,0,0,14">
                                     <TextBlock Text="3D" Foreground="#60A5FA" FontWeight="Bold"
@@ -527,55 +616,60 @@
                     </Border>
 
                     <Border x:Name="AssistantSection" Style="{StaticResource Card}" Margin="0,0,0,20">
-                        <Grid>
+                        <Grid x:Name="AssistantSectionLayout">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.55*" />
-                                <ColumnDefinition Width="14" />
-                                <ColumnDefinition Width="0.75*" />
+                                <ColumnDefinition x:Name="PerformanceColumn" Width="1.55*" />
+                                <ColumnDefinition x:Name="PerformanceGapColumn" Width="14" />
+                                <ColumnDefinition x:Name="AssistantColumn" Width="0.75*" />
                             </Grid.ColumnDefinitions>
 
-                            <StackPanel Grid.Column="0">
-                                <Grid Margin="0,0,0,16">
+                            <StackPanel x:Name="PerformancePanel" Grid.Column="0">
+                                <StackPanel Margin="0,0,0,16">
                                     <StackPanel>
                                         <TextBlock Text="Performance de l'agence" FontSize="16" FontWeight="Bold"
                                                    Foreground="{StaticResource InkBrush}" />
                                         <TextBlock Text="Indicateurs calculés à partir des réservations enregistrées"
-                                                   FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                                                   FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                   TextWrapping="Wrap" Margin="0,4,0,0" />
                                     </StackPanel>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                                VerticalAlignment="Center">
+                                    <WrapPanel Margin="0,10,0,0">
                                         <Button Content="Rapport 1 j" Style="{StaticResource SecondaryButton}"
-                                                Height="34" Padding="10,0" Margin="0,0,6,0"
+                                                Height="34" Padding="10,0" Margin="0,0,6,6"
                                                 Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateDailyReport" />
                                         <Button Content="Rapport 7 j" Style="{StaticResource SecondaryButton}"
-                                                Height="34" Padding="10,0" Margin="0,0,8,0"
+                                                Height="34" Padding="10,0" Margin="0,0,6,6"
                                                 Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateWeeklyReport" />
                                         <Button Content="CSV 1 j"
                                                 Style="{StaticResource SecondaryButton}"
-                                                Height="34" Padding="10,0" Margin="0,0,8,0"
+                                                Height="34" Padding="10,0" Margin="0,0,6,6"
                                                 Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateDailySalesCsvReport" />
                                         <Button Content="CSV 7 j"
                                                 Style="{StaticResource SecondaryButton}"
-                                                Height="34" Padding="10,0" Margin="0,0,8,0"
+                                                Height="34" Padding="10,0" Margin="0,0,6,6"
                                                 Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                 Click="OnGenerateWeeklySalesCsvReport" />
                                         <ComboBox ItemsSource="{Binding DashboardPeriodOptions}"
                                                   DisplayMemberPath="DisplayName" SelectedValuePath="Days"
                                                   SelectedValue="{Binding DashboardPeriodDays}"
-                                                  Height="34" MinWidth="130" Padding="8,4"
-                                                  Margin="0,0,8,0"
+                                                  Height="34" Width="130" Padding="8,4"
+                                                  Margin="0,0,6,6"
                                                   SelectionChanged="OnDashboardFilterChanged" />
                                         <ComboBox ItemsSource="{Binding DashboardRoutes}"
                                                   DisplayMemberPath="DisplayName" SelectedValuePath="Id"
                                                   SelectedValue="{Binding SelectedDashboardRouteId}"
-                                                  Height="34" MinWidth="160" Padding="8,4"
+                                                  Height="34" Width="180" Padding="8,4"
+                                                  Margin="0,0,0,6"
                                                   SelectionChanged="OnDashboardFilterChanged" />
-                                    </StackPanel>
-                                </Grid>
-                                <UniformGrid Columns="4" Margin="0,0,0,14">
+                                    </WrapPanel>
+                                </StackPanel>
+                                <UniformGrid x:Name="DashboardKpis" Columns="4" Margin="0,0,0,14">
                                     <Border Background="#0F172A" CornerRadius="10" Padding="14" Margin="0,0,6,0">
                                         <StackPanel>
                                             <TextBlock Text="REVENUS ENCAISSÉS" FontSize="9" Foreground="{StaticResource MutedBrush}" />
@@ -605,11 +699,15 @@
                                         </StackPanel>
                                     </Border>
                                 </UniformGrid>
-                                <Grid>
+                                <Grid x:Name="DashboardChartLayout">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="1.5*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="0.8*" />
+                                        <ColumnDefinition x:Name="RevenueChartColumn" Width="1.5*" />
+                                        <ColumnDefinition x:Name="ChartGapColumn" Width="12" />
+                                        <ColumnDefinition x:Name="TravelClassChartColumn" Width="0.8*" />
                                     </Grid.ColumnDefinitions>
                                     <Border Grid.Column="0" Height="190" Background="#111827"
                                             CornerRadius="12" Padding="14">
@@ -648,7 +746,7 @@
                                         </ScrollViewer>
                                     </Grid>
                                 </Border>
-                                    <Border Grid.Column="2" Height="190" Background="#111827"
+                                    <Border x:Name="TravelClassChart" Grid.Column="2" Height="190" Background="#111827"
                                             CornerRadius="12" Padding="14">
                                         <StackPanel>
                                             <TextBlock Text="Classes les plus vendues" FontSize="11"
@@ -706,8 +804,45 @@
                                                     Style="{StaticResource SecondaryButton}" Height="32"
                                                     Padding="10,0" Click="OnGenerateDailyAiReport" />
                                         </Grid>
-                                        <TextBlock Text="{Binding DailyAiReportContent}" TextWrapping="Wrap"
-                                                   Foreground="#CBD5E1" FontSize="11" Margin="0,10,0,0" />
+                                        <WrapPanel Margin="0,10,0,0">
+                                            <Button Content="Exporter en PDF" Style="{StaticResource SecondaryButton}"
+                                                    Height="32" Padding="12,0" IsEnabled="{Binding HasDailyAiReport}"
+                                                    Click="OnExportDailyAiReport" />
+                                            <TextBlock Text="{Binding DailyAiReportEmailStatus}" FontSize="10"
+                                                       Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
+                                                       Margin="10,0,0,0" TextWrapping="Wrap" />
+                                        </WrapPanel>
+                                        <ItemsControl ItemsSource="{Binding DailyAiReportSections}" Margin="0,10,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#141B2D" BorderBrush="#253246" BorderThickness="1"
+                                                            CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Title}" Foreground="#93C5FD"
+                                                                       FontSize="11" FontWeight="Bold"
+                                                                       TextWrapping="Wrap" />
+                                                            <ItemsControl ItemsSource="{Binding Lines}" Margin="0,6,0,0">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Grid Margin="0,3,0,0">
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="14" />
+                                                                                <ColumnDefinition Width="*" />
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <TextBlock Text="•" Foreground="#F5B832"
+                                                                                       FontSize="11" />
+                                                                            <TextBlock Grid.Column="1" Text="{Binding}"
+                                                                                       Foreground="#CBD5E1" FontSize="11"
+                                                                                       TextWrapping="Wrap" />
+                                                                        </Grid>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                         <TextBlock Text="{Binding DailyAiReportStatus}" TextWrapping="Wrap"
                                                    Foreground="#FDBA74" FontSize="10" Margin="0,6,0,0" />
                                     </StackPanel>
@@ -728,7 +863,7 @@
                                 </ItemsControl>
                             </StackPanel>
 
-                            <Border Grid.Column="2" Background="#111827" CornerRadius="12" Padding="16">
+                            <Border x:Name="AssistantPanel" Grid.Column="2" Background="#111827" CornerRadius="12" Padding="16">
                                 <StackPanel>
                                     <TextBlock Text="Assistant IA" FontSize="16" FontWeight="Bold"
                                                Foreground="{StaticResource InkBrush}" />
@@ -738,14 +873,90 @@
                                     <TextBlock Text="{Binding AssistantAvailabilityMessage}" FontSize="10"
                                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                                Margin="0,0,0,8" />
-                                    <Border Width="66" Height="66" CornerRadius="33" Background="#1C2538"
-                                            HorizontalAlignment="Center" Margin="0,4,0,12">
-                                        <Border.Effect>
-                                            <DropShadowEffect Color="#553B82F6" BlurRadius="22" ShadowDepth="0" Opacity="0.45" />
-                                        </Border.Effect>
-                                        <Ellipse Width="44" Height="44" Fill="#3B82F6"
-                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                    <Grid Width="82" Height="82" HorizontalAlignment="Center"
+                                          Margin="0,0,0,12">
+                                        <Grid.Triggers>
+                                            <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                <BeginStoryboard>
+                                                    <Storyboard RepeatBehavior="Forever">
+                                                        <DoubleAnimation Storyboard.TargetName="AssistantPulse"
+                                                                         Storyboard.TargetProperty="Opacity"
+                                                                         From="0.65" To="0"
+                                                                         Duration="0:0:1.8" />
+                                                        <DoubleAnimation Storyboard.TargetName="AssistantPulse"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                                         From="0.68" To="1.45"
+                                                                         Duration="0:0:1.8" />
+                                                        <DoubleAnimation Storyboard.TargetName="AssistantPulse"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                                         From="0.68" To="1.45"
+                                                                         Duration="0:0:1.8" />
+                                                        <DoubleAnimation Storyboard.TargetName="AssistantCore"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                                         From="0.96" To="1.06" AutoReverse="True"
+                                                                         Duration="0:0:1.1" />
+                                                        <DoubleAnimation Storyboard.TargetName="AssistantCore"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                                         From="0.96" To="1.06" AutoReverse="True"
+                                                                         Duration="0:0:1.1" />
+                                                        <DoubleAnimation Storyboard.TargetName="AssistantOrbit"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                         From="0" To="360"
+                                                                         Duration="0:0:5" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </EventTrigger>
+                                        </Grid.Triggers>
+                                        <Ellipse x:Name="AssistantPulse" Width="54" Height="54"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                 Stroke="#803B82F6" StrokeThickness="2" Opacity="0.65"
+                                                 RenderTransformOrigin="0.5,0.5">
+                                            <Ellipse.RenderTransform>
+                                                <ScaleTransform ScaleX="0.68" ScaleY="0.68" />
+                                            </Ellipse.RenderTransform>
+                                        </Ellipse>
+                                        <Ellipse Width="66" Height="66" HorizontalAlignment="Center"
+                                                 VerticalAlignment="Center" Stroke="#333B82F6"
+                                                 StrokeThickness="1" />
+                                        <Canvas x:Name="AssistantOrbit" Width="76" Height="76"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Canvas.RenderTransform>
+                                                <RotateTransform CenterX="38" CenterY="38" />
+                                            </Canvas.RenderTransform>
+                                            <Ellipse Canvas.Left="35" Canvas.Top="0" Width="7" Height="7"
+                                                     Fill="#BFDBFE">
+                                                <Ellipse.Effect>
+                                                    <DropShadowEffect Color="#FF60A5FA" BlurRadius="10"
+                                                                      ShadowDepth="0" />
+                                                </Ellipse.Effect>
+                                            </Ellipse>
+                                        </Canvas>
+                                        <Border x:Name="AssistantCore" Width="44" Height="44"
+                                                CornerRadius="22" Background="#3B82F6"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                RenderTransformOrigin="0.5,0.5">
+                                            <Border.RenderTransform>
+                                                <ScaleTransform ScaleX="0.96" ScaleY="0.96" />
+                                            </Border.RenderTransform>
+                                            <Border.Effect>
+                                                <DropShadowEffect Color="#553B82F6" BlurRadius="22"
+                                                                  ShadowDepth="0" Opacity="0.55" />
+                                            </Border.Effect>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock FontSize="9" Foreground="#93C5FD"
+                                               HorizontalAlignment="Center" Margin="0,-8,0,10">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="Prêt à vous répondre" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsAssistantThinking}" Value="True">
+                                                        <Setter Property="Text" Value="Analyse en cours…" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <Border Background="White" CornerRadius="10" Padding="12" Margin="0,0,0,10">
                                         <TextBlock Text="{Binding AssistantResponse}" TextWrapping="Wrap"
                                                    FontSize="11" Foreground="#94A3B8" MinHeight="72" />
@@ -767,7 +978,7 @@
                     </Border>
 
                     <StackPanel x:Name="FleetSection" Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <UniformGrid Columns="3" Margin="0,0,0,20">
+                        <UniformGrid x:Name="FleetKpis" Columns="3" Margin="0,0,0,20">
                             <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                                 <Grid>
                                     <StackPanel>
@@ -816,11 +1027,15 @@
                         </UniformGrid>
 
                         <Border Style="{StaticResource Card}" Margin="0,0,0,20">
-                            <Grid>
+                            <Grid x:Name="TravelClassLayout">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1*" />
-                                    <ColumnDefinition Width="20" />
-                                    <ColumnDefinition Width="1*" />
+                                    <ColumnDefinition x:Name="TravelClassFormColumn" Width="1*" />
+                                    <ColumnDefinition x:Name="TravelClassGapColumn" Width="20" />
+                                    <ColumnDefinition x:Name="TravelClassListColumn" Width="1*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Classes de voyage" FontSize="16" FontWeight="Bold"
@@ -872,7 +1087,7 @@
                                                 Click="OnDeleteTravelClass" />
                                     </WrapPanel>
                                 </StackPanel>
-                                <StackPanel Grid.Column="2">
+                                <StackPanel x:Name="TravelClassList" Grid.Column="2">
                                     <TextBlock Text="Classes configurées" FontSize="14" FontWeight="Bold"
                                                Foreground="{StaticResource InkBrush}" />
                                     <TextBlock Text="Sélectionnez une classe pour modifier son nom ou son tarif."
@@ -885,11 +1100,15 @@
                             </Grid>
                         </Border>
 
-                        <Grid Margin="0,0,0,20">
+                        <Grid x:Name="FleetRouteLayout" Margin="0,0,0,20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.1*" />
-                                <ColumnDefinition Width="14" />
-                                <ColumnDefinition Width="0.9*" />
+                                <ColumnDefinition x:Name="FleetColumn" Width="1.1*" />
+                                <ColumnDefinition x:Name="FleetRouteGapColumn" Width="14" />
+                                <ColumnDefinition x:Name="RoutesColumn" Width="0.9*" />
                             </Grid.ColumnDefinitions>
 
                             <Border Grid.Column="0" Style="{StaticResource Card}">
@@ -935,7 +1154,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Grid.Column="2" Style="{StaticResource Card}">
+                            <Border x:Name="RoutesPanel" Grid.Column="2" Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Trajets" FontSize="16" FontWeight="Bold"
                                                Foreground="{StaticResource InkBrush}" />
@@ -998,17 +1217,17 @@
 
                         <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                             <StackPanel>
-                                <Grid Margin="0,0,0,14">
+                                <StackPanel Margin="0,0,0,14">
                                     <StackPanel>
                                         <TextBlock Text="Prochains départs" FontSize="16" FontWeight="Bold"
                                                    Foreground="{StaticResource InkBrush}" />
                                         <TextBlock Text="Planifiez les horaires et consultez les départs" FontSize="11"
                                                    Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
                                     </StackPanel>
-                                    <TextBlock Text="HEURE LOCALE" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                               FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"
-                                               />
-                                </Grid>
+                                    <TextBlock Text="HEURE LOCALE" HorizontalAlignment="Left"
+                                               FontSize="9" FontWeight="SemiBold"
+                                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" />
+                                </StackPanel>
                                 <WrapPanel>
                                     <StackPanel Width="250" Margin="0,0,10,8">
                                         <TextBlock Text="TRAJET" Style="{StaticResource FieldLabel}" />
@@ -1107,11 +1326,15 @@
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <Grid>
+                            <Grid x:Name="ReservationLayout">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="0.9*" />
-                                    <ColumnDefinition Width="14" />
-                                    <ColumnDefinition Width="1.1*" />
+                                    <ColumnDefinition x:Name="ReservationFormColumn" Width="0.9*" />
+                                    <ColumnDefinition x:Name="ReservationGapColumn" Width="14" />
+                                    <ColumnDefinition x:Name="ReservationsListColumn" Width="1.1*" />
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel Grid.Column="0"
@@ -1163,7 +1386,7 @@
                                              DisplayMemberPath="DisplayName" Height="90" />
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="2">
+                                <StackPanel x:Name="ReservationsList" Grid.Column="2">
                                     <TextBlock Text="Réservations du départ" FontSize="16" FontWeight="Bold"
                                                Foreground="{StaticResource InkBrush}" />
                                     <TextBlock Text="Payement, annulation et embarquement"
@@ -1263,6 +1486,8 @@
                             <TextBox Style="{StaticResource InputBox}"
                                      Text="{Binding NewAccountUsername, UpdateSourceTrigger=PropertyChanged}"
                                      Margin="0,0,0,12" />
+                            <TextBlock Text="Adresse e-mail" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="NewAccountEmail" Style="{StaticResource InputBox}" Margin="0,0,0,12" />
                             <TextBlock Text="Rôle du compte" Style="{StaticResource FieldLabel}" />
                             <ComboBox x:Name="AccountRoleCombo" Height="42" Padding="10,7"
                                       BorderBrush="#334155" SelectedIndex="0" Margin="0,0,0,12">
