@@ -6,7 +6,15 @@ L'envoi ne change pas l'état du paiement. Le résultat (succès ou erreur) est 
 
 ## Configuration SMTP
 
-Définir les paramètres dans l'environnement du processus qui lance l'application :
+Pour le serveur Windows installé localement, configurer le compte SMTP à l'aide du script interactif exécuté sous le même compte Windows que la tâche **IsshinAsshina Server** :
+
+```powershell
+.\deployment\windows\Configure-IsshinSmtp.ps1
+```
+
+Le script demande le fournisseur, l'adresse expéditeur, l'identifiant et le mot de passe dans une invite sécurisée, puis chiffre la configuration avec DPAPI `CurrentUser` dans `%LOCALAPPDATA%\IsshinAsshina\Server\smtp-settings.bin`. Cette configuration est lisible uniquement par le même compte Windows et doit être recréée si le compte change. Pour Gmail, utiliser un mot de passe d'application; pour Outlook/Microsoft 365, vérifier que l'authentification SMTP est autorisée. Redémarrer la tâche planifiée du serveur après la configuration. Le script ne transmet ni n'affiche le mot de passe et n'envoie pas de courriel de test.
+
+Pour une installation non gérée par le lanceur local, les paramètres peuvent aussi être définis dans l'environnement du processus serveur :
 
 | Variable | Obligatoire | Description |
 |---|---|---|
@@ -16,6 +24,10 @@ Définir les paramètres dans l'environnement du processus qui lance l'applicati
 | `ISSHIN_SMTP_SENDER_NAME` | Non | Nom affiché ; `Isshin Asshina` par défaut. |
 | `ISSHIN_SMTP_USERNAME` | Selon le serveur | Identifiant SMTP ; à définir avec le mot de passe. |
 | `ISSHIN_SMTP_PASSWORD` | Selon le serveur | Mot de passe SMTP ; à définir avec l'identifiant. |
+| `ISSHIN_SMTP_AUTH_MODE` | Non | `password` par défaut ; `google-oauth2` active XOAUTH2 Gmail. |
+| `ISSHIN_SMTP_OAUTH_CLIENT_ID` | OAuth2 | Identifiant client OAuth Google de type application de bureau. |
+| `ISSHIN_SMTP_OAUTH_CLIENT_SECRET` | OAuth2 | Secret client OAuth Google. |
+| `ISSHIN_SMTP_OAUTH_REFRESH_TOKEN` | OAuth2 | Jeton de renouvellement accordé par Google ; à conserver comme un secret. |
 
 Exemple temporaire dans PowerShell, pour lancer l'application depuis le même terminal :
 
@@ -30,7 +42,19 @@ $env:ISSHIN_API_URL = "https://<nom-ou-ip-du-serveur>:5080/"
 dotnet run --project src/IsshinAsshina.App
 ```
 
-Le serveur API central doit être démarré et son certificat TLS approuvé sur le poste. Ne pas inscrire de secrets dans le dépôt, un script partagé ou les journaux. Utiliser un compte d'expédition dédié et un environnement de test avant d'activer l'envoi réel. L'application n'envoie pas de courriel de test au démarrage.
+Pour Gmail, sélectionner **Gmail avec OAuth2** dans le script. Il faut d'abord créer un identifiant client OAuth de type **Application de bureau** dans Google Cloud Console, configurer l'écran de consentement et autoriser le compte expéditeur comme utilisateur test si l'application est en mode test. Le script ouvre le navigateur, demande le consentement Google pour l'envoi, échange le code avec PKCE et conserve uniquement le jeton de renouvellement chiffré par DPAPI. Le client et le serveur obtiennent un jeton d'accès temporaire juste avant l'authentification SMTP XOAUTH2. Le secret client et le jeton ne doivent jamais être copiés dans le dépôt ou les journaux.
+
+Pour une application OAuth externe conservée en mode test, Google peut faire expirer le jeton de renouvellement après sept jours; il faudra alors relancer la configuration et le consentement. Une application Google Workspace soumise à des règles d'organisation peut également exiger l'approbation de l'administrateur.
+
+Le serveur API central doit être démarré et son certificat TLS approuvé sur le poste. Utiliser un compte d'expédition dédié et un environnement de test avant d'activer l'envoi réel. L'application n'envoie pas de courriel de test au démarrage.
+
+## Rapport IA quotidien aux administrateurs
+
+Chaque compte nouvellement créé doit fournir une adresse e-mail valide. L'API envoie automatiquement le PDF quotidien aux administrateurs actifs; les autres rôles ne reçoivent pas le rapport. Le rapport est généré à partir d'indicateurs agrégés, et son état d'envoi est conservé afin que la tâche réessaie après un échec au prochain intervalle de 15 minutes. Une panne après acceptation SMTP mais avant l'enregistrement de l'état peut entraîner un doublon.
+
+Pour cet envoi automatique, la configuration doit être disponible dans l'environnement du compte Windows qui exécute **IsshinAsshina.Server** (et non seulement dans l'application cliente). Les destinataires peuvent utiliser Gmail, Outlook ou tout fournisseur courriel; SMTP configure le compte expéditeur, pas les boîtes destinataires. Utiliser un compte d'expédition dédié et consulter la documentation du fournisseur pour les exigences actuelles.
+
+Après modification de l'environnement du serveur, redémarrer l'API pour qu'elle prenne en compte les variables. Ne pas copier le mot de passe SMTP dans un fichier versionné ou dans l'application cliente.
 
 ## Limites
 

@@ -243,12 +243,12 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 |---|---|
 | **M3** | **Programme de fidélité** (points par billet, paliers, remise automatique, écran client). |
 | **M5** | **Alertes intelligentes** : départ sous-rempli à J-1, bus dont la maintenance approche, anomalie de revenus. |
-| **M1** | **Rapports automatiques** : rapport journalier/hebdomadaire généré en fichier (PDF ou HTML) au dossier des rapports de l'appli. |
+| **M1** | **Rapports automatiques** : rapport IA quotidien exportable en PDF et envoyé aux administrateurs, en plus des rapports journalier/hebdomadaire et exports CSV. |
 | **M2** | **Audit de sécurité complet** de l'application (checklist ci-dessous), correction des failles trouvées, test d'entrées hostiles. |
 | **M4** | Finition UI de ces trois fonctionnalités, accessibilité (contrastes, navigation clavier), raccourcis clavier. |
 
 ✅ **Critères de validation**
-- [x] Fidélité, alertes opérationnelles du tableau de bord et rapports HTML administrateur sont utilisables et testés.
+- [x] Fidélité, alertes opérationnelles du tableau de bord et rapports PDF/CSV administrateur sont utilisables et testés.
 - [ ] Audit de sécurité exhaustif terminé et checklist cochée (voir §5.4). Les deux constats de la revue ciblée ont été corrigés; la validation exhaustive des entrées et la protection contre la réécriture complète de la base restent à traiter.
 - [x] Build Release vérifié avec `-warnaserror` : aucune alerte ni erreur.
 
@@ -287,7 +287,7 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 |---|---|
 | **Coordonnées GPS et Google Maps** | L'administrateur peut saisir les coordonnées des points de départ et d'arrivée d'un trajet. Un lien ouvre l'itinéraire routier Google Maps dans le navigateur ; aucune clé API Google n'est requise. Cela ne constitue pas un suivi GPS en temps réel des bus, qui nécessite un appareil ou une application et un service de transmission dédié. |
 | **Catégories et bagages** | Les offres portent une catégorie (simple, VIP, enfant), un tarif et une franchise bagage. Les exemples incluent simple sans bagage, simple avec bagage, VIP et enfant. La vente enregistre un instantané de la formule. L'âge et les justificatifs enfant doivent être contrôlés par l'agent ; les tarifs et franchises doivent être confirmés par l'agence. |
-| **Factures par courriel** | Générer un PDF de facture pour une réservation payée ou embarquée et l'envoyer à l'adresse fournie par l'opérateur. SMTP exige STARTTLS (ou TLS implicite sur le port 465) ; les paramètres viennent des variables d'environnement `ISSHIN_SMTP_*`. L'envoi ne modifie pas le paiement et son résultat est affiché à l'opérateur. |
+| **Factures et rapports par courriel** | Les factures PDF peuvent être envoyées par l'opérateur. Le rapport IA quotidien est exportable en PDF et envoyé automatiquement aux adresses des administrateurs actifs. SMTP exige STARTTLS (ou TLS implicite sur le port 465) ; les paramètres viennent de `ISSHIN_SMTP_*` côté serveur pour le rapport. |
 
 ✅ **État du jalon**
 - [x] Coordonnées GPS facultatives et liens d'itinéraire Google Maps implémentés.

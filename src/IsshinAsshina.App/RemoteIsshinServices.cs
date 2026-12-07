@@ -59,10 +59,11 @@ internal sealed class RemoteIsshinServices :
     public async Task<bool> CreateInitialAdministratorAsync(
         string username,
         string password,
+        string email,
         CancellationToken cancellationToken = default) =>
         await PostAsync<SetupRequest, bool>(
             "api/setup",
-            new SetupRequest(username, password),
+            new SetupRequest(username, password, email),
             cancellationToken);
 
     public async Task<AuthenticationResult> AuthenticateAsync(
@@ -89,11 +90,12 @@ internal sealed class RemoteIsshinServices :
     public async Task<bool> CreateAsync(
         string username,
         string password,
+        string email,
         UserRole role,
         CancellationToken cancellationToken = default) =>
         await PostAsync<CreateAccountRequest, bool>(
             "api/accounts",
-            new CreateAccountRequest(username, password, role),
+            new CreateAccountRequest(username, password, email, role),
             cancellationToken);
 
     public async Task<IReadOnlyList<BusListItem>> GetBusesAsync(CancellationToken cancellationToken = default) =>
@@ -483,10 +485,10 @@ internal sealed class RemoteIsshinServices :
         }
     }
 
-    private sealed record SetupRequest(string Username, string Password);
+    private sealed record SetupRequest(string Username, string Password, string Email);
     private sealed record LoginRequest(string Username, string Password);
     private sealed record LoginResponse(AuthenticationResult Authentication, string AccessToken);
-    private sealed record CreateAccountRequest(string Username, string Password, UserRole Role);
+    private sealed record CreateAccountRequest(string Username, string Password, string Email, UserRole Role);
     private sealed record AddBusRequest(string Registration, int SeatCapacity);
     private sealed record BusStatusRequest(BusStatus Status);
     private sealed record MaintenanceRequest(DateTimeOffset? MaintenanceDueAtUtc);

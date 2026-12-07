@@ -218,6 +218,11 @@ public sealed class IsshinDbContext(
         modelBuilder.Entity<DailyAiReport>(entity =>
         {
             entity.HasKey(report => report.ReportDate);
+            entity.Property(report => report.ReportDate)
+                .HasConversion(
+                    reportDate => reportDate.ToDateTime(TimeOnly.MinValue),
+                    dateTime => DateOnly.FromDateTime(dateTime))
+                .HasColumnType(isMySql ? "date" : "TEXT");
             entity.Property(report => report.Content).HasMaxLength(4000).IsRequired();
         });
 
@@ -231,6 +236,7 @@ public sealed class IsshinDbContext(
             }
 
             entity.Property(user => user.PasswordHash).HasMaxLength(256).IsRequired();
+            entity.Property(user => user.Email).HasMaxLength(254);
             entity.Property(user => user.Role).HasConversion<int>();
             entity.HasIndex(user => user.Username).IsUnique();
             entity.ToTable(table => table.HasCheckConstraint(

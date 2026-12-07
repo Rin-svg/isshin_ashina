@@ -50,10 +50,10 @@ Les classes peuvent avoir un tarif de base et une promotion à pourcentage born�
 ## Billets, rapports et notifications
 
 - Le billet PDF est une page horizontale de 200 × 82 mm, avec QR signé HMAC-SHA256. Un QR valide peut embarquer une réservation payée une seule fois.
-- L'administrateur peut créer un rapport HTML journalier ou hebdomadaire à partir des agrégats du tableau de bord. Les rapports sont enregistrés sous `%LOCALAPPDATA%\\IsshinAsshina\\Reports`.
+- L'administrateur peut créer un rapport PDF journalier ou hebdomadaire à partir des agrégats du tableau de bord, et exporter le détail en CSV. Les rapports sont enregistrés sous `%LOCALAPPDATA%\\IsshinAsshina\\Reports`.
 - L'administrateur peut également exporter un CSV journalier ou hebdomadaire des revenus par jour et des ventes par classe. Ces exports sont agrégés et n'incluent aucun nom de passager.
 - Les rapports incluent les ventes par trajet, les annulations et les remboursements. Les manifestes de départ CSV nominatifs ne sont accessibles qu'aux rôles autorisés et sont générés sur demande dans le dossier Documents du poste.
-- Le rapport exclut les données nominatives et échappe les textes affichés en HTML.
+- Le rapport exclut les données nominatives et présente les indicateurs, ventes par classe et trajet ainsi que les alertes opérationnelles. Le rapport quotidien IA est aussi exportable en PDF A4 aux couleurs d'Isshin Asshina, avec une chronologie des rubriques; le PDF exporté et celui envoyé automatiquement aux administrateurs actifs ayant une adresse e-mail sont identiques.
 - Les administrateurs peuvent consulter les 100 actions récentes du journal d'audit ; les accès sont limités par rôle et la chaîne reste vérifiable.
 - Les administrateurs, caissiers et contrôleurs peuvent consulter les notifications opérationnelles des départs prévus dans les prochaines 24 heures ; elles affichent uniquement le trajet, le bus et les nombres de réservations payées ou à régulariser.
 - La recherche d'historique passager est réservée aux administrateurs et caissiers, exige au moins deux caractères et renvoie au plus 100 voyages récents. Les noms chiffrés en base ne sont déchiffrés que côté serveur pour la comparaison.

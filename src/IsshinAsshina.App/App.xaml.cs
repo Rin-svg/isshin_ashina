@@ -7,6 +7,7 @@ using IsshinAsshina.Core.Services;
 using IsshinAsshina.Infrastructure.Security;
 using IsshinAsshina.Infrastructure;
 using IsshinAsshina.Infrastructure.Invoices;
+using IsshinAsshina.Infrastructure.Reports;
 using IsshinAsshina.Infrastructure.Tickets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -75,6 +76,11 @@ public partial class App : Application
                         provider.GetRequiredService<IDashboardService>(),
                         provider.GetRequiredService<IAuthorizationService>(),
                         provider.GetRequiredService<TimeProvider>(),
+                        Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "IsshinAsshina",
+                            "Reports")));
+                    services.AddScoped<IDailyAiReportPdfService>(_ => new DailyAiReportPdfService(
                         Path.Combine(
                             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                             "IsshinAsshina",

@@ -4,6 +4,12 @@ namespace IsshinAsshina.App.Tests;
 
 public sealed class ApiEndpointConfigurationTests
 {
+    [Fact]
+    public void Resolve_UsesLocalHttpsWhenNoAddressIsConfigured()
+    {
+        Assert.Equal("https://localhost:5080/", ApiEndpointConfiguration.Resolve(null).AbsoluteUri);
+    }
+
     [Theory]
     [InlineData("http://localhost:5080/", "http://localhost:5080/")]
     [InlineData("http://127.0.0.1:5080", "http://127.0.0.1:5080/")]

@@ -17,7 +17,8 @@ public sealed class AuditTrailServiceTests
             new DbContextOptionsBuilder<IsshinDbContext>().UseSqlite(connection).Options,
             TestPassengerDataProtector.Instance);
         await context.Database.MigrateAsync();
-        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var occurredAt = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero).AddTicks(1_234_567);
+        var clock = new FixedTimeProvider(occurredAt);
         var session = new UserSessionService(clock);
         var actorId = Guid.NewGuid();
         session.Start(new AuthenticationResult(true, actorId, "admin", UserRole.Administrator));
@@ -31,6 +32,7 @@ public sealed class AuditTrailServiceTests
         var entries = await context.AuditLogEntries.AsNoTracking().OrderBy(entry => entry.Id).ToArrayAsync();
         Assert.Equal(2, entries.Length);
         Assert.Equal(actorId, entries[0].ActorUserId);
+        Assert.Equal(occurredAt.UtcDateTime.Ticks, entries[0].OccurredAtUtcTicks);
         Assert.Equal(entries[0].EntryHash, entries[1].PreviousHash);
         var recentEntries = await auditTrail.GetRecentEntriesAsync(1);
         Assert.Equal("reservation.paid", Assert.Single(recentEntries).Action);
@@ -100,6 +102,9 @@ public sealed class AuditTrailServiceTests
             AuditLogEntry.GenesisHash);
         await context.Database.ExecuteSqlInterpolatedAsync(
             $"INSERT INTO \"AuditLogEntries\" (\"OccurredAtUtc\", \"ActorUserId\", \"Action\", \"EntityType\", \"EntityId\", \"PreviousHash\", \"EntryHash\") VALUES ({occurredAt}, {null}, {legacyEntry.Action}, {legacyEntry.EntityType}, {legacyEntry.EntityId}, {legacyEntry.PreviousHash}, {legacyEntry.EntryHash})");
+        await context.Database.MigrateAsync();
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE \"AuditLogEntries\" SET \"OccurredAtUtcTicks\" = {occurredAt.UtcDateTime.Ticks} WHERE \"Id\" = 1");
 
         using var integrityKey = new TestAuditIntegrityKey();
         await new DatabaseInitializer(context, integrityKey).InitializeAsync();

@@ -17,12 +17,19 @@ public sealed class FirstRunSetupServiceTests
         var service = new FirstRunSetupService(context, hasher);
 
         Assert.True(await service.IsSetupRequiredAsync());
-        Assert.True(await service.CreateInitialAdministratorAsync(" admin ", "a long initial password"));
+        Assert.True(await service.CreateInitialAdministratorAsync(
+            " admin ",
+            "a long initial password",
+            "admin@example.com"));
         Assert.False(await service.IsSetupRequiredAsync());
-        Assert.False(await service.CreateInitialAdministratorAsync("second-admin", "another long password"));
+        Assert.False(await service.CreateInitialAdministratorAsync(
+            "second-admin",
+            "another long password",
+            "other@example.com"));
 
         var administrator = await context.Users.SingleAsync();
         Assert.Equal("admin", administrator.Username);
+        Assert.Equal("admin@example.com", administrator.Email);
         Assert.Equal(UserRole.Administrator, administrator.Role);
         Assert.NotEqual("a long initial password", administrator.PasswordHash);
         Assert.True(hasher.Verify("a long initial password", administrator.PasswordHash));
@@ -38,7 +45,7 @@ public sealed class FirstRunSetupServiceTests
         var service = new FirstRunSetupService(context, new Pbkdf2PasswordHasher());
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => service.CreateInitialAdministratorAsync("admin", password));
+            () => service.CreateInitialAdministratorAsync("admin", password, "admin@example.com"));
     }
 
     [Fact]
@@ -49,7 +56,21 @@ public sealed class FirstRunSetupServiceTests
         var service = new FirstRunSetupService(context, new Pbkdf2PasswordHasher());
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => service.CreateInitialAdministratorAsync("  ", "a long initial password"));
+            () => service.CreateInitialAdministratorAsync("  ", "a long initial password", "admin@example.com"));
+    }
+
+    [Fact]
+    public async Task CreateInitialAdministratorAsync_RejectsInvalidEmail()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var context = CreateContext(connection);
+        var service = new FirstRunSetupService(context, new Pbkdf2PasswordHasher());
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.CreateInitialAdministratorAsync(
+                "admin",
+                "a long initial password",
+                "not-an-email"));
     }
 
     private static async Task<SqliteConnection> CreateDatabaseAsync()
