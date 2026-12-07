@@ -2,6 +2,7 @@ using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using ReservationEntity = IsshinAsshina.Core.Domain.Reservation;
 
 namespace IsshinAsshina.Infrastructure;
 
@@ -38,9 +39,7 @@ public sealed class DashboardService(
         var departurePeriodEnd = now.AddDays(periodDays);
 
         var upcomingDeparturesQuery =
-            from departure in context.Departures
-                .FromSqlInterpolated(
-                    $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {now} AND \"DepartureAt\" <= {departurePeriodEnd}")
+            from departure in GetDeparturesBetween(now, departurePeriodEnd, inclusiveEnd: true)
                 .AsNoTracking()
             join bus in context.Buses.AsNoTracking() on departure.BusId equals bus.Id
             where !routeId.HasValue || departure.RouteId == routeId.Value
@@ -50,9 +49,7 @@ public sealed class DashboardService(
                 bus.SeatCapacity,
             };
         var upcomingDepartures = await upcomingDeparturesQuery.ToListAsync(cancellationToken);
-        var departuresToday = await context.Departures
-            .FromSqlInterpolated(
-                $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {todayStart} AND \"DepartureAt\" < {tomorrowStart}")
+        var departuresToday = await GetDeparturesBetween(todayStart, tomorrowStart, inclusiveEnd: false)
             .AsNoTracking()
             .CountAsync(departure => !routeId.HasValue || departure.RouteId == routeId.Value, cancellationToken);
 
@@ -66,12 +63,12 @@ public sealed class DashboardService(
                 .CountAsync(cancellationToken);
 
         var salesQuery =
-            from reservation in context.Reservations
-                .FromSqlInterpolated(
-                    $"SELECT * FROM \"Reservations\" WHERE \"PaidAtUtc\" >= {salesPeriodStart} AND \"PaidAtUtc\" <= {now}")
+            from reservation in GetSalesBetween(salesPeriodStart, now)
                 .AsNoTracking()
             join departure in context.Departures.AsNoTracking()
                 on reservation.DepartureId equals departure.Id
+            join route in context.Routes.AsNoTracking()
+                on departure.RouteId equals route.Id
             where (reservation.Status == ReservationStatus.Paid
                     || reservation.Status == ReservationStatus.Boarded)
                 && (!routeId.HasValue || departure.RouteId == routeId.Value)
@@ -79,7 +76,8 @@ public sealed class DashboardService(
             {
                 reservation.PaidAtUtc,
                 reservation.TravelClassName,
-                reservation.FareAmount
+                reservation.FareAmount,
+                RouteDisplayName = route.Origin + " → " + route.Destination
             };
         var sales = await salesQuery.ToListAsync(cancellationToken);
         var seats = upcomingDepartures.Sum(departure => departure.SeatCapacity);
@@ -113,10 +111,36 @@ public sealed class DashboardService(
             .ThenBy(item => item.Name)
             .Take(5)
             .ToArray();
+        var salesByRoute = sales
+            .GroupBy(item => item.RouteDisplayName)
+            .Select(group => new DashboardRouteSales(
+                group.Key,
+                group.Count(),
+                group.Sum(item => item.FareAmount)))
+            .OrderByDescending(item => item.Revenue)
+            .ThenBy(item => item.RouteName)
+            .ToArray();
+        var cancelledReservationCount = await (
+            from reservation in GetReservationsCancelledBetween(salesPeriodStart, now).AsNoTracking()
+            join departure in context.Departures.AsNoTracking()
+                on reservation.DepartureId equals departure.Id
+            where !routeId.HasValue || departure.RouteId == routeId.Value
+            select reservation.Id)
+            .CountAsync(cancellationToken);
+        var refundedAmounts = canViewRevenue
+            ? await (
+                from refund in GetRefundsBetween(salesPeriodStart, now).AsNoTracking()
+                join reservation in context.Reservations.AsNoTracking()
+                    on refund.ReservationId equals reservation.Id
+                join departure in context.Departures.AsNoTracking()
+                    on reservation.DepartureId equals departure.Id
+                where !routeId.HasValue || departure.RouteId == routeId.Value
+                select refund.Amount)
+                .ToListAsync(cancellationToken)
+            : [];
+        var refundedAmount = refundedAmounts.Sum();
         var tomorrowDepartures =
-            from departure in context.Departures
-                .FromSqlInterpolated(
-                    $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {tomorrowStart} AND \"DepartureAt\" < {dayAfterTomorrowStart}")
+            from departure in GetDeparturesBetween(tomorrowStart, dayAfterTomorrowStart, inclusiveEnd: false)
                 .AsNoTracking()
             join bus in context.Buses.AsNoTracking() on departure.BusId equals bus.Id
             join route in context.Routes.AsNoTracking() on departure.RouteId equals route.Id
@@ -159,9 +183,7 @@ public sealed class DashboardService(
             .Cast<DashboardAnomaly>()
             .ToList();
         var maintenanceWindowEnd = now.AddDays(30);
-        var busesDueForMaintenance = await context.Buses
-            .FromSqlInterpolated(
-                $"SELECT * FROM \"Buses\" WHERE \"MaintenanceDueAtUtc\" >= {now} AND \"MaintenanceDueAtUtc\" <= {maintenanceWindowEnd}")
+        var busesDueForMaintenance = await GetBusesDueForMaintenance(now, maintenanceWindowEnd)
             .AsNoTracking()
             .Select(bus => new { bus.Registration, bus.MaintenanceDueAtUtc })
             .ToListAsync(cancellationToken);
@@ -187,7 +209,7 @@ public sealed class DashboardService(
             .ToListAsync(cancellationToken);
 
         return new DashboardSnapshot(
-            canViewRevenue ? sales.Sum(reservation => reservation.FareAmount) : null,
+            canViewRevenue ? sales.Sum(reservation => reservation.FareAmount) - refundedAmount : null,
             departuresToday,
             upcomingDepartures.Count,
             activeReservationCount,
@@ -195,7 +217,69 @@ public sealed class DashboardService(
             canViewRevenue ? revenueHistory : [],
             topClasses,
             operationalAlerts,
-            [new DashboardRouteFilter(null, "Tous les trajets"), .. routes]);
+            [new DashboardRouteFilter(null, "Tous les trajets"), .. routes])
+        {
+            CancelledReservationCount = cancelledReservationCount,
+            RefundedAmount = refundedAmount,
+            SalesByRoute = canViewRevenue ? salesByRoute : []
+        };
+    }
+
+    private IQueryable<Departure> GetDeparturesBetween(
+        DateTimeOffset start,
+        DateTimeOffset end,
+        bool inclusiveEnd)
+    {
+        if (context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return inclusiveEnd
+                ? context.Departures.FromSqlInterpolated(
+                    $"SELECT * FROM `Departures` WHERE `DepartureAt` >= {start} AND `DepartureAt` <= {end}")
+                : context.Departures.FromSqlInterpolated(
+                    $"SELECT * FROM `Departures` WHERE `DepartureAt` >= {start} AND `DepartureAt` < {end}");
+        }
+
+        return inclusiveEnd
+            ? context.Departures.FromSqlInterpolated(
+                $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {start} AND \"DepartureAt\" <= {end}")
+            : context.Departures.FromSqlInterpolated(
+                $"SELECT * FROM \"Departures\" WHERE \"DepartureAt\" >= {start} AND \"DepartureAt\" < {end}");
+    }
+
+    private IQueryable<ReservationEntity> GetSalesBetween(DateTimeOffset start, DateTimeOffset end)
+    {
+        return context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true
+            ? context.Reservations.FromSqlInterpolated(
+                $"SELECT * FROM `Reservations` WHERE `PaidAtUtc` >= {start} AND `PaidAtUtc` <= {end}")
+            : context.Reservations.FromSqlInterpolated(
+                $"SELECT * FROM \"Reservations\" WHERE \"PaidAtUtc\" >= {start} AND \"PaidAtUtc\" <= {end}");
+    }
+
+    private IQueryable<ReservationEntity> GetReservationsCancelledBetween(
+        DateTimeOffset start,
+        DateTimeOffset end) =>
+        context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true
+            ? context.Reservations.FromSqlInterpolated(
+                $"SELECT * FROM `Reservations` WHERE `CancelledAtUtc` >= {start} AND `CancelledAtUtc` <= {end}")
+            : context.Reservations.FromSqlInterpolated(
+                $"SELECT * FROM \"Reservations\" WHERE \"CancelledAtUtc\" >= {start} AND \"CancelledAtUtc\" <= {end}");
+
+    private IQueryable<ReservationRefundTransaction> GetRefundsBetween(
+        DateTimeOffset start,
+        DateTimeOffset end) =>
+        context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true
+            ? context.ReservationRefundTransactions.FromSqlInterpolated(
+                $"SELECT * FROM `ReservationRefundTransactions` WHERE `ProcessedAtUtc` >= {start} AND `ProcessedAtUtc` <= {end}")
+            : context.ReservationRefundTransactions.FromSqlInterpolated(
+                $"SELECT * FROM \"ReservationRefundTransactions\" WHERE \"ProcessedAtUtc\" >= {start} AND \"ProcessedAtUtc\" <= {end}");
+
+    private IQueryable<Bus> GetBusesDueForMaintenance(DateTimeOffset start, DateTimeOffset end)
+    {
+        return context.Database.ProviderName?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true
+            ? context.Buses.FromSqlInterpolated(
+                $"SELECT * FROM `Buses` WHERE `MaintenanceDueAtUtc` >= {start} AND `MaintenanceDueAtUtc` <= {end}")
+            : context.Buses.FromSqlInterpolated(
+                $"SELECT * FROM \"Buses\" WHERE \"MaintenanceDueAtUtc\" >= {start} AND \"MaintenanceDueAtUtc\" <= {end}");
     }
 
     private static IReadOnlyList<DashboardAnomaly> DetectRevenueAnomaly(

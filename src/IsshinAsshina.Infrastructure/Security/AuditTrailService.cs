@@ -9,7 +9,7 @@ public sealed class AuditTrailService(
     IsshinDbContext context,
     IUserSessionService sessionService,
     TimeProvider timeProvider,
-    IAuditIntegrityKey integrityKey) : IAuditTrail
+    IAuditIntegrityKey integrityKey) : IAuditTrail, IAuditHistoryService
 {
     public async Task AppendAsync(
         string action,
@@ -63,5 +63,36 @@ public sealed class AuditTrailService(
         }
 
         return true;
+    }
+
+    public async Task<IReadOnlyList<AuditHistoryItem>> GetRecentEntriesAsync(
+        int limit = 100,
+        CancellationToken cancellationToken = default)
+    {
+        if (sessionService.Current?.Role != UserRole.Administrator)
+        {
+            throw new UnauthorizedAccessException("La consultation du journal exige un rôle administrateur.");
+        }
+        if (limit is < 1 or > 200)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limit), "La limite doit être comprise entre 1 et 200.");
+        }
+
+        var entries = await (
+            from entry in context.AuditLogEntries.AsNoTracking()
+            join user in context.Users.AsNoTracking()
+                on entry.ActorUserId equals (Guid?)user.Id into users
+            from user in users.DefaultIfEmpty()
+            orderby entry.Id descending
+            select new AuditHistoryItem(
+                entry.Id,
+                entry.OccurredAtUtc,
+                user == null ? null : user.Username,
+                entry.Action,
+                entry.EntityType,
+                entry.EntityId))
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+        return entries;
     }
 }

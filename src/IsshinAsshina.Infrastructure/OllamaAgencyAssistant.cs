@@ -12,13 +12,14 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
 {
     private static readonly Uri LocalEndpoint = new("http://127.0.0.1:11434/");
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan DailyReportTimeout = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan AvailabilityTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan MinimumRequestInterval = TimeSpan.FromSeconds(3);
     private const int MaximumQuestionLength = 1000;
     private const int MaximumPromptBytes = 8 * 1024;
     private const int MaximumResponseBytes = 16 * 1024;
     private const int MaximumAnswerLength = 3000;
-    private const string Model = "llama3.2:1b";
+    public const string RequiredModel = "llama3.2:1b";
 
     private readonly HttpClient _httpClient;
     private readonly ILogger<OllamaAgencyAssistant> _logger;
@@ -63,7 +64,7 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
                 && models.EnumerateArray().Any(model =>
                     model.TryGetProperty("name", out var name)
                     && name.ValueKind == JsonValueKind.String
-                    && string.Equals(name.GetString(), Model, StringComparison.OrdinalIgnoreCase));
+                    && string.Equals(name.GetString(), RequiredModel, StringComparison.OrdinalIgnoreCase));
         }
         catch (HttpRequestException exception)
         {
@@ -90,6 +91,29 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
         string question,
         DashboardSnapshot snapshot,
         CancellationToken cancellationToken = default)
+    {
+        return await AskAsync(question, snapshot, RequestTimeout, cancellationToken);
+    }
+
+    public async Task<AssistantResult> GenerateDailyReportAsync(
+        DateOnly reportDate,
+        DashboardSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        var question = $"""
+            Rédige le rapport quotidien de l'agence pour le {reportDate:dd/MM/yyyy}.
+            Fais une synthèse courte en français, avec les résultats, les points d'attention
+            et une recommandation uniquement si les indicateurs la justifient.
+            N'invente aucun chiffre et ne mentionne aucune donnée personnelle.
+            """;
+        return await AskAsync(question, snapshot, DailyReportTimeout, cancellationToken);
+    }
+
+    private async Task<AssistantResult> AskAsync(
+        string question,
+        DashboardSnapshot snapshot,
+        TimeSpan requestTimeout,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (string.IsNullOrWhiteSpace(question))
@@ -125,16 +149,16 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
             return new AssistantResult(null, "Les données d'analyse dépassent la taille autorisée.");
         }
 
-        _logger.LogInformation("Interrogation de l'assistant local {Model}.", Model);
+        _logger.LogInformation("Interrogation de l'assistant local {Model}.", RequiredModel);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(RequestTimeout);
+        timeout.CancelAfter(requestTimeout);
         try
         {
             using var response = await _httpClient.PostAsJsonAsync(
                 new Uri(LocalEndpoint, "api/generate"),
                 new
                 {
-                    model = Model,
+                    model = RequiredModel,
                     system = "Vous êtes un assistant d'analyse d'un tableau de bord. Répondez en français en vous fondant uniquement sur les indicateurs écrits dans le contexte. N'inventez aucun chiffre. Si le chiffre demandé apparaît dans le contexte, restituez-le sans recalcul. Si une information est absente, dites-le. Répondez brièvement. Vous ne pouvez effectuer aucune action.",
                     prompt,
                     stream = false,
@@ -149,7 +173,7 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Ollama a répondu avec le statut HTTP {StatusCode}.", response.StatusCode);
-                return new AssistantResult(false, "Ollama est indisponible. Le tableau de bord reste fonctionnel.");
+                return new AssistantResult(false, "Ollama est indisponible. Rétablissez le service local pour utiliser l'assistant.");
             }
 
             var body = await ReadBoundedResponseAsync(response, timeout.Token);
@@ -174,12 +198,12 @@ public sealed class OllamaAgencyAssistant : IAgencyAssistant, IDisposable
         catch (HttpRequestException exception)
         {
             _logger.LogInformation(exception, "Ollama local n'est pas disponible.");
-            return new AssistantResult(false, "Ollama est indisponible sur localhost:11434. Le tableau de bord reste fonctionnel.");
+            return new AssistantResult(false, "Ollama est indisponible sur ce poste. Démarrez Ollama puis réessayez.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning("La demande à Ollama a dépassé le délai autorisé.");
-            return new AssistantResult(false, "Ollama ne répond pas assez vite. Le tableau de bord reste fonctionnel.");
+            return new AssistantResult(false, "Ollama ne répond pas assez vite. Vérifiez le service local puis réessayez.");
         }
         catch (JsonException exception)
         {

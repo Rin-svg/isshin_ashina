@@ -6,4 +6,9 @@ public interface IAgencyReportService
         int periodDays,
         Guid? routeId = null,
         CancellationToken cancellationToken = default);
+
+    Task<string> GenerateSalesCsvAsync(
+        int periodDays,
+        Guid? routeId = null,
+        CancellationToken cancellationToken = default);
 }

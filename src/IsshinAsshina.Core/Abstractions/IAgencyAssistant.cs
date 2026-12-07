@@ -10,4 +10,9 @@ public interface IAgencyAssistant
         string question,
         DashboardSnapshot snapshot,
         CancellationToken cancellationToken = default);
+
+    Task<AssistantResult> GenerateDailyReportAsync(
+        DateOnly reportDate,
+        DashboardSnapshot snapshot,
+        CancellationToken cancellationToken = default);
 }

@@ -34,6 +34,26 @@ public sealed class OllamaAgencyAssistantTests
     }
 
     [Fact]
+    public async Task GenerateDailyReportAsync_SendsReportDateAndAggregatesToLocalOllama()
+    {
+        var handler = new RecordingHandler();
+        using var assistant = new OllamaAgencyAssistant(
+            NullLogger<OllamaAgencyAssistant>.Instance,
+            TimeProvider.System,
+            handler);
+        var reportDate = new DateOnly(2026, 12, 6);
+
+        var result = await assistant.GenerateDailyReportAsync(reportDate, CreateSnapshot());
+
+        Assert.True(result.IsAvailable);
+        Assert.Equal(new Uri("http://127.0.0.1:11434/api/generate"), handler.RequestUri);
+        using var request = JsonDocument.Parse(handler.RequestBody);
+        var prompt = request.RootElement.GetProperty("prompt").GetString();
+        Assert.Contains("06/12/2026", prompt);
+        Assert.Contains("Chiffre d'affaires encaissé sur la période", prompt);
+    }
+
+    [Fact]
     public async Task AskAsync_RejectsOversizedQuestionsAndRateLimitsRequests()
     {
         var handler = new RecordingHandler();
