@@ -110,14 +110,29 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapGet("/api/setup/required", async (IFirstRunSetupService service, CancellationToken ct) =>
     Results.Ok(await service.IsSetupRequiredAsync(ct)));
 app.MapPost("/api/setup", async (
+    HttpContext context,
     SetupRequest request,
     IFirstRunSetupService service,
+    ILoggerFactory loggerFactory,
     CancellationToken ct) =>
-    Results.Ok(await service.CreateInitialAdministratorAsync(
+{
+    if (!InitialSetupAccessPolicy.IsAllowed(context.Connection.RemoteIpAddress))
+    {
+        var logger = loggerFactory.CreateLogger("IsshinAsshina.Server.InitialSetup");
+        logger.LogWarning("Initial administrator setup denied for a non-local request.");
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(
+            new { error = "La création initiale doit être effectuée depuis le serveur." },
+            ct);
+        return;
+    }
+
+    await context.Response.WriteAsJsonAsync(await service.CreateInitialAdministratorAsync(
         request.Username,
         request.Password,
         request.Email,
-        ct)));
+        ct), ct);
+});
 
 app.MapPost("/api/auth/login", async (
     LoginRequest request,

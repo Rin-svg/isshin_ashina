@@ -132,7 +132,7 @@ $env:ISSHIN_API_URL = "https://<nom-ou-ip-du-serveur>:5080/"
 dotnet run --project .\src\IsshinAsshina.App
 ```
 
-Sur le poste serveur, `ISSHIN_API_URL` peut valoir `https://localhost:5080/`. Chaque client doit utiliser une URL dont le certificat TLS est approuvé par Windows. Au premier lancement, l'application propose de créer le premier administrateur ; choisissez un mot de passe d'au moins 12 caractères. Il n'existe aucun identifiant par défaut.
+Sur le poste serveur, `ISSHIN_API_URL` peut valoir `https://localhost:5080/`. Chaque client doit utiliser une URL dont le certificat TLS est approuvé par Windows. La création du premier administrateur est autorisée uniquement depuis le poste serveur, via `https://localhost:5080/` ; effectuez cette étape avant de connecter les clients du réseau. Choisissez un mot de passe d'au moins 12 caractères. Il n'existe aucun identifiant par défaut.
 
 ## Installation publiée
 

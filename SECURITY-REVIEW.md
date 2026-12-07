@@ -22,3 +22,32 @@ Des tests de régression vérifient le comportement concurrent de validation de 
 - La vérification complète de toutes les entrées, la configuration SMTP réelle, l'installation sur machine vierge et les essais avec le matériel QR cible demeurent des travaux de validation distincts.
 
 Ce rapport décrit un audit de code et ses corrections; il ne constitue ni une certification ni une garantie de sécurité absolue.
+
+## Revue complémentaire des entrées et de l'API — 7 décembre 2026
+
+**Périmètre :** revue des entrées utilisateur et requêtes externes, des contrats API, des validations dans les services métier, de la configuration et des parseurs de billets. Les changements apportés à l'interface ne sont pas considérés comme une frontière de sécurité : les vérifications importantes doivent être faites côté serveur.
+
+### Constatation
+
+| ID | Sévérité | Fichier | Lignes initiales | Constat | Statut |
+|---|---|---|---|---|---|
+| SEC-03 | Élevée | `src/IsshinAsshina.Server/Program.cs` | 112-120 | `POST /api/setup` permettait à un client du réseau de créer le premier administrateur d'une base encore vide. Sur une écoute LAN, le premier utilisateur à atteindre le serveur pouvait s'approprier le compte administrateur. | Corrigé : la route n'appelle le service que pour une connexion loopback ; les autres requêtes reçoivent HTTP 403. |
+
+`InitialSetupAccessPolicy` accepte `127.0.0.1` et `::1`, traite explicitement les adresses IPv4 mappées en IPv6 et refuse une adresse distante ou absente. La création initiale doit être effectuée depuis le poste serveur avant de connecter les clients.
+
+### Contrôles examinés
+
+- Les opérations métier sensibles appliquent les rôles côté services, indépendamment des contrôles de l'interface.
+- La configuration initiale, les comptes et les champs métier valident notamment les longueurs, le format de courriel, les plages et les rôles autorisés.
+- Les parseurs de QR/billets bornent les données et le service central vérifie la signature ainsi que l'état métier du billet.
+- Les requêtes EF Core sont construites avec LINQ ; aucune concaténation de SQL à partir des données de requête n'a été relevée.
+- Les appels Ollama sont limités à la boucle locale et contraints par des limites de taille, de débit et de délai.
+
+### Vérifications après correction
+
+- Build Release de la solution avec `-warnaserror` : réussi, sans avertissement.
+- Tests : 166 réussis (19 Core, 18 App, 129 Infrastructure).
+- `dotnet list .\\IsshinAsshina.sln package --vulnerable --include-transitive` : aucun paquet vulnérable signalé par les sources NuGet consultées.
+- Vérification fonctionnelle : la création locale est toujours disponible et un POST via l'adresse LAN reçoit HTTP 403.
+
+Cette revue de code ne remplace pas les essais de concurrence multi-poste, la recette du certificat et du pare-feu dans l'environnement de déploiement, ni les tests SMTP et de restauration. Le rapport ne constitue pas une certification ni une garantie de sécurité absolue.
