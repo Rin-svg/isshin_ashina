@@ -1,8 +1,10 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 
 namespace IsshinAsshina.Infrastructure;
 
@@ -12,6 +14,16 @@ public sealed class AgencyReportService(
     TimeProvider timeProvider,
     string reportsDirectory) : IAgencyReportService
 {
+    private static readonly object LicenseLock = new();
+
+    static AgencyReportService()
+    {
+        lock (LicenseLock)
+        {
+            QuestPDF.Settings.License = LicenseType.Community;
+        }
+    }
+
     public async Task<string> GenerateAsync(
         int periodDays,
         Guid? routeId = null,
@@ -31,14 +43,14 @@ public sealed class AgencyReportService(
         var endDate = localGeneratedAt.Date;
         var reportPath = Path.Combine(
             reportsDirectory,
-            $"rapport-{reportType}-{generatedAt:yyyyMMdd-HHmmssfff}.html");
+            $"rapport-{reportType}-{generatedAt:yyyyMMdd-HHmmssfff}.pdf");
 
         Directory.CreateDirectory(reportsDirectory);
-        await File.WriteAllTextAsync(
-            reportPath,
-            BuildHtml(reportType, startDate, endDate, localGeneratedAt, snapshot),
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+        cancellationToken.ThrowIfCancellationRequested();
+        var pdf = await Task.Run(
+            () => BuildPdf(reportType, startDate, endDate, localGeneratedAt, snapshot),
             cancellationToken);
+        await File.WriteAllBytesAsync(reportPath, pdf, cancellationToken);
         return reportPath;
     }
 
@@ -107,7 +119,7 @@ public sealed class AgencyReportService(
         return reportPath;
     }
 
-    private static string BuildHtml(
+    private static byte[] BuildPdf(
         string reportType,
         DateTime startDate,
         DateTime endDate,
@@ -115,80 +127,193 @@ public sealed class AgencyReportService(
         DashboardSnapshot snapshot)
     {
         var culture = CultureInfo.GetCultureInfo("fr-FR");
-        var html = new StringBuilder("""
-            <!doctype html>
-            <html lang="fr">
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>Rapport Isshin Asshina</title>
-              <style>
-                body { font: 16px Segoe UI, sans-serif; color: #172033; margin: 32px auto; max-width: 900px; padding: 0 20px; }
-                h1 { color: #173b73; } .metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: 12px; }
-                .metric, li { background: #f1f5fb; border-radius: 8px; padding: 14px; }
-                .label { color: #64748b; font-size: 13px; } .value { font-size: 22px; font-weight: 700; margin-top: 6px; }
-              </style>
-            </head>
-            <body>
-            """);
-        html.Append("<h1>ISSHIN ASSHINA — Rapport ")
-            .Append(WebUtility.HtmlEncode(reportType))
-            .Append("</h1><p>Période : ")
-            .Append(startDate.ToString("dd/MM/yyyy", culture))
-            .Append(" – ")
-            .Append(endDate.ToString("dd/MM/yyyy", culture))
-            .Append("<br>Généré le ")
-            .Append(generatedAt.ToString("dd/MM/yyyy à HH:mm", culture))
-            .Append("</p><section class=\"metrics\">");
-        AppendMetric(html, "Revenus encaissés", snapshot.Revenue is { } revenue
-            ? $"{revenue.ToString("N0", culture)} FCFA"
-            : "Non disponible");
-        AppendMetric(html, "Départs aujourd'hui", snapshot.DeparturesToday.ToString(culture));
-        AppendMetric(html, "Départs à venir", snapshot.DepartureCount.ToString(culture));
-        AppendMetric(html, "Réservations actives", snapshot.ActiveReservationCount.ToString(culture));
-        AppendMetric(html, "Occupation", snapshot.OccupancyPercentage.ToString("N1", culture) + " %");
-        AppendMetric(html, "Réservations annulées", snapshot.CancelledReservationCount.ToString(culture));
-        AppendMetric(html, "Montant remboursé", $"{snapshot.RefundedAmount.ToString("N0", culture)} FCFA");
-        html.Append("</section><h2>Ventes par classe</h2><ul>");
-        foreach (var item in snapshot.TopTravelClasses)
+        return Document.Create(document =>
         {
-            html.Append("<li>")
-                .Append(WebUtility.HtmlEncode(item.Name))
-                .Append(" — ")
-                .Append(item.TicketsSold.ToString(culture))
-                .Append(" billets</li>");
-        }
+            document.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(32);
+                page.DefaultTextStyle(style => style.FontFamily("Lato").FontSize(9).FontColor("#172033"));
+                page.Header().Column(header =>
+                {
+                    header.Item().Background("#0B1730").Padding(20).Row(row =>
+                    {
+                        row.RelativeItem().Column(brand =>
+                        {
+                            brand.Item().Text("ISSHIN ASSHINA").FontSize(18).Bold().FontColor(Colors.White);
+                            brand.Item().PaddingTop(3).Text("TRANSPORT ROUTIER · RAPPORT DE GESTION")
+                                .FontSize(8).FontColor("#BFDBFE");
+                        });
+                        row.AutoItem().AlignRight().AlignMiddle().Background("#2563EB").PaddingHorizontal(12)
+                            .PaddingVertical(7).Text(reportType.ToUpper(culture))
+                            .FontSize(9).Bold().FontColor(Colors.White);
+                    });
+                    header.Item().PaddingTop(14).Row(row =>
+                    {
+                        row.RelativeItem().Column(period =>
+                        {
+                            period.Item().Text($"Rapport {reportType}").FontSize(20).Bold().FontColor("#0B1730");
+                            period.Item().PaddingTop(3).Text(
+                                $"Période : {startDate.ToString("dd/MM/yyyy", culture)} – {endDate.ToString("dd/MM/yyyy", culture)}")
+                                .FontSize(9).FontColor("#64748B");
+                        });
+                        row.AutoItem().AlignRight().AlignBottom().Text(
+                            $"Édité le {generatedAt.ToString("dd/MM/yyyy à HH:mm", culture)}")
+                            .FontSize(8).FontColor("#64748B");
+                    });
+                    header.Item().PaddingTop(12).LineHorizontal(1).LineColor("#E2E8F0");
+                });
 
-        html.Append("</ul><h2>Ventes par trajet</h2><ul>");
-        foreach (var item in snapshot.SalesByRoute)
-        {
-            html.Append("<li>")
-                .Append(WebUtility.HtmlEncode(item.RouteName))
-                .Append(" — ")
-                .Append(item.TicketsSold.ToString(culture))
-                .Append(" billets — ")
-                .Append(item.Revenue.ToString("N0", culture))
-                .Append(" FCFA</li>");
-        }
+                page.Content().PaddingTop(16).Column(content =>
+                {
+                    content.Spacing(14);
+                    content.Item().Row(row =>
+                    {
+                        row.Spacing(8);
+                        row.RelativeItem().Element(container => MetricCard(
+                            container,
+                            "REVENUS ENCAISSÉS",
+                            snapshot.Revenue is { } revenue ? $"{revenue.ToString("N0", culture)} FCFA" : "Non disponible",
+                            "#2563EB"));
+                        row.RelativeItem().Element(container => MetricCard(
+                            container,
+                            "TAUX D'OCCUPATION",
+                            $"{snapshot.OccupancyPercentage.ToString("N1", culture)} %",
+                            "#0F766E"));
+                        row.RelativeItem().Element(container => MetricCard(
+                            container,
+                            "RÉSERVATIONS ACTIVES",
+                            snapshot.ActiveReservationCount.ToString("N0", culture),
+                            "#7C3AED"));
+                    });
 
-        html.Append("</ul><h2>Alertes opérationnelles</h2><ul>");
-        foreach (var anomaly in snapshot.Anomalies)
-        {
-            html.Append("<li>").Append(WebUtility.HtmlEncode(anomaly.Message)).Append("</li>");
-        }
+                    content.Item().Row(row =>
+                    {
+                        row.Spacing(8);
+                        row.RelativeItem().Element(container => MetricCard(
+                            container,
+                            "DÉPARTS AUJOURD'HUI",
+                            snapshot.DeparturesToday.ToString("N0", culture),
+                            "#D97706"));
+                        row.RelativeItem().Element(container => MetricCard(
+                            container,
+                            "DÉPARTS À VENIR",
+                            snapshot.DepartureCount.ToString("N0", culture),
+                            "#0891B2"));
+                        row.RelativeItem().Element(container => MetricCard(
+                            container,
+                            "ANNULATIONS · REMBOURSEMENTS",
+                            $"{snapshot.CancelledReservationCount:N0} · {snapshot.RefundedAmount.ToString("N0", culture)} FCFA",
+                            "#DC2626"));
+                    });
 
-        html.Append("</ul></body></html>");
-        return html.ToString();
+                    content.Item().Element(container => SectionTitle(container, "Ventes par classe"));
+                    if (snapshot.TopTravelClasses.Count == 0)
+                    {
+                        content.Item().Element(container => EmptyState(container, "Aucune vente enregistrée sur cette période."));
+                    }
+                    else
+                    {
+                        content.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn(4);
+                                columns.RelativeColumn(1);
+                            });
+                            table.Header(header =>
+                            {
+                                TableHeader(header.Cell(), "CLASSE");
+                                TableHeader(header.Cell().AlignRight(), "BILLETS");
+                            });
+                            foreach (var item in snapshot.TopTravelClasses)
+                            {
+                                table.Cell().Element(TableCell).Text(item.Name);
+                                table.Cell().Element(TableCell).AlignRight().Text(item.TicketsSold.ToString("N0", culture));
+                            }
+                        });
+                    }
+
+                    content.Item().Element(container => SectionTitle(container, "Ventes par trajet"));
+                    if (snapshot.SalesByRoute.Count == 0)
+                    {
+                        content.Item().Element(container => EmptyState(container, "Aucune vente par trajet à afficher."));
+                    }
+                    else
+                    {
+                        content.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn(4);
+                                columns.RelativeColumn(1);
+                                columns.RelativeColumn(2);
+                            });
+                            table.Header(header =>
+                            {
+                                TableHeader(header.Cell(), "TRAJET");
+                                TableHeader(header.Cell().AlignRight(), "BILLETS");
+                                TableHeader(header.Cell().AlignRight(), "REVENUS");
+                            });
+                            foreach (var item in snapshot.SalesByRoute)
+                            {
+                                table.Cell().Element(TableCell).Text(item.RouteName);
+                                table.Cell().Element(TableCell).AlignRight().Text(item.TicketsSold.ToString("N0", culture));
+                                table.Cell().Element(TableCell).AlignRight()
+                                    .Text($"{item.Revenue.ToString("N0", culture)} FCFA");
+                            }
+                        });
+                    }
+
+                    if (snapshot.Anomalies.Count > 0)
+                    {
+                        content.Item().Element(container => SectionTitle(container, "Points d'attention"));
+                        foreach (var anomaly in snapshot.Anomalies)
+                        {
+                            content.Item().Background("#FFF7ED").BorderLeft(3).BorderColor("#F59E0B")
+                                .Padding(9).Text(anomaly.Message).FontSize(8).FontColor("#7C2D12");
+                        }
+                    }
+
+                    content.Item().PaddingTop(2).Text(
+                        "Synthèse calculée à partir des données enregistrées. Les rapports n'incluent aucune donnée nominative.")
+                        .FontSize(7).FontColor("#64748B");
+                });
+
+                page.Footer().PaddingTop(8).BorderTop(1).BorderColor("#E2E8F0").Row(row =>
+                {
+                    row.RelativeItem().Text("ISSHIN ASSHINA · DOCUMENT INTERNE")
+                        .FontSize(7).FontColor("#64748B");
+                    row.AutoItem().Text(text =>
+                    {
+                        text.Span("Page ").FontSize(7).FontColor("#64748B");
+                        text.CurrentPageNumber().FontSize(7).FontColor("#64748B");
+                    });
+                });
+            });
+        }).GeneratePdf();
     }
 
-    private static void AppendMetric(StringBuilder html, string label, string value)
+    private static void MetricCard(IContainer container, string label, string value, string accentColor)
     {
-        html.Append("<article class=\"metric\"><div class=\"label\">")
-            .Append(WebUtility.HtmlEncode(label))
-            .Append("</div><div class=\"value\">")
-            .Append(WebUtility.HtmlEncode(value))
-            .Append("</div></article>");
+        container.Background("#F1F5FB").BorderLeft(3).BorderColor(accentColor).Padding(11).Column(card =>
+        {
+            card.Item().Text(label).FontSize(7).Bold().FontColor("#64748B");
+            card.Item().PaddingTop(7).Text(value).FontSize(13).Bold().FontColor("#0B1730");
+        });
     }
+
+    private static void SectionTitle(IContainer container, string title) =>
+        container.PaddingTop(2).Text(title).FontSize(12).Bold().FontColor("#0B1730");
+
+    private static void EmptyState(IContainer container, string message) =>
+        container.Background("#F8FAFC").Padding(10).Text(message).FontColor("#64748B").FontSize(8);
+
+    private static IContainer TableCell(IContainer container) =>
+        container.BorderBottom(1).BorderColor("#E2E8F0").PaddingVertical(7).PaddingHorizontal(6);
+
+    private static void TableHeader(IContainer container, string text) =>
+        container.Background("#0B1730").Padding(7).Text(text).FontSize(7).Bold().FontColor(Colors.White);
 
     private static string CsvCell(string value)
     {

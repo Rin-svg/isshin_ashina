@@ -20,6 +20,7 @@ public sealed class AuditLogEntry
         string previousHash)
     {
         OccurredAtUtc = occurredAtUtc;
+        OccurredAtUtcTicks = occurredAtUtc.UtcDateTime.Ticks;
         ActorUserId = actorUserId;
         Action = action;
         EntityType = entityType;
@@ -30,6 +31,7 @@ public sealed class AuditLogEntry
 
     public long Id { get; private set; }
     public DateTimeOffset OccurredAtUtc { get; private set; }
+    public long? OccurredAtUtcTicks { get; private set; }
     public Guid? ActorUserId { get; private set; }
     public string Action { get; private set; } = string.Empty;
     public string EntityType { get; private set; } = string.Empty;
@@ -59,6 +61,11 @@ public sealed class AuditLogEntry
 
     public bool HasValidHash()
     {
+        if (OccurredAtUtcTicks is null)
+        {
+            return false;
+        }
+
         var expectedHash = CalculateHash();
         return CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(EntryHash),
@@ -76,7 +83,7 @@ public sealed class AuditLogEntry
         var canonicalValue = string.Join(
             '\n',
             "v1",
-            OccurredAtUtc.UtcDateTime.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            OccurredAtUtcTicks!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ActorUserId?.ToString("N") ?? string.Empty,
             Action,
             EntityType,

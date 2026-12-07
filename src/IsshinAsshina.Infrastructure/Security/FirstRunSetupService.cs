@@ -2,6 +2,7 @@ using System.Text;
 using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure.Persistence;
+using IsshinAsshina.Infrastructure.Invoices;
 using Microsoft.EntityFrameworkCore;
 
 namespace IsshinAsshina.Infrastructure.Security;
@@ -26,9 +27,10 @@ public sealed class FirstRunSetupService : IFirstRunSetupService
     public async Task<bool> CreateInitialAdministratorAsync(
         string username,
         string password,
+        string email,
         CancellationToken cancellationToken = default)
     {
-        ValidateCredentials(username, password, out var normalizedUsername);
+        ValidateCredentials(username, password, email, out var normalizedUsername, out var normalizedEmail);
 
         await SetupLock.WaitAsync(cancellationToken);
         try
@@ -42,7 +44,8 @@ public sealed class FirstRunSetupService : IFirstRunSetupService
             var user = new UserAccount(
                 normalizedUsername,
                 _passwordHasher.Hash(password),
-                UserRole.Administrator);
+                UserRole.Administrator,
+                normalizedEmail);
             _context.Users.Add(user);
             await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -54,7 +57,12 @@ public sealed class FirstRunSetupService : IFirstRunSetupService
         }
     }
 
-    private static void ValidateCredentials(string username, string password, out string normalizedUsername)
+    private static void ValidateCredentials(
+        string username,
+        string password,
+        string email,
+        out string normalizedUsername,
+        out string normalizedEmail)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
         ArgumentNullException.ThrowIfNull(password);
@@ -71,5 +79,7 @@ public sealed class FirstRunSetupService : IFirstRunSetupService
                 nameof(password),
                 "Le mot de passe doit contenir au moins 12 caractères et au maximum 1024 octets UTF-8.");
         }
+
+        normalizedEmail = InvoiceEmailService.ParseEmailAddress(email, nameof(email));
     }
 }

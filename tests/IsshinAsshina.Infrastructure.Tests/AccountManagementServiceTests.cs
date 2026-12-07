@@ -16,7 +16,11 @@ public sealed class AccountManagementServiceTests
         var sessions = new UserSessionService(TimeProvider.System);
         var service = new AccountManagementService(context, new Pbkdf2PasswordHasher(), sessions);
 
-        Assert.False(await service.CreateAsync("cashier", "a sufficiently long password", UserRole.Cashier));
+        Assert.False(await service.CreateAsync(
+            "cashier",
+            "a sufficiently long password",
+            "cashier@example.com",
+            UserRole.Cashier));
         Assert.Empty(await context.Users.ToListAsync());
     }
 
@@ -29,11 +33,20 @@ public sealed class AccountManagementServiceTests
         var hasher = new Pbkdf2PasswordHasher();
         var service = new AccountManagementService(context, hasher, sessions);
 
-        Assert.True(await service.CreateAsync(" cashier ", "a sufficiently long password", UserRole.Cashier));
-        Assert.False(await service.CreateAsync("cashier", "another sufficiently long password", UserRole.Cashier));
+        Assert.True(await service.CreateAsync(
+            " cashier ",
+            "a sufficiently long password",
+            "cashier@example.com",
+            UserRole.Cashier));
+        Assert.False(await service.CreateAsync(
+            "cashier",
+            "another sufficiently long password",
+            "cashier@example.com",
+            UserRole.Cashier));
 
         var account = await context.Users.SingleAsync();
         Assert.Equal("cashier", account.Username);
+        Assert.Equal("cashier@example.com", account.Email);
         Assert.Equal(UserRole.Cashier, account.Role);
         Assert.True(hasher.Verify("a sufficiently long password", account.PasswordHash));
     }
@@ -49,7 +62,25 @@ public sealed class AccountManagementServiceTests
             CreateAdministratorSession());
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => service.CreateAsync("cashier", "short", UserRole.Cashier));
+            () => service.CreateAsync("cashier", "short", "cashier@example.com", UserRole.Cashier));
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsInvalidEmail()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var context = CreateContext(connection);
+        var service = new AccountManagementService(
+            context,
+            new Pbkdf2PasswordHasher(),
+            CreateAdministratorSession());
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.CreateAsync(
+                "cashier",
+                "a sufficiently long password",
+                "not-an-email",
+                UserRole.Cashier));
     }
 
     private static UserSessionService CreateAdministratorSession()

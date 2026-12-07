@@ -1,5 +1,6 @@
 using System.Globalization;
 using IsshinAsshina.Infrastructure;
+using IsshinAsshina.Infrastructure.Reports;
 
 namespace IsshinAsshina.Server;
 
@@ -20,7 +21,12 @@ public sealed class DailyAiReportBackgroundService(
                     TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), TimeZoneInfo.Local).DateTime).AddDays(-1);
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var generator = scope.ServiceProvider.GetRequiredService<DailyAiReportGenerator>();
-                await generator.GenerateIfMissingAsync(previousLocalDay, stoppingToken);
+                var report = await generator.GenerateIfMissingAsync(previousLocalDay, stoppingToken);
+                if (report is not null)
+                {
+                    var emailService = scope.ServiceProvider.GetRequiredService<DailyAiReportEmailService>();
+                    await emailService.SendIfNotSentAsync(report, stoppingToken);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

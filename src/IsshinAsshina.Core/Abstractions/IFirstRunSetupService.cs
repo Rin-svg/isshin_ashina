@@ -7,5 +7,6 @@ public interface IFirstRunSetupService
     Task<bool> CreateInitialAdministratorAsync(
         string username,
         string password,
+        string email,
         CancellationToken cancellationToken = default);
 }

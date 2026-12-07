@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Runtime.CompilerServices;
 using IsshinAsshina.Core.Abstractions;
@@ -68,17 +70,18 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private Guid? _selectedDashboardRouteId;
     private Guid? _selectedSaleTravelClassId;
     private string _dashboardStatusMessage = string.Empty;
-    private string _dailyAiReportContent = "Le rapport IA de la journée précédente n'est pas encore disponible.";
     private string _dailyAiReportStatus = string.Empty;
     private bool _isDailyAiReportLoading;
     private DateTimeOffset? _dailyAiReportGeneratedAtUtc;
     private DateOnly? _dailyAiReportDate;
+    private DailyAiReport? _dailyAiReport;
     private decimal? _dashboardRevenue;
     private int _departuresToday;
     private int _activeReservationCount;
     private decimal _occupancyPercentage;
     private DashboardSnapshot? _dashboardSnapshot;
     private string _newAccountUsername = string.Empty;
+    private string _newAccountEmail = string.Empty;
     private string _newAccountPassword = string.Empty;
     private string _newAccountConfirmation = string.Empty;
     private UserRole _newAccountRole = UserRole.Cashier;
@@ -129,6 +132,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         get => _newAccountUsername;
         set => SetProperty(ref _newAccountUsername, value);
+    }
+    public string NewAccountEmail
+    {
+        get => _newAccountEmail;
+        set => SetProperty(ref _newAccountEmail, value);
     }
     public string NewAccountPassword
     {
@@ -223,11 +231,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         private set => SetProperty(ref _dashboardStatusMessage, value);
     }
 
-    public string DailyAiReportContent
-    {
-        get => _dailyAiReportContent;
-        private set => SetProperty(ref _dailyAiReportContent, value);
-    }
+    public ObservableCollection<DailyAiReportSection> DailyAiReportSections { get; } = [];
+    public bool HasDailyAiReport => _dailyAiReport is not null;
+    public string DailyAiReportEmailStatus => _dailyAiReport?.EmailSentAtUtc is { } sentAt
+        ? $"Envoyé aux administrateurs le {sentAt.ToLocalTime():dd/MM/yyyy à HH:mm}."
+        : "Le rapport n'a pas encore été envoyé; le serveur réessaiera automatiquement.";
 
     public string DailyAiReportStatus
     {
@@ -559,6 +567,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     }
 
     public async Task CreateAdministratorAsync(
+        string email,
         string password,
         string confirmation,
         CancellationToken cancellationToken = default)
@@ -582,6 +591,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             var created = await setupService.CreateInitialAdministratorAsync(
                 Username,
                 password,
+                email,
                 cancellationToken);
 
             if (!created)
@@ -596,7 +606,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
         catch (ArgumentException)
         {
-            StatusMessage = "Vérifiez le nom d'utilisateur et choisissez un mot de passe d'au moins 12 caractères.";
+            StatusMessage = "Vérifiez le nom d'utilisateur, l'adresse e-mail et le mot de passe d'au moins 12 caractères.";
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.BadRequest)
+        {
+            StatusMessage = "Le serveur a refusé les informations : vérifiez le nom, l'adresse e-mail et le mot de passe d'au moins 12 caractères.";
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Conflict)
+        {
+            RequiresSetup = false;
+            StatusMessage = "La configuration initiale est déjà terminée. Connectez-vous.";
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode is { } statusCode)
+        {
+            _logger.LogWarning(exception, "Le serveur a refusé la création du compte administrateur avec le statut {StatusCode}.", statusCode);
+            StatusMessage = $"Le serveur a répondu avec le statut HTTP {(int)statusCode}. Vérifiez son état puis réessayez.";
         }
         catch (Exception exception)
         {
@@ -713,6 +737,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             var created = await accountService.CreateAsync(
                 NewAccountUsername,
                 NewAccountPassword,
+                NewAccountEmail,
                 NewAccountRole,
                 cancellationToken);
 
@@ -723,13 +748,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             if (created)
             {
                 NewAccountUsername = string.Empty;
+                NewAccountEmail = string.Empty;
                 NewAccountPassword = string.Empty;
                 NewAccountConfirmation = string.Empty;
             }
         }
         catch (ArgumentException)
         {
-            StatusMessage = "Vérifiez le nom d'utilisateur et utilisez un mot de passe d'au moins 12 caractères.";
+            StatusMessage = "Vérifiez le nom d'utilisateur, l'adresse e-mail et le mot de passe d'au moins 12 caractères.";
         }
         catch (Exception exception)
         {
@@ -1538,17 +1564,56 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             SetDailyAiReport(report);
             DailyAiReportStatus = report is null
                 ? "Le serveur n'a pas retourné de rapport."
-                : "Rapport quotidien actualisé.";
+                : report.EmailSentAtUtc is { } sentAt
+                    ? $"Rapport actualisé et envoyé aux administrateurs le {sentAt.ToLocalTime():dd/MM HH:mm}."
+                    : "Rapport prêt. Courriel en attente : configurez le SMTP sur le serveur; une nouvelle tentative sera faite.";
         }
         catch (UnauthorizedAccessException)
         {
             Logout();
             DailyAiReportStatus = "Votre session ne permet pas de générer ce rapport.";
         }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Conflict)
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var service = scope.ServiceProvider.GetRequiredService<IDailyAiReportService>();
+                SetDailyAiReport(await service.GetLatestAsync(cancellationToken));
+            }
+            catch (Exception refreshException)
+            {
+                _logger.LogError(refreshException, "Impossible de charger le rapport après un échec d'envoi courriel.");
+            }
+
+            DailyAiReportStatus = "Le rapport est prêt, mais son courriel n'a pas été envoyé. Vérifiez le SMTP du serveur; une nouvelle tentative sera faite.";
+        }
         catch (Exception exception)
         {
             _logger.LogError(exception, "Impossible de générer le rapport IA quotidien.");
-            DailyAiReportStatus = "Échec de génération. Vérifiez qu'Ollama et le modèle requis sont actifs sur le serveur.";
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var service = scope.ServiceProvider.GetRequiredService<IDailyAiReportService>();
+                var availableReport = await service.GetLatestAsync(cancellationToken);
+                if (availableReport is not null)
+                {
+                    SetDailyAiReport(availableReport);
+                    DailyAiReportStatus =
+                        "Le rapport enregistré reste disponible. Sa mise à jour ou son e-mail a échoué; vérifiez Ollama et le SMTP du serveur.";
+                }
+                else
+                {
+                    DailyAiReportStatus =
+                        "Aucun rapport n'est disponible. Vérifiez Ollama sur le serveur et réessayez.";
+                }
+            }
+            catch (Exception refreshException)
+            {
+                _logger.LogError(refreshException, "Impossible de charger le rapport après l'échec de sa génération.");
+                DailyAiReportStatus =
+                    "Le rapport n'a pas pu être actualisé. Vérifiez Ollama, le SMTP et la connexion au serveur.";
+            }
         }
         finally
         {
@@ -1558,11 +1623,90 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private void SetDailyAiReport(DailyAiReport? report)
     {
-        DailyAiReportContent = report?.Content
-            ?? "Le rapport IA de la journée précédente n'est pas encore disponible.";
+        _dailyAiReport = report;
+        ReplaceItems(DailyAiReportSections, ParseDailyAiReport(report?.Content));
         _dailyAiReportGeneratedAtUtc = report?.GeneratedAtUtc;
         _dailyAiReportDate = report?.ReportDate;
         OnPropertyChanged(nameof(DailyAiReportGeneratedAtDisplay));
+        OnPropertyChanged(nameof(HasDailyAiReport));
+        OnPropertyChanged(nameof(DailyAiReportEmailStatus));
+    }
+
+    public async Task ExportDailyAiReportPdfAsync(CancellationToken cancellationToken = default)
+    {
+        if (_dailyAiReport is not { } report || IsDailyAiReportLoading)
+        {
+            DailyAiReportStatus = "Générez ou chargez d'abord un rapport quotidien.";
+            return;
+        }
+
+        IsDailyAiReportLoading = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var pdfService = scope.ServiceProvider.GetRequiredService<IDailyAiReportPdfService>();
+            var path = await pdfService.GenerateAsync(report, cancellationToken);
+            DailyAiReportStatus = $"PDF enregistré : {path}";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible d'exporter le rapport IA quotidien en PDF.");
+            DailyAiReportStatus = "L'export PDF a échoué. Consultez le journal de l'application.";
+        }
+        finally
+        {
+            IsDailyAiReportLoading = false;
+        }
+    }
+
+    private static IReadOnlyList<DailyAiReportSection> ParseDailyAiReport(string? content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return [new DailyAiReportSection(
+                "Rapport quotidien",
+                ["Le rapport de la journée précédente n'est pas encore disponible."])];
+        }
+
+        var sections = new List<DailyAiReportSection>();
+        string? title = null;
+        var lines = new List<string>();
+        foreach (var rawLine in content.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            if (line.Length > 4 && line.StartsWith("**", StringComparison.Ordinal)
+                && line.EndsWith("**", StringComparison.Ordinal))
+            {
+                AddSection();
+                title = line[2..^2].Trim();
+            }
+            else
+            {
+                lines.Add(line.StartsWith("- ", StringComparison.Ordinal)
+                    ? line[2..].Trim()
+                    : line);
+            }
+        }
+
+        AddSection();
+        return sections;
+
+        void AddSection()
+        {
+            if (title is null && lines.Count == 0)
+            {
+                return;
+            }
+
+            sections.Add(new DailyAiReportSection(title ?? "Synthèse", lines.ToArray()));
+            title = null;
+            lines.Clear();
+        }
     }
 
     private async Task LoadLoyaltyProfileAsync(
@@ -1700,11 +1844,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(ActiveReservationCountDisplay));
             OnPropertyChanged(nameof(OccupancyDisplay));
             DashboardStatusMessage = string.Empty;
-            DailyAiReportContent = "Le rapport IA de la journée précédente n'est pas encore disponible.";
             DailyAiReportStatus = string.Empty;
-            _dailyAiReportGeneratedAtUtc = null;
-            _dailyAiReportDate = null;
-            OnPropertyChanged(nameof(DailyAiReportGeneratedAtDisplay));
+            SetDailyAiReport(null);
             using var reservationScope = _scopeFactory.CreateScope();
             var reservationService = reservationScope.ServiceProvider.GetRequiredService<IReservationService>();
             ReplaceItems(

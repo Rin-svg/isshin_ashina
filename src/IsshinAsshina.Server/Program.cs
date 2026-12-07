@@ -2,6 +2,8 @@ using IsshinAsshina.Core.Abstractions;
 using IsshinAsshina.Core.Domain;
 using IsshinAsshina.Infrastructure;
 using IsshinAsshina.Infrastructure.Persistence;
+using IsshinAsshina.Infrastructure.Invoices;
+using IsshinAsshina.Infrastructure.Reports;
 using IsshinAsshina.Infrastructure.Security;
 using IsshinAsshina.Server;
 using Microsoft.EntityFrameworkCore;
@@ -57,6 +59,9 @@ builder.Services.AddScoped<ITravelClassManagementService, TravelClassManagementS
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddSingleton<IAgencyAssistant, OllamaAgencyAssistant>();
 builder.Services.AddScoped<DailyAiReportGenerator>();
+builder.Services.AddScoped<SmtpEmailSettings>(_ => SmtpEmailSettings.FromEnvironment());
+builder.Services.AddSingleton<IDailyAiReportEmailTransport, MailKitDailyAiReportEmailTransport>();
+builder.Services.AddScoped<DailyAiReportEmailService>();
 builder.Services.AddScoped<IDailyAiReportService, DailyAiReportService>();
 builder.Services.AddHostedService<DailyAiReportBackgroundService>();
 builder.Services.AddScoped<ILoyaltyService, LoyaltyService>();
@@ -108,7 +113,11 @@ app.MapPost("/api/setup", async (
     SetupRequest request,
     IFirstRunSetupService service,
     CancellationToken ct) =>
-    Results.Ok(await service.CreateInitialAdministratorAsync(request.Username, request.Password, ct)));
+    Results.Ok(await service.CreateInitialAdministratorAsync(
+        request.Username,
+        request.Password,
+        request.Email,
+        ct)));
 
 app.MapPost("/api/auth/login", async (
     LoginRequest request,
@@ -131,7 +140,12 @@ app.MapPost("/api/accounts", async (
     CreateAccountRequest request,
     IAccountManagementService service,
     CancellationToken ct) =>
-    Results.Ok(await service.CreateAsync(request.Username, request.Password, request.Role, ct)));
+    Results.Ok(await service.CreateAsync(
+        request.Username,
+        request.Password,
+        request.Email,
+        request.Role,
+        ct)));
 
 var fleet = app.MapGroup("/api/fleet");
 fleet.MapGet("/buses", async (IFleetManagementService service, CancellationToken ct) =>

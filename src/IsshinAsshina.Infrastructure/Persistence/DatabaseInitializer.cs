@@ -55,6 +55,9 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         await EnsurePaymentTableAsync(cancellationToken);
         await EnsureWaitlistTableAsync(cancellationToken);
         await EnsureDailyAiReportsTableAsync(cancellationToken);
+        await EnsureUserEmailColumnAsync(cancellationToken);
+        await EnsureDailyAiReportEmailColumnAsync(cancellationToken);
+        await EnsureAuditLogTimestampTicksColumnAsync(cancellationToken);
         await EnsureReservationOperationalColumnsAsync(cancellationToken);
         await EnsureTravelClassPromotionColumnsAsync(cancellationToken);
         await InitializeAuditIntegrityAsync(cancellationToken);
@@ -145,6 +148,7 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
                     `ReportDate` date NOT NULL,
                     `GeneratedAtUtc` datetime(6) NOT NULL,
                     `Content` varchar(4000) NOT NULL,
+                    `EmailSentAtUtc` datetime(6) NULL,
                     CONSTRAINT `PK_DailyAiReports` PRIMARY KEY (`ReportDate`)
                 ) ENGINE=InnoDB;
                 """,
@@ -159,7 +163,8 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
                 CREATE TABLE IF NOT EXISTS "DailyAiReports" (
                     "ReportDate" TEXT NOT NULL CONSTRAINT "PK_DailyAiReports" PRIMARY KEY,
                     "GeneratedAtUtc" TEXT NOT NULL,
-                    "Content" TEXT NOT NULL
+                    "Content" TEXT NOT NULL,
+                    "EmailSentAtUtc" TEXT NULL
                 );
                 """,
                 cancellationToken);
@@ -167,6 +172,116 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
         }
 
         throw new InvalidOperationException("Le fournisseur ne prend pas en charge les rapports IA quotidiens.");
+    }
+
+    private Task EnsureUserEmailColumnAsync(CancellationToken cancellationToken) =>
+        EnsureColumnAsync("Users", "Email", cancellationToken);
+
+    private Task EnsureDailyAiReportEmailColumnAsync(CancellationToken cancellationToken) =>
+        EnsureColumnAsync(
+            "DailyAiReports",
+            "EmailSentAtUtc",
+            cancellationToken);
+
+    private Task EnsureAuditLogTimestampTicksColumnAsync(CancellationToken cancellationToken) =>
+        EnsureColumnAsync(
+            "AuditLogEntries",
+            "OccurredAtUtcTicks",
+            cancellationToken);
+
+    private async Task EnsureColumnAsync(
+        string tableName,
+        string columnName,
+        CancellationToken cancellationToken)
+    {
+        var provider = context.Database.ProviderName;
+        if (provider?.Contains("MySQL", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var connection = context.Database.GetDbConnection();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT COUNT(*)
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = @tableName
+                  AND COLUMN_NAME = @columnName;
+                """;
+            var tableParameter = command.CreateParameter();
+            tableParameter.ParameterName = "@tableName";
+            tableParameter.Value = tableName;
+            command.Parameters.Add(tableParameter);
+            var columnParameter = command.CreateParameter();
+            columnParameter.ParameterName = "@columnName";
+            columnParameter.Value = columnName;
+            command.Parameters.Add(columnParameter);
+            if (connection.State != System.Data.ConnectionState.Open)
+            {
+                await connection.OpenAsync(cancellationToken);
+            }
+
+            var exists = Convert.ToInt32(
+                await command.ExecuteScalarAsync(cancellationToken),
+                System.Globalization.CultureInfo.InvariantCulture) > 0;
+            if (!exists)
+            {
+                var alterStatement = (tableName, columnName) switch
+                {
+                    ("Users", "Email") => "ALTER TABLE `Users` ADD COLUMN `Email` varchar(254) NULL;",
+                    ("DailyAiReports", "EmailSentAtUtc") =>
+                        "ALTER TABLE `DailyAiReports` ADD COLUMN `EmailSentAtUtc` datetime(6) NULL;",
+                    ("AuditLogEntries", "OccurredAtUtcTicks") =>
+                        "ALTER TABLE `AuditLogEntries` ADD COLUMN `OccurredAtUtcTicks` bigint NULL;",
+                    _ => throw new InvalidOperationException("Colonne de base de données non autorisée.")
+                };
+                await context.Database.ExecuteSqlRawAsync(alterStatement, cancellationToken);
+            }
+
+            return;
+        }
+
+        if (provider?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var connection = context.Database.GetDbConnection();
+            await using var command = connection.CreateCommand();
+            command.CommandText = tableName switch
+            {
+                "Users" => "PRAGMA table_info(\"Users\");",
+                "DailyAiReports" => "PRAGMA table_info(\"DailyAiReports\");",
+                "AuditLogEntries" => "PRAGMA table_info(\"AuditLogEntries\");",
+                _ => throw new InvalidOperationException("Table de base de données non autorisée.")
+            };
+            if (connection.State != System.Data.ConnectionState.Open)
+            {
+                await connection.OpenAsync(cancellationToken);
+            }
+
+            var exists = false;
+            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    exists |= string.Equals(reader.GetString(1), columnName, StringComparison.Ordinal);
+                }
+            }
+
+            if (!exists)
+            {
+                var alterStatement = (tableName, columnName) switch
+                {
+                    ("Users", "Email") => "ALTER TABLE \"Users\" ADD COLUMN \"Email\" TEXT NULL;",
+                    ("DailyAiReports", "EmailSentAtUtc") =>
+                        "ALTER TABLE \"DailyAiReports\" ADD COLUMN \"EmailSentAtUtc\" TEXT NULL;",
+                    ("AuditLogEntries", "OccurredAtUtcTicks") =>
+                        "ALTER TABLE \"AuditLogEntries\" ADD COLUMN \"OccurredAtUtcTicks\" INTEGER NULL;",
+                    _ => throw new InvalidOperationException("Colonne de base de données non autorisée.")
+                };
+                await context.Database.ExecuteSqlRawAsync(alterStatement, cancellationToken);
+            }
+
+            return;
+        }
+
+        throw new InvalidOperationException("Le fournisseur ne prend pas en charge l'évolution du schéma.");
     }
 
     private async Task EnsureMariaDbTransactionalTablesAsync(CancellationToken cancellationToken)
@@ -573,6 +688,12 @@ public sealed class DatabaseInitializer(IsshinDbContext context, IAuditIntegrity
 
         foreach (var entry in entries)
         {
+            if (entry.OccurredAtUtcTicks is null)
+            {
+                throw new AuditIntegrityException(
+                    "La précision temporelle d'une entrée du journal d'audit est absente.");
+            }
+
             if (!string.Equals(entry.PreviousHash, expectedPreviousHash, StringComparison.Ordinal)
                 || !entry.HasValidHash())
             {
