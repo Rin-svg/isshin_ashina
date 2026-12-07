@@ -4,7 +4,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
-> **État actuel :** l'application WPF utilise désormais une API centrale (`IsshinAsshina.Server`) et MariaDB pour permettre à plusieurs postes du réseau local de partager les réservations. Le serveur conserve les clés DPAPI de chiffrement des passagers, d'audit et de signature des billets ; les clients ne se connectent pas directement à MariaDB. SQLite reste utilisé dans les tests et par les migrations historiques. L'API et les adaptateurs réseau compilent, mais leur validation contre WampServer/MariaDB, les essais de concurrence multi-poste, la configuration TLS/pare-feu, la migration des anciennes bases SQLite, l'installation sur machine vierge et la restauration des sauvegardes restent à faire. Ne pas utiliser cette configuration avec des données réelles avant cette recette.
+> **État actuel :** l'application WPF utilise une API centrale (`IsshinAsshina.Server`) et MariaDB pour partager les réservations entre postes du réseau local. Le serveur conserve les clés DPAPI de chiffrement des passagers, d'audit et de signature des billets ; les clients ne se connectent pas directement à MariaDB. La connexion à MariaDB 11.5.2, la création du schéma et l'accès API en HTTPS ont été validés localement sous WampServer. La tâche de démarrage, le contrôle de santé, la configuration SMTP chiffrée et les tâches de sauvegarde sont installés sur l'environnement local. SQLite reste utilisé par les tests et les migrations historiques. Le projet n'est pas encore qualifié pour la production : la concurrence entre plusieurs postes, l'installation sur machine vierge, la restauration complète, le renouvellement du certificat, l'envoi SMTP réel, l'impression et le lecteur QR doivent encore être validés. Ne confiez pas de données réelles à une installation avant ces recettes.
 >
 > **Jalon J1 — terminé pour M1 et M2 :** migrations, données d'exemple, services de flotte et d'horaires, première configuration administrateur, hachage PBKDF2-SHA512, verrouillage progressif, sessions avec expiration et politique centralisée des rôles sont implémentés et testés.
 
@@ -14,7 +14,7 @@ Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de
 
 1. [Vue d'ensemble technique](#1-vue-densemble-technique)
 2. [L'équipe et la répartition des rôles](#2-léquipe-et-la-répartition-des-rôles)
-3. [Les jalons (J0 à J6)](#3-les-jalons-j0-à-j6)
+3. [Les jalons (J0 à J7)](#3-les-jalons-j0-à-j7)
 4. [Comment travailler sur GitHub](#4-comment-travailler-sur-github)
 5. [Règles de code et définition de « terminé »](#5-règles-de-code-et-définition-de--terminé-)
 6. [Installation et commandes](#6-installation-et-commandes)
@@ -120,7 +120,7 @@ Les décisions et règles métier détaillées sont documentées dans [`docs/sch
 
 ---
 
-## 3. Les jalons (J0 à J6)
+## 3. Les jalons (J0 à J7)
 
 Les durées sont **indicatives** (à ajuster selon votre calendrier). Un jalon est terminé uniquement quand **tous ses critères de validation sont cochés** et que `main` compile et passe les tests. Créez un *Milestone* GitHub par jalon (voir §4.6).
 
@@ -267,7 +267,7 @@ J0 Fondations ──► J1 Socle ──► J2 Réservation ──► J3 Interfac
 
 ✅ **Critères de validation**
 - [ ] Installation « depuis zéro » testée sur une machine vierge en suivant uniquement le README.
-- [x] Tous les tests automatisés disponibles sont verts (116 tests); cela ne constitue pas encore une exécution CI indépendante.
+- [x] Les 158 tests automatisés des trois projets passent ; le build Release avec `-warnaserror` et les tests passent aussi en CI.
 - [x] Première ouverture de la publication vérifiée avec `--data-directory` vers un dossier isolé sur le poste de développement; la base et la clé du profil normal sont restées inchangées.
 - [x] Aucun TODO ou `NotImplementedException` repéré dans le code source; la base neuve contient explicitement des données synthétiques documentées.
 - [ ] Recette croisée et essais sur l'imprimante et le lecteur QR cibles terminés.
@@ -552,7 +552,7 @@ git push --force-with-lease      # uniquement sur SA branche, jamais sur main
 
 ## 6. Installation et commandes
 
-**Prérequis :** Windows 10/11, SDK .NET 10, Git, Visual Studio 2026 ou Rider pour l'interface WPF, [Ollama](https://ollama.com) (facultatif : l'application fonctionne sans).
+**Prérequis :** Windows 10/11 x64, SDK .NET 10 et Git. Pour l'installation serveur, prévoir WampServer/MariaDB ; chaque poste client et le serveur doivent aussi avoir [Ollama](https://ollama.com) et le modèle `llama3.2:1b`. Ollama est requis au démarrage, même si les fonctions de tableau de bord hors IA restent utilisables lorsque le service Ollama devient temporairement indisponible. Visual Studio 2026 ou Rider est recommandé pour développer l'interface WPF.
 
 Les étapes complètes, l'emplacement des données et la stratégie de sauvegarde sont décrits dans [`docs/installation.md`](docs/installation.md). Le parcours par rôle est dans [`docs/guide-utilisateur.md`](docs/guide-utilisateur.md).
 
@@ -563,8 +563,8 @@ cd isshin_ashina
 
 # Restaurer, compiler, tester
 dotnet restore
-dotnet build -c Release
-dotnet test
+dotnet build .\IsshinAsshina.sln -c Release -warnaserror
+dotnet test .\IsshinAsshina.sln -c Release
 
 # Migrations EF Core historiques (SQLite/tests uniquement)
 dotnet tool restore
@@ -582,11 +582,12 @@ dotnet run --project src/IsshinAsshina.App
 # Vérifier les dépendances vulnérables
 dotnet list package --vulnerable --include-transitive
 
-# Publier une version
-dotnet publish src/IsshinAsshina.App -c Release -r win-x64 --self-contained false -o publish/
+# Publier le serveur et créer le paquet autonome client (voir docs/installation.md)
+.\deployment\windows\Publish-IsshinServer.ps1
+.\deployment\windows\Publish-IsshinClient.ps1 -ApiUrl "https://nom-ou-ip-du-serveur:5080/"
 ```
 
-**IA locale (facultatif) :**
+**IA locale (Ollama requis) :**
 
 ```bash
 ollama pull llama3.2:1b       # modèle léger recommandé pour l'assistant local
