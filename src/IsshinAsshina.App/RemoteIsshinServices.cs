@@ -99,6 +99,31 @@ internal sealed class RemoteIsshinServices :
             new CreateAccountRequest(username, password, email, role),
             cancellationToken);
 
+    public async Task<IReadOnlyList<ManagedAccount>> GetAccountsAsync(
+        CancellationToken cancellationToken = default) =>
+        await GetAsync<ManagedAccount[]>("api/accounts", cancellationToken);
+
+    public async Task<bool> UpdateAsync(
+        Guid accountId,
+        string username,
+        string? email,
+        UserRole role,
+        string? password,
+        CancellationToken cancellationToken = default) =>
+        await PutAsync<UpdateManagedAccountRequest, bool>(
+            $"api/accounts/{accountId}",
+            new UpdateManagedAccountRequest(username, email, role, password),
+            cancellationToken);
+
+    public async Task<bool> SetActiveAsync(
+        Guid accountId,
+        bool isActive,
+        CancellationToken cancellationToken = default) =>
+        await PutAsync<SetAccountActiveRequest, bool>(
+            $"api/accounts/{accountId}/active",
+            new SetAccountActiveRequest(isActive),
+            cancellationToken);
+
     public async Task<bool> UpdateCurrentEmailAsync(
         string email,
         CancellationToken cancellationToken = default) =>
@@ -461,6 +486,19 @@ internal sealed class RemoteIsshinServices :
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    private async Task<TResponse> PutAsync<TRequest, TResponse>(
+        string path,
+        TRequest value,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Put, path);
+        request.Content = JsonContent.Create(value);
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<TResponse>(cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Le serveur a renvoyé une réponse vide.");
+    }
+
     private async Task DeleteAsync(string path, CancellationToken cancellationToken)
     {
         using var request = CreateRequest(HttpMethod.Delete, path);
@@ -514,6 +552,12 @@ internal sealed class RemoteIsshinServices :
     private sealed record LoginResponse(AuthenticationResult Authentication, string AccessToken);
     private sealed record CreateAccountRequest(string Username, string Password, string Email, UserRole Role);
     private sealed record UpdateAccountEmailRequest(string Email);
+    private sealed record UpdateManagedAccountRequest(
+        string Username,
+        string? Email,
+        UserRole Role,
+        string? Password);
+    private sealed record SetAccountActiveRequest(bool IsActive);
     private sealed record SendInvoiceRequest(Guid DepartureId, string RecipientEmail);
     private sealed record AddBusRequest(string Registration, int SeatCapacity);
     private sealed record BusStatusRequest(BusStatus Status);
@@ -591,6 +635,14 @@ internal sealed class RemoteUserSessionService(
         catch (OperationCanceledException exception)
         {
             logger.LogWarning(exception, "La fermeture distante de session a dépassé le délai.");
+        }
+    }
+
+    public void RevokeUserSessions(Guid userId)
+    {
+        if (_localSession.Current?.UserId == userId)
+        {
+            _localSession.End();
         }
     }
 }

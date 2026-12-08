@@ -8,4 +8,5 @@ public interface IUserSessionService
     void Start(AuthenticationResult authenticationResult);
     void RecordActivity();
     void End();
+    void RevokeUserSessions(Guid userId);
 }

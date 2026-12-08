@@ -4,9 +4,11 @@
 
 Lorsqu'aucun compte n'existe, l'écran de première configuration permet de créer le premier administrateur. Il choisit le nom d'utilisateur, son adresse e-mail et un mot de passe d'au moins 12 caractères, puis se connecte depuis l'écran de connexion.
 
-Une fois connecté, l'administrateur crée les comptes des employés dans « Gestion des comptes », renseigne l'adresse e-mail de chaque personne et choisit son rôle. Seul un administrateur connecté peut créer des comptes, y compris d'autres administrateurs. La création d'un compte ne demande pas de ressaisir le mot de passe de l'administrateur.
+Une fois connecté, l'administrateur peut créer des comptes, y compris d'autres administrateurs, et choisir pour chacun le rôle Administrateur, Caissier ou Contrôleur. La section « Gestion des comptes » permet aussi de consulter la liste, modifier le nom, l'adresse e-mail (facultative) et le rôle d'un autre compte, ainsi que définir un nouveau mot de passe facultatif. L'administrateur peut également modifier les informations de son propre compte, mais ne peut pas changer son propre rôle ni désactiver son compte.
 
-Les comptes créés avant l'ajout du champ e-mail restent sans adresse et ne recevront pas les rapports automatiques. Créez un compte administrateur avec une adresse valide pour qu'il reçoive les rapports; une adresse ne peut pas être ajoutée à un compte existant depuis l'interface actuelle.
+La suppression désactive le compte et ferme ses sessions; son historique est conservé. Un compte désactivé peut être réactivé depuis la même liste. Le dernier compte administrateur actif ne peut ni être supprimé ni perdre son rôle. Un changement de rôle ou de mot de passe ferme les sessions de la personne concernée. Les mots de passe modifiés doivent contenir au moins 12 caractères.
+
+Les comptes créés avant l'ajout du champ e-mail peuvent ne pas avoir d'adresse; renseignez-en une pour que leurs administrateurs reçoivent les rapports automatiques.
 
 Le bouton « Déconnexion » ferme la session. Une session inactive expire automatiquement.
 

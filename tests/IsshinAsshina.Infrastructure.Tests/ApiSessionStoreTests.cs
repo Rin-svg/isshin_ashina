@@ -64,6 +64,35 @@ public sealed class ApiSessionStoreTests
         Assert.Null(store.Find(token));
     }
 
+    [Fact]
+    public void RevokeUser_RemovesEverySessionForThatAccountOnly()
+    {
+        var store = new ApiSessionStore(new ManualTimeProvider(DateTimeOffset.UtcNow));
+        var revokedUserId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
+        var revokedToken = store.Create(new AuthenticationResult(
+            true,
+            revokedUserId,
+            "cashier",
+            UserRole.Cashier));
+        var secondRevokedToken = store.Create(new AuthenticationResult(
+            true,
+            revokedUserId,
+            "cashier",
+            UserRole.Cashier));
+        var otherToken = store.Create(new AuthenticationResult(
+            true,
+            otherUserId,
+            "admin",
+            UserRole.Administrator));
+
+        store.RevokeUser(revokedUserId);
+
+        Assert.Null(store.Find(revokedToken));
+        Assert.Null(store.Find(secondRevokedToken));
+        Assert.NotNull(store.Find(otherToken));
+    }
+
     private sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider
     {
         private DateTimeOffset _now = now;

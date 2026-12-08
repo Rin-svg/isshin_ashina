@@ -113,10 +113,127 @@ public sealed class AccountManagementServiceTests
         Assert.False(await service.UpdateCurrentEmailAsync("admin@example.com"));
     }
 
+    [Fact]
+    public async Task GetAccountsAsync_RequiresAdministratorAndDoesNotExposePasswordHashes()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var context = CreateContext(connection);
+        var account = new UserAccount("cashier", "secret-hash", UserRole.Cashier, "cashier@example.com");
+        context.Users.Add(account);
+        await context.SaveChangesAsync();
+        var service = new AccountManagementService(
+            context,
+            new Pbkdf2PasswordHasher(),
+            CreateAdministratorSession());
+
+        var accounts = await service.GetAccountsAsync();
+
+        var listedAccount = Assert.Single(accounts);
+        Assert.Equal(account.Id, listedAccount.Id);
+        Assert.Equal("cashier", listedAccount.Username);
+        Assert.Equal("cashier@example.com", listedAccount.Email);
+        Assert.Equal(UserRole.Cashier, listedAccount.Role);
+        Assert.DoesNotContain("PasswordHash", listedAccount.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_UpdatesProfileAndOnlyChangesPasswordWhenProvided()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var context = CreateContext(connection);
+        var admin = new UserAccount("admin", "admin-hash", UserRole.Administrator, "admin@example.com");
+        var target = new UserAccount("cashier", "old-hash", UserRole.Cashier, "cashier@example.com");
+        context.Users.AddRange(admin, target);
+        await context.SaveChangesAsync();
+        var hasher = new Pbkdf2PasswordHasher();
+        var service = new AccountManagementService(
+            context,
+            hasher,
+            CreateAdministratorSession(admin));
+
+        Assert.True(await service.UpdateAsync(
+            target.Id,
+            " cashier-new ",
+            " cashier.new@example.com ",
+            UserRole.Controller,
+            "a newly chosen secure password"));
+
+        var updated = await context.Users.SingleAsync(user => user.Id == target.Id);
+        Assert.Equal("cashier-new", updated.Username);
+        Assert.Equal("cashier.new@example.com", updated.Email);
+        Assert.Equal(UserRole.Controller, updated.Role);
+        Assert.True(hasher.Verify("a newly chosen secure password", updated.PasswordHash));
+        Assert.False(hasher.Verify("old password", updated.PasswordHash));
+        Assert.False(await service.UpdateAsync(
+            target.Id,
+            "admin",
+            "cashier.new@example.com",
+            UserRole.Controller,
+            null));
+        Assert.True(await service.UpdateAsync(
+            target.Id,
+            "cashier-new",
+            " ",
+            UserRole.Controller,
+            null));
+        Assert.Null((await context.Users.SingleAsync(user => user.Id == target.Id)).Email);
+        Assert.True(hasher.Verify("a newly chosen secure password", updated.PasswordHash));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_CannotDemoteLastAdministratorOrTakeRoleFromCurrentAdministrator()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var context = CreateContext(connection);
+        var admin = new UserAccount("admin", "admin-hash", UserRole.Administrator, "admin@example.com");
+        context.Users.Add(admin);
+        await context.SaveChangesAsync();
+        var service = new AccountManagementService(
+            context,
+            new Pbkdf2PasswordHasher(),
+            CreateAdministratorSession(admin));
+
+        Assert.False(await service.UpdateAsync(
+            admin.Id,
+            admin.Username,
+            "admin@example.com",
+            UserRole.Cashier,
+            null));
+        Assert.False(await service.SetActiveAsync(admin.Id, false));
+        Assert.Equal(UserRole.Administrator, (await context.Users.SingleAsync()).Role);
+    }
+
+    [Fact]
+    public async Task SetActiveAsync_DeactivatesAccountAndRevokesItsSession()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var context = CreateContext(connection);
+        var admin = new UserAccount("admin", "admin-hash", UserRole.Administrator, "admin@example.com");
+        var target = new UserAccount("cashier", "cashier-hash", UserRole.Cashier, "cashier@example.com");
+        context.Users.AddRange(admin, target);
+        await context.SaveChangesAsync();
+        var sessions = CreateAdministratorSession(admin);
+        var service = new AccountManagementService(context, new Pbkdf2PasswordHasher(), sessions);
+
+        Assert.True(await service.SetActiveAsync(target.Id, false));
+
+        Assert.False((await context.Users.SingleAsync(user => user.Id == target.Id)).IsActive);
+        Assert.True(await service.SetActiveAsync(target.Id, true));
+        Assert.False(await service.SetActiveAsync(target.Id, true));
+        Assert.True((await context.Users.SingleAsync(user => user.Id == target.Id)).IsActive);
+    }
+
     private static UserSessionService CreateAdministratorSession()
     {
         var sessions = new UserSessionService(TimeProvider.System);
         sessions.Start(new AuthenticationResult(true, Guid.NewGuid(), "admin", UserRole.Administrator));
+        return sessions;
+    }
+
+    private static UserSessionService CreateAdministratorSession(UserAccount admin)
+    {
+        var sessions = new UserSessionService(TimeProvider.System);
+        sessions.Start(new AuthenticationResult(true, admin.Id, admin.Username, admin.Role));
         return sessions;
     }
 

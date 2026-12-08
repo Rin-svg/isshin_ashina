@@ -1,6 +1,6 @@
 #define MyAppName "Isshin Asshina"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.1"
+  #define MyAppVersion "1.1.0"
 #endif
 #define MyAppPublisher "Rin-svg"
 #define MyAppExeName "IsshinAsshina.App.exe"
@@ -30,7 +30,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename=IsshinAsshina-Setup-v{#MyAppVersion}
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes

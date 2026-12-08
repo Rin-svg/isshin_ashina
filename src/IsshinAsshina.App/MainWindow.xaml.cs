@@ -380,6 +380,44 @@ public partial class MainWindow : Window
         NewAccountConfirmation.Clear();
     }
 
+    private void OnEditAccount(object sender, RoutedEventArgs e) =>
+        ((MainWindowViewModel)DataContext).BeginEditSelectedAccount();
+
+    private async void OnSaveAccount(object sender, RoutedEventArgs e)
+    {
+        var viewModel = (MainWindowViewModel)DataContext;
+        viewModel.EditingAccountPassword = EditingAccountPassword.Password;
+        viewModel.EditingAccountPasswordConfirmation = EditingAccountPasswordConfirmation.Password;
+        await viewModel.SaveAccountEditAsync();
+        EditingAccountPassword.Clear();
+        EditingAccountPasswordConfirmation.Clear();
+        viewModel.EditingAccountPassword = string.Empty;
+        viewModel.EditingAccountPasswordConfirmation = string.Empty;
+    }
+
+    private void OnCancelAccountEdit(object sender, RoutedEventArgs e)
+    {
+        EditingAccountPassword.Clear();
+        EditingAccountPasswordConfirmation.Clear();
+        ((MainWindowViewModel)DataContext).CancelAccountEdit();
+    }
+
+    private async void OnSetAccountActive(object sender, RoutedEventArgs e)
+    {
+        var viewModel = (MainWindowViewModel)DataContext;
+        if (viewModel.SelectedAccount is { IsActive: true } account
+            && MessageBox.Show(
+                $"Désactiver le compte « {account.Username} » ? Sa session sera fermée et son historique conservé.",
+                "Supprimer le compte",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        await viewModel.SetSelectedAccountActiveAsync();
+    }
+
     private async void OnDashboardFilterChanged(object sender, SelectionChangedEventArgs e)
     {
         var viewModel = (MainWindowViewModel)DataContext;

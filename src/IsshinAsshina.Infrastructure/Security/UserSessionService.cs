@@ -75,6 +75,17 @@ public sealed class UserSessionService : IUserSessionService
         }
     }
 
+    public void RevokeUserSessions(Guid userId)
+    {
+        lock (_sync)
+        {
+            if (_current?.UserId == userId)
+            {
+                _current = null;
+            }
+        }
+    }
+
     private void ExpireIfIdle(DateTimeOffset now)
     {
         if (_current is { } current

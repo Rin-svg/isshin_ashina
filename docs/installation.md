@@ -99,25 +99,77 @@ $backup = Get-ChildItem "$env:LOCALAPPDATA\IsshinAsshina\Backups" -Directory |
 
 Le test contrôle les SHA-256, restaure dans une base MariaDB temporaire, charge les clés DPAPI copiées et vérifie que l'API HTTPS démarre dessus. La base et le compte temporaires sont supprimés à la fin.
 
-## Déployer les clients
+## Installer Isshin sur chaque poste client
 
-Créer le paquet autonome depuis le poste serveur en utilisant l'URL courante du serveur :
+Le PC administrateur héberge la base MariaDB et l'API centrale. Il doit rester allumé, connecté au réseau local et exécuter la tâche **IsshinAsshina Server**. Les autres PC n'installent que l'application cliente et Ollama : ils ne reçoivent ni la base MariaDB, ni les clés DPAPI, ni la configuration SMTP du serveur.
+
+Le client v1.1.0 utilise les nouveaux points d'administration des comptes : déployer le serveur v1.1.0 avant de distribuer cette version du client, afin que le client et l'API utilisent le même contrat.
+
+La release v1.1.0 fournit aussi `IsshinAsshina-Server-v1.1.0.zip` pour le PC administrateur. Déployer l'archive dans un dossier de programme versionné distinct de `%LOCALAPPDATA%\IsshinAsshina\Server`, qui contient la configuration SMTP et les clés DPAPI. Conserver ces données et lancer le serveur sous le même compte Windows qui les a créées. Le serveur v1.1.0 nécessite le runtime .NET 10 sur le PC serveur.
+
+### 1. Préparer le serveur sur le PC administrateur
+
+Réserver une adresse DHCP stable au PC serveur ou créer un nom DNS local stable. Dans le routeur, faire cette réservation en utilisant l'adresse MAC de l'interface réseau effectivement utilisée par les clients. Autoriser TCP 5080 dans le pare-feu Windows depuis le réseau local uniquement; ne pas ouvrir MariaDB ni transférer ces ports vers Internet.
+
+Transmettre aux utilisateurs l'adresse HTTPS du serveur, par exemple `https://<nom-dns-du-serveur>:5080/`. Elle ne doit pas contenir `localhost` sur un autre PC. Le nom d'hôte (ou l'adresse IP) doit correspondre à un nom DNS ou une adresse IP inscrits dans le certificat TLS que l'installateur distribuera. Pour consulter les identités inscrites dans le certificat du serveur :
 
 ```powershell
-.\deployment\windows\Publish-IsshinClient.ps1 -ApiUrl "https://nom-ou-ip-du-serveur:5080/"
+certutil.exe -dump "$env:LOCALAPPDATA\IsshinAsshina\Server\IsshinAsshina-server.cer"
 ```
 
-Le ZIP est créé dans `%USERPROFILE%\Downloads`. Avant de le déployer, comparer son SHA-256 à la valeur affichée par le script de publication, communiquée séparément aux clients. Le copier sur chaque poste client, le décompresser, puis exécuter `Install-IsshinClient.ps1 -ApiUrl "https://nom-ou-ip-du-serveur:5080/"` dans PowerShell sous le compte Windows du client. L'installation vérifie le hash du certificat, l'ajoute au magasin de confiance de cet utilisateur et crée un raccourci dans le menu Démarrer. Ne distribuez pas la clé privée du certificat : le paquet ne contient que le certificat public `.cer`.
+Le nom doit aussi être résolu par les postes clients. Si le routeur ne fournit pas de résolution DNS pour le nom du serveur, configurer un enregistrement DNS local ou faire émettre un certificat contenant l'adresse stable réellement utilisée avant de créer et distribuer un nouvel installateur. Ne contournez pas l'erreur de certificat et ne demandez pas aux clients de choisir une adresse absente du certificat.
 
-Pour générer un installateur Windows x64, installer Inno Setup 6 puis exécuter :
+Depuis le PC serveur, confirmer que l'API est prête :
+
+```powershell
+Invoke-RestMethod "https://localhost:5080/api/health"
+```
+
+La réponse attendue contient `status = ok`.
+
+### 2. Distribuer l'installateur
+
+La version publiée est disponible dans la [release GitHub v1.1.0](https://github.com/Rin-svg/isshin_ashina/releases/tag/v1.1.0). Copier `IsshinAsshina-Setup-v1.1.0.exe` et son fichier `.sha256` sur chaque PC, par exemple via une clé USB ou un partage interne approuvé. Le paquet contient le certificat public, jamais la clé privée du serveur ni ses secrets.
+
+Sur chaque PC, vérifier l'empreinte avant d'ouvrir l'installateur :
+
+```powershell
+$setup = Join-Path $env:USERPROFILE "Downloads\IsshinAsshina-Setup-v1.1.0.exe"
+$expected = [regex]::Match((Get-Content "$setup.sha256" -Raw), "[A-Fa-f0-9]{64}").Value
+$actual = (Get-FileHash $setup -Algorithm SHA256).Hash
+if (-not $expected -or $actual -ne $expected) { throw "L'empreinte de l'installateur ne correspond pas." }
+```
+
+L'empreinte du fichier `.sha256` lui-même doit provenir d'une source de confiance, telle que la page de release GitHub ouverte en HTTPS.
+
+### 3. Installer sous le compte Windows de chaque utilisateur
+
+Répéter ces étapes sur chaque PC et pour chaque profil Windows qui utilisera l'application :
+
+1. Connecter le PC au même réseau local que le serveur.
+2. Installer Ollama sur ce PC, ouvrir une session sous le compte Windows de l'utilisateur, puis exécuter `ollama pull llama3.2:1b` et vérifier avec `ollama list`. Ollama doit être démarré sous ce compte lorsqu'il utilise Isshin.
+3. Toujours sous le compte Windows de l'utilisateur, lancer `IsshinAsshina-Setup-v1.1.0.exe`. L'installation est par utilisateur : elle écrit dans `%LOCALAPPDATA%`, approuve le certificat dans le magasin **CurrentUser** et enregistre l'URL de l'API pour cet utilisateur. Elle ne demande pas les droits administrateur Windows.
+4. Dans l'assistant, saisir l'adresse HTTPS communiquée par l'administrateur. Utiliser le nom DNS inscrit dans le certificat et résolu sur le réseau; ne pas saisir `https://localhost:5080/` sauf si le client tourne sur le PC serveur lui-même.
+5. Après l'installation, vérifier depuis une fenêtre PowerShell du même compte que l'API est joignable et que le certificat est approuvé :
+
+```powershell
+$serverName = "nom-dns-du-serveur"
+$apiUrl = "https://$($serverName):5080/"
+Test-NetConnection -ComputerName $serverName -Port 5080
+Invoke-RestMethod ($apiUrl.TrimEnd("/") + "/api/health")
+```
+
+La première commande doit indiquer `TcpTestSucceeded : True`; la seconde doit répondre `status = ok`. Lancer ensuite **Isshin Asshina** depuis le menu Démarrer et se connecter avec le compte Isshin fourni par l'administrateur.
+
+Le compte Windows et le compte Isshin sont distincts. L'administrateur initialise le premier compte Isshin depuis le PC serveur via `https://localhost:5080/`, puis crée un compte Isshin individuel pour chaque utilisateur et lui attribue le rôle nécessaire. Ne partagez pas les identifiants de l'administrateur et ne communiquez pas aux utilisateurs le compte Windows de l'administrateur. Sur un PC partagé par plusieurs profils Windows, refaire l'installation depuis chaque profil; l'URL et l'approbation du certificat ne sont pas communes à tous les utilisateurs Windows.
+
+Pour générer un nouvel installateur Windows x64 sur le PC administrateur, installer Inno Setup 6 puis exécuter :
 
 ```powershell
 .\deployment\windows\Build-IsshinSetup.ps1
 ```
 
-Le script publie le client en autonome, intègre uniquement le certificat public du serveur et crée `IsshinAsshina-Setup-v1.0.1.exe` ainsi que son empreinte SHA-256 dans `%USERPROFILE%\Downloads`. L'assistant demande l'URL HTTPS de l'API; Ollama et le modèle `llama3.2:1b` doivent être installés avant de terminer l'installation. Le setup installe le certificat dans le magasin de l'utilisateur courant et crée le raccourci du menu Démarrer. Pour une autre version ou un autre dossier de sortie, utiliser `-Version` et `-OutputDirectory`.
-
-Avant le déploiement, créer dans l'interface d'administration DHCP du routeur une réservation pour la MAC Wi-Fi du serveur, en utilisant son adresse actuelle. Vérifier que l'adresse choisie appartient à la plage du routeur et qu'elle n'est pas réservée à un autre appareil. L'interface d'administration du routeur n'est pas accessible depuis le poste serveur ; cette étape doit être faite dans le routeur.
+Le script publie le client en autonome, intègre uniquement le certificat public du serveur et crée l'installateur ainsi que son empreinte SHA-256 dans `%USERPROFILE%\Downloads`. Inno Setup demande l'URL HTTPS de l'API. Ollama et `llama3.2:1b` doivent être installés et actifs sur le PC client avant la fin de l'installation. Pour une autre version ou un autre dossier de sortie, utiliser `-Version` et `-OutputDirectory`; reconstruire l'installateur après un changement de certificat et distribuer ensemble l'exécutable et son nouveau fichier `.sha256`.
 
 ## Depuis les sources
 

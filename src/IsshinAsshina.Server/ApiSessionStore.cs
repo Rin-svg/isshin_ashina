@@ -94,6 +94,20 @@ public sealed class ApiSessionStore(TimeProvider timeProvider)
         }
     }
 
+    public void RevokeUser(Guid userId)
+    {
+        lock (_sync)
+        {
+            foreach (var key in _sessions
+                .Where(entry => entry.Value.UserId == userId)
+                .Select(entry => entry.Key)
+                .ToArray())
+            {
+                _sessions.Remove(key);
+            }
+        }
+    }
+
     private static string Hash(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }
@@ -126,4 +140,6 @@ public sealed class RequestUserSessionService(
             sessionStore.Revoke(authorization[7..].Trim());
         }
     }
+
+    public void RevokeUserSessions(Guid userId) => sessionStore.RevokeUser(userId);
 }

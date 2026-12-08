@@ -17,6 +17,7 @@ namespace IsshinAsshina.App.ViewModels;
 public sealed record DashboardPeriodOption(int Days, string DisplayName);
 public sealed record TicketCategoryOption(TicketCategory Category, string DisplayName);
 public sealed record PaymentMethodOption(PaymentMethod Method, string DisplayName);
+public sealed record AccountRoleOption(UserRole Role, string DisplayName);
 
 public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
@@ -86,6 +87,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _newAccountPassword = string.Empty;
     private string _newAccountConfirmation = string.Empty;
     private UserRole _newAccountRole = UserRole.Cashier;
+    private ManagedAccount? _selectedAccount;
+    private string _editingAccountUsername = string.Empty;
+    private string _editingAccountEmail = string.Empty;
+    private string _editingAccountPassword = string.Empty;
+    private string _editingAccountPasswordConfirmation = string.Empty;
+    private UserRole _editingAccountRole = UserRole.Cashier;
+    private bool _isEditingAccount;
 
     public MainWindowViewModel(
         IServiceScopeFactory scopeFactory,
@@ -118,6 +126,73 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         && reservation.RefundAmount < reservation.AmountPaid;
     public bool CanBoardPassengers => _session?.Role is UserRole.Administrator or UserRole.Controller;
     public bool CanManageAccounts => _session?.Role == UserRole.Administrator;
+    public bool CanEditSelectedAccount =>
+        CanManageAccounts
+        && SelectedAccount is { IsActive: true };
+    public bool CanChangeSelectedAccountStatus =>
+        CanManageAccounts
+        && SelectedAccount is not null
+        && SelectedAccount.Id != _session?.UserId;
+    public bool CanChangeSelectedAccountRole =>
+        CanEditSelectedAccount && SelectedAccount?.Id != _session?.UserId;
+    public bool IsEditingAccount
+    {
+        get => _isEditingAccount;
+        private set => SetProperty(ref _isEditingAccount, value);
+    }
+    public ManagedAccount? SelectedAccount
+    {
+        get => _selectedAccount;
+        set
+        {
+            if (SetProperty(ref _selectedAccount, value))
+            {
+                EditingAccountUsername = value?.Username ?? string.Empty;
+                EditingAccountEmail = value?.Email ?? string.Empty;
+                EditingAccountRole = value?.Role ?? UserRole.Cashier;
+                EditingAccountPassword = string.Empty;
+                EditingAccountPasswordConfirmation = string.Empty;
+                IsEditingAccount = false;
+                OnPropertyChanged(nameof(CanEditSelectedAccount));
+                OnPropertyChanged(nameof(CanChangeSelectedAccountStatus));
+                OnPropertyChanged(nameof(CanChangeSelectedAccountRole));
+                OnPropertyChanged(nameof(SelectedAccountStatusAction));
+            }
+        }
+    }
+    public string SelectedAccountStatusAction => SelectedAccount?.IsActive == true ? "Supprimer le compte" : "Réactiver le compte";
+    public string EditingAccountUsername
+    {
+        get => _editingAccountUsername;
+        set => SetProperty(ref _editingAccountUsername, value);
+    }
+    public string EditingAccountEmail
+    {
+        get => _editingAccountEmail;
+        set => SetProperty(ref _editingAccountEmail, value);
+    }
+    public string EditingAccountPassword
+    {
+        get => _editingAccountPassword;
+        set => SetProperty(ref _editingAccountPassword, value);
+    }
+    public string EditingAccountPasswordConfirmation
+    {
+        get => _editingAccountPasswordConfirmation;
+        set => SetProperty(ref _editingAccountPasswordConfirmation, value);
+    }
+    public UserRole EditingAccountRole
+    {
+        get => _editingAccountRole;
+        set => SetProperty(ref _editingAccountRole, value);
+    }
+    public ObservableCollection<ManagedAccount> Accounts { get; } = [];
+    public IReadOnlyList<AccountRoleOption> AccountRoleOptions { get; } =
+    [
+        new(UserRole.Administrator, "Administrateur"),
+        new(UserRole.Cashier, "Caissier"),
+        new(UserRole.Controller, "Contrôleur")
+    ];
     public bool CanViewAuditHistory => _session?.Role == UserRole.Administrator;
     public string BoardingTicketCodeInput
     {
@@ -670,11 +745,18 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(CanSearchPassengerHistory));
             OnPropertyChanged(nameof(CanBoardPassengers));
             OnPropertyChanged(nameof(CanManageAccounts));
+            OnPropertyChanged(nameof(CanEditSelectedAccount));
+            OnPropertyChanged(nameof(CanChangeSelectedAccountStatus));
+            OnPropertyChanged(nameof(CanChangeSelectedAccountRole));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = string.Empty;
             await LoadFleetAsync(cancellationToken);
             await LoadReservationsAsync(cancellationToken);
             await LoadDashboardAsync(cancellationToken);
+            if (CanManageAccounts)
+            {
+                await LoadAccountsAsync(cancellationToken);
+            }
             if (CanManageFleet)
             {
                 await LoadDailyAiReportAsync(cancellationToken);
@@ -705,8 +787,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CanSearchPassengerHistory));
         OnPropertyChanged(nameof(CanBoardPassengers));
         OnPropertyChanged(nameof(CanManageAccounts));
+        OnPropertyChanged(nameof(CanEditSelectedAccount));
+        OnPropertyChanged(nameof(CanChangeSelectedAccountStatus));
+        OnPropertyChanged(nameof(CanChangeSelectedAccountRole));
         OnPropertyChanged(nameof(CurrentUserDisplay));
         StatusMessage = "Session fermée.";
+        Accounts.Clear();
+        SelectedAccount = null;
         Buses.Clear();
         TravelClasses.Clear();
         Routes.Clear();
@@ -758,6 +845,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 NewAccountEmail = string.Empty;
                 NewAccountPassword = string.Empty;
                 NewAccountConfirmation = string.Empty;
+                await LoadAccountsAsync(cancellationToken);
             }
         }
         catch (ArgumentException)
@@ -772,6 +860,167 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    public void BeginEditSelectedAccount()
+    {
+        if (CanEditSelectedAccount)
+        {
+            IsEditingAccount = true;
+        }
+    }
+
+    public void CancelAccountEdit()
+    {
+        SelectedAccount = null;
+    }
+
+    public async Task SaveAccountEditAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy || !CanEditSelectedAccount || SelectedAccount is not { } selectedAccount)
+        {
+            return;
+        }
+
+        if ((!string.IsNullOrEmpty(EditingAccountPassword)
+             || !string.IsNullOrEmpty(EditingAccountPasswordConfirmation))
+            && !string.Equals(
+                EditingAccountPassword,
+                EditingAccountPasswordConfirmation,
+                StringComparison.Ordinal))
+        {
+            StatusMessage = "Les deux nouveaux mots de passe ne correspondent pas.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var accountService = scope.ServiceProvider.GetRequiredService<IAccountManagementService>();
+            var isCurrentAccount = selectedAccount.Id == _session?.UserId;
+            var mustReconnect = isCurrentAccount
+                && (EditingAccountPassword.Length > 0
+                    || !string.Equals(
+                        selectedAccount.Username,
+                        EditingAccountUsername.Trim(),
+                        StringComparison.Ordinal));
+            var updated = await accountService.UpdateAsync(
+                selectedAccount.Id,
+                EditingAccountUsername,
+                EditingAccountEmail,
+                EditingAccountRole,
+                string.IsNullOrEmpty(EditingAccountPassword) ? null : EditingAccountPassword,
+                cancellationToken);
+            if (!updated)
+            {
+                StatusMessage = "Modification refusée : vérifiez le compte, le nom d'utilisateur et le rôle administrateur.";
+                return;
+            }
+
+            if (mustReconnect)
+            {
+                Logout();
+                StatusMessage = "Compte modifié. Reconnectez-vous avec vos nouvelles informations.";
+                return;
+            }
+
+            await LoadAccountsAsync(cancellationToken, selectedAccount.Id);
+            IsEditingAccount = false;
+            StatusMessage = "Compte mis à jour. Si son rôle ou son mot de passe a changé, sa prochaine action demandera une reconnexion.";
+        }
+        catch (ArgumentException)
+        {
+            StatusMessage = "Vérifiez le nom d'utilisateur, l'adresse e-mail et le nouveau mot de passe (12 caractères minimum).";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session administrateur a expiré.";
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Logout();
+            StatusMessage = "Votre session administrateur a expiré.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "La modification d'un compte utilisateur a échoué.");
+            StatusMessage = "Le compte n'a pas pu être modifié. Vérifiez la connexion au serveur.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task SetSelectedAccountActiveAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy || !CanChangeSelectedAccountStatus || SelectedAccount is not { } selectedAccount)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var accountService = scope.ServiceProvider.GetRequiredService<IAccountManagementService>();
+            var isActive = !selectedAccount.IsActive;
+            if (!await accountService.SetActiveAsync(selectedAccount.Id, isActive, cancellationToken))
+            {
+                StatusMessage = isActive
+                    ? "Le compte n'a pas pu être réactivé."
+                    : "Suppression refusée : un administrateur doit rester actif.";
+                return;
+            }
+
+            await LoadAccountsAsync(cancellationToken, selectedAccount.Id);
+            StatusMessage = isActive
+                ? "Compte réactivé."
+                : "Compte supprimé et désactivé. Son historique est conservé.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session administrateur a expiré.";
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Logout();
+            StatusMessage = "Votre session administrateur a expiré.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Le statut d'un compte utilisateur n'a pas pu être modifié.");
+            StatusMessage = "Le compte n'a pas pu être modifié. Vérifiez la connexion au serveur.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task LoadAccountsAsync(
+        CancellationToken cancellationToken,
+        Guid? selectedAccountId = null)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var accountService = scope.ServiceProvider.GetRequiredService<IAccountManagementService>();
+        var accounts = await accountService.GetAccountsAsync(cancellationToken);
+        Accounts.Clear();
+        foreach (var account in accounts)
+        {
+            Accounts.Add(account);
+        }
+
+        SelectedAccount = selectedAccountId is { } id
+            ? Accounts.FirstOrDefault(account => account.Id == id)
+            : Accounts.FirstOrDefault(account => account.Id == _session?.UserId);
+        if (SelectedAccount is { } selectedAccount && selectedAccount.Id == _session?.UserId)
+        {
+            AdministratorEmailInput = selectedAccount.Email ?? string.Empty;
         }
     }
 
@@ -791,8 +1040,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(CanManageReservationPayments));
             OnPropertyChanged(nameof(CanBoardPassengers));
             OnPropertyChanged(nameof(CanManageAccounts));
+            OnPropertyChanged(nameof(CanEditSelectedAccount));
+            OnPropertyChanged(nameof(CanChangeSelectedAccountStatus));
+            OnPropertyChanged(nameof(CanChangeSelectedAccountRole));
             OnPropertyChanged(nameof(CurrentUserDisplay));
             StatusMessage = "Votre session a expiré. Veuillez vous reconnecter.";
+            Accounts.Clear();
+            SelectedAccount = null;
             Buses.Clear();
             Routes.Clear();
             Departures.Clear();
@@ -1537,7 +1791,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 return;
             }
 
-            AdministratorEmailInput = string.Empty;
+            await LoadAccountsAsync(cancellationToken, _session?.UserId);
             StatusMessage = "Adresse de contact enregistrée. Les rapports en attente seront envoyés à cette adresse lors du prochain essai.";
         }
         catch (ArgumentException exception)

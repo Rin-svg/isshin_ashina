@@ -1486,10 +1486,10 @@
                     </StackPanel>
                     <Border x:Name="AccountSection" Style="{StaticResource Card}" Margin="0,0,0,20"
                             Visibility="{Binding CanManageAccounts, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <StackPanel Width="460" HorizontalAlignment="Left">
+                        <StackPanel Width="760" HorizontalAlignment="Left">
                             <TextBlock Text="Gestion des comptes" FontSize="18" FontWeight="Bold"
                                        Foreground="{StaticResource InkBrush}" />
-                            <TextBlock Text="Seul un administrateur connecté peut créer des comptes."
+                            <TextBlock Text="Créez des comptes avec le rôle nécessaire, modifiez-les ou désactivez-les. Un administrateur actif doit toujours être conservé."
                                        FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16" />
                             <TextBlock Text="Adresse courriel de l'administrateur connecté" Style="{StaticResource FieldLabel}" />
                             <TextBox Style="{StaticResource InputBox}" MaxLength="254"
@@ -1506,7 +1506,7 @@
                             <TextBox Style="{StaticResource InputBox}" MaxLength="100"
                                      Text="{Binding NewAccountUsername, UpdateSourceTrigger=PropertyChanged}"
                                      Margin="0,0,0,12" />
-                            <TextBlock Text="Adresse e-mail" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="Adresse e-mail (facultative)" Style="{StaticResource FieldLabel}" />
                             <TextBox x:Name="NewAccountEmail" Style="{StaticResource InputBox}" Margin="0,0,0,12" />
                             <TextBlock Text="Rôle du compte" Style="{StaticResource FieldLabel}" />
                             <ComboBox x:Name="AccountRoleCombo" Height="42" Padding="10,7"
@@ -1524,6 +1524,74 @@
                             <Button Content="Créer le compte" Style="{StaticResource ActionButton}"
                                     HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
                                     Click="OnCreateAccount" />
+                            <Separator Margin="0,20,0,16" />
+                            <TextBlock Text="Comptes existants" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{StaticResource InkBrush}" Margin="0,0,0,10" />
+                            <ListBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}"
+                                     Height="180" BorderBrush="#CBD5E1" BorderThickness="1"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="6,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="2*" />
+                                                <ColumnDefinition Width="2*" />
+                                                <ColumnDefinition Width="1.2*" />
+                                                <ColumnDefinition Width="1*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Username}" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource InkBrush}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Email}"
+                                                       Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" Text="{Binding RoleDisplayName}"
+                                                       Foreground="{StaticResource InkBrush}" />
+                                            <TextBlock Grid.Column="3" Text="{Binding StatusDisplayName}"
+                                                       Foreground="{StaticResource MutedBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <DockPanel Margin="0,8,0,14" LastChildFill="False">
+                                <Button Content="Modifier le compte" Style="{StaticResource SecondaryButton}"
+                                        IsEnabled="{Binding CanEditSelectedAccount}"
+                                        Click="OnEditAccount" Margin="0,0,8,0" />
+                                <Button Content="{Binding SelectedAccountStatusAction}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        IsEnabled="{Binding CanChangeSelectedAccountStatus}"
+                                        Click="OnSetAccountActive" />
+                            </DockPanel>
+                            <StackPanel Visibility="{Binding IsEditingAccount, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="Modifier le compte sélectionné" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{StaticResource InkBrush}" Margin="0,0,0,10" />
+                                <TextBlock Text="Nom d'utilisateur" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource InputBox}" MaxLength="100"
+                                         Text="{Binding EditingAccountUsername, UpdateSourceTrigger=PropertyChanged}"
+                                         Margin="0,0,0,10" />
+                                <TextBlock Text="Adresse e-mail" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource InputBox}" MaxLength="254"
+                                         Text="{Binding EditingAccountEmail, UpdateSourceTrigger=PropertyChanged}"
+                                         Margin="0,0,0,10" />
+                                <TextBlock Text="Rôle" Style="{StaticResource FieldLabel}" />
+                                <ComboBox Height="42" Padding="10,7" BorderBrush="#334155"
+                                          ItemsSource="{Binding AccountRoleOptions}" SelectedValuePath="Role"
+                                          SelectedValue="{Binding EditingAccountRole}" DisplayMemberPath="DisplayName"
+                                          IsEnabled="{Binding CanChangeSelectedAccountRole}"
+                                          Margin="0,0,0,10" />
+                                <TextBlock Text="Nouveau mot de passe (facultatif, 12 caractères minimum)"
+                                           Style="{StaticResource FieldLabel}" />
+                                <PasswordBox x:Name="EditingAccountPassword" Style="{StaticResource PasswordInputBox}"
+                                             Margin="0,0,0,10" />
+                                <TextBlock Text="Confirmer le nouveau mot de passe" Style="{StaticResource FieldLabel}" />
+                                <PasswordBox x:Name="EditingAccountPasswordConfirmation"
+                                             Style="{StaticResource PasswordInputBox}" Margin="0,0,0,14" />
+                                <DockPanel LastChildFill="False">
+                                    <Button Content="Enregistrer" Style="{StaticResource ActionButton}"
+                                            IsEnabled="{Binding IsNotBusy}" Click="OnSaveAccount"
+                                            Margin="0,0,8,0" />
+                                    <Button Content="Annuler" Style="{StaticResource SecondaryButton}"
+                                            IsEnabled="{Binding IsNotBusy}" Click="OnCancelAccountEdit" />
+                                </DockPanel>
+                            </StackPanel>
                             <TextBlock Text="{Binding StatusMessage}" Margin="0,12,0,0"
                                        Foreground="#60A5FA" TextWrapping="Wrap" FontSize="12" />
                         </StackPanel>

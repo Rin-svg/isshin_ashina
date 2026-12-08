@@ -170,6 +170,28 @@ app.MapPost("/api/accounts", async (
         request.Email,
         request.Role,
         ct)));
+app.MapGet("/api/accounts", async (
+    IAccountManagementService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.GetAccountsAsync(ct)));
+app.MapPut("/api/accounts/{accountId:guid}", async (
+    Guid accountId,
+    UpdateManagedAccountRequest request,
+    IAccountManagementService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.UpdateAsync(
+        accountId,
+        request.Username,
+        request.Email,
+        request.Role,
+        request.Password,
+        ct)));
+app.MapPut("/api/accounts/{accountId:guid}/active", async (
+    Guid accountId,
+    SetAccountActiveRequest request,
+    IAccountManagementService service,
+    CancellationToken ct) =>
+    Results.Ok(await service.SetActiveAsync(accountId, request.IsActive, ct)));
 app.MapPost("/api/accounts/email", async (
     UpdateAccountEmailRequest request,
     IAccountManagementService service,
