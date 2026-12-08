@@ -17,6 +17,7 @@ public sealed partial class InvoiceEmailService(
         string recipientEmail,
         string invoiceNumber,
         ReadOnlyMemory<byte> invoicePdf,
+        ReadOnlyMemory<byte> ticketPdf,
         CancellationToken cancellationToken = default)
     {
         authorization.RequireRole(UserRole.Administrator, UserRole.Cashier);
@@ -33,8 +34,14 @@ public sealed partial class InvoiceEmailService(
             throw new ArgumentException("La pièce jointe doit être une facture PDF valide de moins de 10 Mio.", nameof(invoicePdf));
         }
 
+        if (ticketPdf.Length is < 5 or > MaximumInvoiceBytes
+            || !ticketPdf.Span[..5].SequenceEqual("%PDF-"u8))
+        {
+            throw new ArgumentException("La pièce jointe doit être un billet PDF valide de moins de 10 Mio.", nameof(ticketPdf));
+        }
+
         settings.Validate();
-        await transport.SendAsync(settings, recipient, invoiceNumber, invoicePdf, cancellationToken);
+        await transport.SendAsync(settings, recipient, invoiceNumber, invoicePdf, ticketPdf, cancellationToken);
     }
 
     internal static string ParseEmailAddress(string? value, string parameterName)

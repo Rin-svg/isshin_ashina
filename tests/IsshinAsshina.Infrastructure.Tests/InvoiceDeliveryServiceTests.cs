@@ -36,20 +36,28 @@ public sealed class InvoiceDeliveryServiceTests
                 DateTimeOffset.UtcNow.AddDays(1).AddHours(3),
                 40)]);
         var pdf = new CapturingInvoicePdfService();
+        var ticket = new CapturingBilletPdfService();
         var email = new CapturingInvoiceEmailService();
         var service = new InvoiceDeliveryService(
             reservations,
             pdf,
+            ticket,
             email,
             new TestAuthorizationService(true),
             NullLogger<InvoiceDeliveryService>.Instance);
 
-        var invoiceNumber = await service.SendInvoiceAsync(reservationId, departureId, "client@example.com");
+        var result = await service.SendInvoiceAsync(reservationId, departureId, "client@example.com");
+        var invoiceNumber = $"FACT-{reservationId:N}".ToUpperInvariant();
 
-        Assert.Equal($"FACT-{reservationId:N}".ToUpperInvariant(), invoiceNumber);
+        Assert.Equal(invoiceNumber, result.InvoiceNumber);
+        Assert.Equal("%PDF-test"u8.ToArray(), result.InvoicePdf);
         Assert.Equal("Voyageur Test", pdf.Request?.PassengerName);
         Assert.Equal(12500m, pdf.Request?.Amount);
+        Assert.Equal("Abidjan", ticket.Request?.Origin);
+        Assert.Equal("Bouaké", ticket.Request?.Destination);
+        Assert.Equal($"ISS-{reservationId.ToString("N")[..12].ToUpperInvariant()}", ticket.Request?.TicketNumber);
         Assert.Equal(("client@example.com", invoiceNumber), email.SentInvoice);
+        Assert.Equal("%PDF-ticket"u8.ToArray(), email.SentTicketPdf);
     }
 
     [Fact]
@@ -64,10 +72,12 @@ public sealed class InvoiceDeliveryServiceTests
             ReservationStatus.Reserved,
             DateTimeOffset.UtcNow);
         var pdf = new CapturingInvoicePdfService();
+        var ticket = new CapturingBilletPdfService();
         var email = new CapturingInvoiceEmailService();
         var service = new InvoiceDeliveryService(
             CreateReservationService([reservation], []),
             pdf,
+            ticket,
             email,
             new TestAuthorizationService(true),
             NullLogger<InvoiceDeliveryService>.Instance);
@@ -75,6 +85,7 @@ public sealed class InvoiceDeliveryServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.SendInvoiceAsync(reservation.Id, departureId, "client@example.com"));
         Assert.Null(pdf.Request);
+        Assert.Null(ticket.Request);
         Assert.Null(email.SentInvoice);
     }
 
@@ -118,17 +129,38 @@ public sealed class InvoiceDeliveryServiceTests
         }
     }
 
+    private sealed class CapturingBilletPdfService : IBilletPdfService
+    {
+        public TicketPdfRequest? Request { get; private set; }
+
+        public Task<byte[]> GeneratePdfAsync(
+            TicketPdfRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            Request = request;
+            return Task.FromResult("%PDF-ticket"u8.ToArray());
+        }
+
+        public Task<string> GenerateAsync(
+            TicketPdfRequest request,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
     private sealed class CapturingInvoiceEmailService : IInvoiceEmailService
     {
         public (string Recipient, string Number)? SentInvoice { get; private set; }
+        public byte[]? SentTicketPdf { get; private set; }
 
         public Task SendInvoiceAsync(
             string recipientEmail,
             string invoiceNumber,
             ReadOnlyMemory<byte> invoicePdf,
+            ReadOnlyMemory<byte> ticketPdf,
             CancellationToken cancellationToken = default)
         {
             SentInvoice = (recipientEmail, invoiceNumber);
+            SentTicketPdf = ticketPdf.ToArray();
             return Task.CompletedTask;
         }
     }

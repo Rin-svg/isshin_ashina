@@ -38,14 +38,7 @@ public sealed class MailKitDailyAiReportEmailTransport : IDailyAiReportEmailTran
                 $"<p>Bonjour,</p><p>Veuillez trouver en pièce jointe le rapport quotidien de l'agence pour le <strong>{reportDate:dd/MM/yyyy}</strong>.</p><p>Isshin Asshina</p>",
             Attachments =
             {
-                new MimePart("application", "pdf")
-                {
-                    Content = new MimeContent(
-                        new MemoryStream(pdf.ToArray(), writable: false),
-                        ContentEncoding.Base64),
-                    FileName = $"rapport-ia-{reportDate:yyyy-MM-dd}.pdf",
-                    ContentDisposition = new ContentDisposition(ContentDisposition.Attachment)
-                }
+                PdfEmailAttachment.Create($"rapport-ia-{reportDate:yyyy-MM-dd}.pdf", pdf)
             }
         }.ToMessageBody();
 

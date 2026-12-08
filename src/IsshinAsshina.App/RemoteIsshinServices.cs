@@ -410,12 +410,12 @@ internal sealed class RemoteIsshinServices :
             new TicketSignatureRequest(payload, signature),
             cancellationToken);
 
-    public Task<string> SendInvoiceAsync(
+    public Task<InvoiceDeliveryResult> SendInvoiceAsync(
         Guid reservationId,
         Guid departureId,
         string recipientEmail,
         CancellationToken cancellationToken = default) =>
-        PostAsync<SendInvoiceRequest, string>(
+        PostAsync<SendInvoiceRequest, InvoiceDeliveryResult>(
             $"api/reservations/{reservationId}/invoice",
             new SendInvoiceRequest(departureId, recipientEmail),
             cancellationToken);

@@ -12,12 +12,14 @@ public sealed class InvoiceEmailServiceTests
         var transport = new FakeInvoiceEmailTransport();
         var service = new InvoiceEmailService(CreateSettings(), transport, new TestAuthorizationService(true));
         var pdf = "%PDF-test"u8.ToArray();
+        var ticket = "%PDF-ticket"u8.ToArray();
 
-        await service.SendInvoiceAsync(" client@example.com ", "FACT-ABC123", pdf);
+        await service.SendInvoiceAsync(" client@example.com ", "FACT-ABC123", pdf, ticket);
 
         Assert.Equal("client@example.com", transport.RecipientAddress);
         Assert.Equal("FACT-ABC123", transport.InvoiceNumber);
         Assert.Equal(pdf, transport.Pdf);
+        Assert.Equal(ticket, transport.TicketPdf);
     }
 
     [Theory]
@@ -31,7 +33,11 @@ public sealed class InvoiceEmailServiceTests
         var service = new InvoiceEmailService(CreateSettings(), transport, new TestAuthorizationService(true));
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => service.SendInvoiceAsync(recipient, "FACT-ABC123", "%PDF-test"u8.ToArray()));
+            () => service.SendInvoiceAsync(
+                recipient,
+                "FACT-ABC123",
+                "%PDF-test"u8.ToArray(),
+                "%PDF-ticket"u8.ToArray()));
 
         Assert.Null(transport.RecipientAddress);
     }
@@ -43,7 +49,11 @@ public sealed class InvoiceEmailServiceTests
         var service = new InvoiceEmailService(CreateSettings(), transport, new TestAuthorizationService(true));
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => service.SendInvoiceAsync("client@example.com", "FACT-ABC123", "not a pdf"u8.ToArray()));
+            () => service.SendInvoiceAsync(
+                "client@example.com",
+                "FACT-ABC123",
+                "not a pdf"u8.ToArray(),
+                "%PDF-ticket"u8.ToArray()));
 
         Assert.Null(transport.RecipientAddress);
     }
@@ -58,7 +68,11 @@ public sealed class InvoiceEmailServiceTests
             new TestAuthorizationService(true));
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.SendInvoiceAsync("client@example.com", "FACT-ABC123", "%PDF-test"u8.ToArray()));
+            () => service.SendInvoiceAsync(
+                "client@example.com",
+                "FACT-ABC123",
+                "%PDF-test"u8.ToArray(),
+                "%PDF-ticket"u8.ToArray()));
 
         Assert.Contains("configuration SMTP", exception.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Null(transport.RecipientAddress);
@@ -71,7 +85,11 @@ public sealed class InvoiceEmailServiceTests
         var service = new InvoiceEmailService(CreateSettings(), transport, new TestAuthorizationService(false));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => service.SendInvoiceAsync("client@example.com", "FACT-ABC123", "%PDF-test"u8.ToArray()));
+            () => service.SendInvoiceAsync(
+                "client@example.com",
+                "FACT-ABC123",
+                "%PDF-test"u8.ToArray(),
+                "%PDF-ticket"u8.ToArray()));
 
         Assert.Null(transport.RecipientAddress);
     }
@@ -84,17 +102,20 @@ public sealed class InvoiceEmailServiceTests
         public string? RecipientAddress { get; private set; }
         public string? InvoiceNumber { get; private set; }
         public byte[]? Pdf { get; private set; }
+        public byte[]? TicketPdf { get; private set; }
 
         public Task SendAsync(
             SmtpEmailSettings settings,
             string recipientAddress,
             string invoiceNumber,
             ReadOnlyMemory<byte> invoicePdf,
+            ReadOnlyMemory<byte> ticketPdf,
             CancellationToken cancellationToken)
         {
             RecipientAddress = recipientAddress;
             InvoiceNumber = invoiceNumber;
             Pdf = invoicePdf.ToArray();
+            TicketPdf = ticketPdf.ToArray();
             return Task.CompletedTask;
         }
 

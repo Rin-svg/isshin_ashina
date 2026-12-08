@@ -29,6 +29,7 @@ public sealed class BilletPdfServiceTests
         var path = await service.GenerateAsync(request);
 
         Assert.True(File.Exists(path));
+        Assert.Equal("ISS-TEST-0001-20260102-0800.pdf", Path.GetFileName(path));
         var pdf = await File.ReadAllBytesAsync(path);
         Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(pdf, 0, 5));
         Assert.True(pdf.Length > 1000);

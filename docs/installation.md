@@ -109,6 +109,14 @@ Créer le paquet autonome depuis le poste serveur en utilisant l'URL courante du
 
 Le ZIP est créé dans `%USERPROFILE%\Downloads`. Avant de le déployer, comparer son SHA-256 à la valeur affichée par le script de publication, communiquée séparément aux clients. Le copier sur chaque poste client, le décompresser, puis exécuter `Install-IsshinClient.ps1 -ApiUrl "https://nom-ou-ip-du-serveur:5080/"` dans PowerShell sous le compte Windows du client. L'installation vérifie le hash du certificat, l'ajoute au magasin de confiance de cet utilisateur et crée un raccourci dans le menu Démarrer. Ne distribuez pas la clé privée du certificat : le paquet ne contient que le certificat public `.cer`.
 
+Pour générer un installateur Windows x64, installer Inno Setup 6 puis exécuter :
+
+```powershell
+.\deployment\windows\Build-IsshinSetup.ps1
+```
+
+Le script publie le client en autonome, intègre uniquement le certificat public du serveur et crée `IsshinAsshina-Setup-v1.0.1.exe` ainsi que son empreinte SHA-256 dans `%USERPROFILE%\Downloads`. L'assistant demande l'URL HTTPS de l'API; Ollama et le modèle `llama3.2:1b` doivent être installés avant de terminer l'installation. Le setup installe le certificat dans le magasin de l'utilisateur courant et crée le raccourci du menu Démarrer. Pour une autre version ou un autre dossier de sortie, utiliser `-Version` et `-OutputDirectory`.
+
 Avant le déploiement, créer dans l'interface d'administration DHCP du routeur une réservation pour la MAC Wi-Fi du serveur, en utilisant son adresse actuelle. Vérifier que l'adresse choisie appartient à la plage du routeur et qu'elle n'est pas réservée à un autre appareil. L'interface d'administration du routeur n'est pas accessible depuis le poste serveur ; cette étape doit être faite dans le routeur.
 
 ## Depuis les sources

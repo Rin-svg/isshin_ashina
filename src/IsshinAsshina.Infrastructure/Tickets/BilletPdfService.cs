@@ -34,10 +34,8 @@ public sealed class BilletPdfService : IBilletPdfService
         TicketPdfRequest request,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var fileName = $"ISS-{request.TicketNumber}-{request.DepartureAt:yyyyMMdd-HHmm}.pdf";
+        var pdf = await GeneratePdfAsync(request, cancellationToken);
+        var fileName = $"{request.TicketNumber}-{request.DepartureAt:yyyyMMdd-HHmm}.pdf";
         var invalidCharacters = Path.GetInvalidFileNameChars();
         var safeName = new string(fileName.Select(character =>
             invalidCharacters.Contains(character) ? '-' : character).ToArray());
@@ -45,7 +43,18 @@ public sealed class BilletPdfService : IBilletPdfService
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "IsshinAsshina",
             "Tickets");
+        Directory.CreateDirectory(outputDirectory);
         var outputPath = Path.Combine(outputDirectory, safeName);
+        await File.WriteAllBytesAsync(outputPath, pdf, cancellationToken);
+        return outputPath;
+    }
+
+    public async Task<byte[]> GeneratePdfAsync(
+        TicketPdfRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var qrData = new TicketQrData(
             request.ReservationId,
@@ -55,12 +64,11 @@ public sealed class BilletPdfService : IBilletPdfService
         var unsignedPayload = qrData.ToPayload();
         var signature = await _ticketSignatureService.CreateSignatureAsync(unsignedPayload, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        Directory.CreateDirectory(outputDirectory);
 
         var qrPayload = $"{unsignedPayload}|{signature}";
         var qrBytes = CreateQrPng(qrPayload);
 
-        Document.Create(document =>
+        return Document.Create(document =>
         {
             document.Page(page =>
             {
@@ -247,9 +255,7 @@ public sealed class BilletPdfService : IBilletPdfService
                         });
                 });
             });
-        }).GeneratePdf(outputPath);
-
-        return outputPath;
+        }).GeneratePdf();
     }
 
     private static string CreateBarcodeSvg(string ticketNumber)

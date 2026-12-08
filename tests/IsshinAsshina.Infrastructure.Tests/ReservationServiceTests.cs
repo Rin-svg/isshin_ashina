@@ -264,6 +264,17 @@ public sealed class ReservationServiceTests
         reservation = await fixture.Context.Reservations
             .SingleAsync(item => item.Id == reservationId);
         Assert.Equal(ReservationStatus.Paid, reservation.Status);
+        fixture.Context.Entry(reservation).State = EntityState.Detached;
+        await fixture.Context.Reservations
+            .Where(item => item.Id == reservationId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(
+                item => item.Status,
+                ReservationStatus.Reserved));
+        await fixture.Service.MarkPaidAsync(reservationId);
+        reservation = await fixture.Context.Reservations
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == reservationId);
+        Assert.Equal(ReservationStatus.Paid, reservation.Status);
 
         await fixture.Service.RefundAsync(reservationId, 2500m);
         Assert.DoesNotContain("A12", await fixture.Service.GetAvailableSeatNumbersAsync(departure.Id));

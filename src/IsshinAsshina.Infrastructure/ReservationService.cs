@@ -538,6 +538,19 @@ public sealed class ReservationService : IReservationService
             var remainingAmount = reservation.FareAmount - reservation.TotalPaidAmount;
             if (remainingAmount <= 0)
             {
+                if (reservation.Status == ReservationStatus.Reserved
+                    && reservation.TotalPaidAmount == reservation.FareAmount)
+                {
+                    reservation.MarkPaid(_timeProvider.GetUtcNow());
+                    await _context.SaveChangesAsync(cancellationToken);
+                    await _auditTrail.AppendAsync(
+                        "reservation.paid",
+                        "Reservation",
+                        reservation.Id.ToString("N"),
+                        cancellationToken: cancellationToken);
+                    return;
+                }
+
                 throw new InvalidOperationException("La réservation ne présente aucun solde à encaisser.");
             }
 
@@ -600,9 +613,6 @@ public sealed class ReservationService : IReservationService
                 .ExecuteUpdateAsync(
                     setters => setters
                         .SetProperty(
-                            candidate => candidate.TotalPaidAmount,
-                            candidate => candidate.TotalPaidAmount + amount)
-                        .SetProperty(
                             candidate => candidate.Status,
                             candidate => candidate.TotalPaidAmount + amount == candidate.FareAmount
                                 ? ReservationStatus.Paid
@@ -611,7 +621,10 @@ public sealed class ReservationService : IReservationService
                             candidate => candidate.PaidAtUtc,
                             candidate => candidate.TotalPaidAmount + amount == candidate.FareAmount
                                 ? now
-                                : candidate.PaidAtUtc),
+                                : candidate.PaidAtUtc)
+                        .SetProperty(
+                            candidate => candidate.TotalPaidAmount,
+                            candidate => candidate.TotalPaidAmount + amount),
                     cancellationToken);
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode is 5 or 6)

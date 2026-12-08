@@ -11,6 +11,7 @@ public sealed class MailKitInvoiceEmailTransport : IInvoiceEmailTransport
         string recipientAddress,
         string invoiceNumber,
         ReadOnlyMemory<byte> invoicePdf,
+        ReadOnlyMemory<byte> ticketPdf,
         CancellationToken cancellationToken)
     {
         var sender = InvoiceEmailService.ParseEmailAddress(settings.SenderAddress, nameof(settings.SenderAddress));
@@ -24,17 +25,11 @@ public sealed class MailKitInvoiceEmailTransport : IInvoiceEmailTransport
         message.Body = new BodyBuilder
         {
             TextBody =
-                $"Bonjour,\n\nVeuillez trouver en pièce jointe votre facture {invoiceNumber} au format PDF.\n\nIsshin Asshina",
+                $"Bonjour,\n\nVeuillez trouver en pièces jointes votre facture {invoiceNumber} et votre billet au format PDF.\n\nIsshin Asshina",
             Attachments =
             {
-                new MimePart("application", "pdf")
-                {
-                    Content = new MimeContent(
-                        new MemoryStream(invoicePdf.ToArray(), writable: false),
-                        ContentEncoding.Base64),
-                    FileName = $"Facture-{invoiceNumber}.pdf",
-                    ContentDisposition = new ContentDisposition(ContentDisposition.Attachment)
-                }
+                PdfEmailAttachment.Create($"Facture-{invoiceNumber}.pdf", invoicePdf),
+                PdfEmailAttachment.Create($"Billet-{invoiceNumber}.pdf", ticketPdf)
             }
         }.ToMessageBody();
 

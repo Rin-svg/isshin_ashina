@@ -47,7 +47,11 @@ if ($actualCertificateHash -ne $expectedCertificateHash) {
 }
 
 New-Item -ItemType Directory -Force -Path $InstallDirectory | Out-Null
-Copy-Item -Path (Join-Path $PSScriptRoot "*") -Destination $InstallDirectory -Recurse -Force
+$sourceDirectory = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
+$targetDirectory = [IO.Path]::GetFullPath($InstallDirectory).TrimEnd([IO.Path]::DirectorySeparatorChar)
+if (-not [string]::Equals($sourceDirectory, $targetDirectory, [StringComparison]::OrdinalIgnoreCase)) {
+    Copy-Item -Path (Join-Path $PSScriptRoot "*") -Destination $InstallDirectory -Recurse -Force
+}
 
 $certificate = [Security.Cryptography.X509Certificates.X509Certificate2]::new($certificatePath)
 & certutil.exe -user -addstore Root $certificatePath | Out-Null

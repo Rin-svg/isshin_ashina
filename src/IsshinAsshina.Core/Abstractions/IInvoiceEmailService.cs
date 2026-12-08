@@ -6,5 +6,6 @@ public interface IInvoiceEmailService
         string recipientEmail,
         string invoiceNumber,
         ReadOnlyMemory<byte> invoicePdf,
+        ReadOnlyMemory<byte> ticketPdf,
         CancellationToken cancellationToken = default);
 }

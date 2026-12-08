@@ -1453,12 +1453,26 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             using var scope = _scopeFactory.CreateScope();
             var emailService = scope.ServiceProvider.GetRequiredService<IInvoiceDeliveryService>();
-            var invoiceNumber = await emailService.SendInvoiceAsync(
+            var result = await emailService.SendInvoiceAsync(
                 reservation.Id,
                 departure.Id,
                 InvoiceEmailInput,
                 cancellationToken);
-            StatusMessage = $"Facture {invoiceNumber} envoyée à l'adresse indiquée.";
+            if (result.InvoicePdf.Length < 5
+                || !result.InvoicePdf.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
+            {
+                throw new InvalidDataException("Le serveur a renvoyé un PDF de facture invalide.");
+            }
+
+            var invoiceDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "IsshinAsshina",
+                "Invoices");
+            Directory.CreateDirectory(invoiceDirectory);
+            var invoicePath = Path.Combine(invoiceDirectory, $"{result.InvoiceNumber}.pdf");
+            await File.WriteAllBytesAsync(invoicePath, result.InvoicePdf, cancellationToken);
+            StatusMessage =
+                $"Facture {result.InvoiceNumber} et billet envoyés. Copie locale : {invoicePath}";
         }
         catch (ArgumentException exception)
         {
@@ -1482,6 +1496,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             _logger.LogError(exception, "Le serveur n'a pas pu envoyer la facture.");
             StatusMessage = $"Le serveur n'a pas pu envoyer la facture : {exception.Message}";
+        }
+        catch (IOException exception)
+        {
+            _logger.LogError(exception, "La facture a été envoyée, mais sa copie locale n'a pas pu être enregistrée.");
+            StatusMessage = "Le courriel a été envoyé, mais la copie locale de la facture n'a pas pu être enregistrée.";
         }
         catch (Exception exception)
         {

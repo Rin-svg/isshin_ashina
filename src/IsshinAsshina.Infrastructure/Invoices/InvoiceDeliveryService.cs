@@ -11,11 +11,12 @@ namespace IsshinAsshina.Infrastructure.Invoices;
 public sealed class InvoiceDeliveryService(
     IReservationService reservationService,
     IInvoicePdfService invoicePdfService,
+    IBilletPdfService billetPdfService,
     IInvoiceEmailService invoiceEmailService,
     IAuthorizationService authorizationService,
     ILogger<InvoiceDeliveryService> logger) : IInvoiceDeliveryService
 {
-    public async Task<string> SendInvoiceAsync(
+    public async Task<InvoiceDeliveryResult> SendInvoiceAsync(
         Guid reservationId,
         Guid departureId,
         string recipientEmail,
@@ -50,12 +51,29 @@ public sealed class InvoiceDeliveryService(
                 reservation.IncludedBaggageKg,
                 reservation.FareAmount),
             cancellationToken);
+        var ticketNumber = $"ISS-{reservation.Id.ToString("N")[..12].ToUpperInvariant()}";
+        var ticketPdf = await billetPdfService.GeneratePdfAsync(
+            new TicketPdfRequest(
+                reservation.Id,
+                reservation.PassengerName,
+                departure.Origin,
+                departure.Destination,
+                departure.BusRegistration,
+                reservation.SeatNumber,
+                departure.DepartureAt,
+                departure.ArrivalAt,
+                reservation.FareAmount,
+                ticketNumber,
+                reservation.TravelClassName,
+                reservation.IncludedBaggageKg),
+            cancellationToken);
         try
         {
             await invoiceEmailService.SendInvoiceAsync(
                 recipientEmail,
                 invoiceNumber,
                 invoicePdf,
+                ticketPdf,
                 cancellationToken);
         }
         catch (Exception exception) when (
@@ -71,6 +89,6 @@ public sealed class InvoiceDeliveryService(
                 exception);
         }
 
-        return invoiceNumber;
+        return new InvoiceDeliveryResult(invoiceNumber, invoicePdf);
     }
 }

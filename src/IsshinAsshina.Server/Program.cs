@@ -5,6 +5,7 @@ using IsshinAsshina.Infrastructure.Persistence;
 using IsshinAsshina.Infrastructure.Invoices;
 using IsshinAsshina.Infrastructure.Reports;
 using IsshinAsshina.Infrastructure.Security;
+using IsshinAsshina.Infrastructure.Tickets;
 using IsshinAsshina.Server;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,6 +66,7 @@ builder.Services.AddScoped<DailyAiReportEmailService>();
 builder.Services.AddScoped<IDailyAiReportService, DailyAiReportService>();
 builder.Services.AddHostedService<DailyAiReportBackgroundService>();
 builder.Services.AddScoped<IInvoicePdfService, InvoicePdfService>();
+builder.Services.AddScoped<IBilletPdfService, BilletPdfService>();
 builder.Services.AddSingleton<IInvoiceEmailTransport, MailKitInvoiceEmailTransport>();
 builder.Services.AddScoped<IInvoiceEmailService>(provider => new InvoiceEmailService(
     provider.GetRequiredService<SmtpEmailSettings>(),

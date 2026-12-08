@@ -1,8 +1,10 @@
+using IsshinAsshina.Core.Domain;
+
 namespace IsshinAsshina.Core.Abstractions;
 
 public interface IInvoiceDeliveryService
 {
-    Task<string> SendInvoiceAsync(
+    Task<InvoiceDeliveryResult> SendInvoiceAsync(
         Guid reservationId,
         Guid departureId,
         string recipientEmail,
