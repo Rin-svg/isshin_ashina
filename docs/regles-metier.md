@@ -13,7 +13,7 @@
 
 Le service de flotte permet de consulter la flotte, les trajets et les départs, d'ajouter un bus ou un trajet, de modifier l'état et la date de maintenance d'un bus, de modifier un trajet et de planifier un départ. Un bus ou un trajet peut être supprimé, et un trajet modifié, seulement s'il n'a aucun départ, planifié ou passé ; sinon l'opération est refusée avec un message explicite. La modification et la suppression d'un départ ne sont pas encore disponibles, et l'immatriculation et la capacité d'un bus ne sont pas modifiables.
 
-## Réservations
+## Réservation
 
 États définis : `Reserved` (réservé), `Paid` (payé), `Boarded` (embarqué) et `Cancelled` (annulé).
 
