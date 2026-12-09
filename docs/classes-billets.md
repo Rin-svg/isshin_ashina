@@ -1,4 +1,4 @@
-# Catégories de billet et franchise bagage
+# Catégories de billet et franchise bagages
 
 Les classes de vente configurables portent un tarif, une catégorie (simple, VIP ou enfant) et une franchise de bagages en kilogrammes. Les exemples livrés comprennent « Simple sans bagage », « Simple avec bagage », « VIP » et « Enfant ». L'administrateur peut modifier ces valeurs dans la gestion des classes ; il faut vérifier les tarifs et franchises applicables avant une vente réelle.
 
