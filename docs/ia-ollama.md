@@ -2,7 +2,7 @@
 
 Ollama est obligatoire sur chaque ordinateur qui exécute Isshin. Au démarrage, l'application vérifie que le service local répond et que le modèle `llama3.2:1b` est installé ; sinon, elle refuse de démarrer. L'application utilise uniquement l'API locale `http://127.0.0.1:11434` et n'appelle aucune API cloud.
 
-## Installation
+## Installations
 
 1. Installer Ollama depuis [ollama.com](https://ollama.com) sur chaque poste client et sur le poste WampServer qui héberge l'API.
 2. Télécharger le modèle sur chaque poste : `ollama pull llama3.2:1b`.
