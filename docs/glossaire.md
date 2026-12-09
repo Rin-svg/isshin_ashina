@@ -1,4 +1,4 @@
-# Glossaire du projet
+# Glossaire du projets
 
 | Mot | Explication simple |
 |---|---|
