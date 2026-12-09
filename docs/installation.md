@@ -1,4 +1,4 @@
-# Installation et sauvegarde
+# Installation et sauvegardes
 
 ## Prérequis
 
