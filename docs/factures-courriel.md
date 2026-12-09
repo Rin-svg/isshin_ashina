@@ -1,4 +1,4 @@
-# Factures par courriel
+# Factures par courriels
 
 Depuis la gestion des réservations, un administrateur ou un caissier peut sélectionner une réservation payée ou embarquée, saisir l'adresse du client et générer puis envoyer une facture PDF. L'application transmet la demande au serveur central; le serveur vérifie la réservation, construit la facture et le billet à partir des données enregistrées, puis envoie les deux PDF en pièces jointes. Après confirmation de l'envoi, l'application enregistre localement le PDF exact de la facture dans `%LOCALAPPDATA%\IsshinAsshina\Invoices`. Le numéro de facture est déterministe pour cette réservation afin qu'une nouvelle tentative conserve la même référence.
 
