@@ -12,7 +12,7 @@
 | Modifier ou supprimer l'historique | Chaîne d'audit vérifiable ; une chaîne de hachage seule n'empêche pas un attaquant de réécrire toute la base |
 | Exposer des données par l'IA | Endpoint fixé à `127.0.0.1`, données agrégées sans identité passager, limites de taille/délai/débit et réponses sans effet métier |
 
-## Mesures déjà présentes
+## Mesure déjà présentes
 
 - `Pbkdf2PasswordHasher` utilise PBKDF2-HMAC-SHA512 avec 220 000 itérations, un sel aléatoire de 16 octets, une empreinte de 64 octets et une comparaison en temps constant.
 - Le format stocké inclut l'algorithme, le nombre d'itérations, le sel et l'empreinte ; les paramètres lus sont bornés avant le calcul.
