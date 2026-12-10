@@ -68,6 +68,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private bool _isAssistantAvailable;
     private bool _isDashboardLoading;
     private bool _dashboardRefreshRequested;
+    private bool _isRefreshingSeatPlan;
     private int _dashboardPeriodDays = 30;
     private Guid? _selectedDashboardRouteId;
     private Guid? _selectedSaleTravelClassId;
@@ -417,7 +418,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             if (SetProperty(ref _selectedSaleDeparture, value))
             {
-                _ = LoadSelectedDepartureAsync();
+                if (!_isRefreshingSeatPlan)
+                {
+                    _ = LoadSelectedDepartureAsync();
+                }
             }
         }
     }
@@ -1264,6 +1268,197 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             await service.ScheduleDepartureAsync(route.Id, bus.Id, departureAt, cancellationToken);
             StatusMessage = "Départ planifié.";
         }, cancellationToken);
+    }
+
+    public async Task RefreshSeatPlanAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanSellTickets || IsBusy)
+        {
+            return;
+        }
+
+        var selectedDepartureId = SelectedSaleDeparture?.Id;
+        IsBusy = true;
+        try
+        {
+            if (CanManageFleet)
+            {
+                await LoadFleetAsync(cancellationToken);
+            }
+
+            using var scope = _scopeFactory.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<IReservationService>();
+            ReplaceItems(SaleDepartures, await service.GetDeparturesAsync(cancellationToken));
+
+            var selectedDeparture = SaleDepartures.FirstOrDefault(departure => departure.Id == selectedDepartureId)
+                ?? SaleDepartures.FirstOrDefault(departure => departure.DepartureAt >= DateTimeOffset.UtcNow)
+                ?? SaleDepartures.LastOrDefault();
+            _isRefreshingSeatPlan = true;
+            try
+            {
+                SelectedSaleDeparture = selectedDeparture;
+            }
+            finally
+            {
+                _isRefreshingSeatPlan = false;
+            }
+
+            if (selectedDeparture is null)
+            {
+                await LoadSelectedDepartureAsync(cancellationToken);
+                StatusMessage = "Aucun départ planifié. Ajoutez un départ avec un bus, un trajet et une date/heure dans la gestion de flotte.";
+                return;
+            }
+
+            if (!await LoadSelectedDepartureAsync(cancellationToken))
+            {
+                return;
+            }
+
+            StatusMessage = "Plan du bus actualisé pour le départ sélectionné.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible d'actualiser le plan du bus.");
+            StatusMessage = "Impossible d'actualiser le plan du bus. Vérifiez la connexion au serveur et réessayez.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task RefreshDashboardAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthenticated || IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await LoadDashboardAsync(cancellationToken);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task RefreshFleetAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanManageFleet || IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await LoadFleetAsync(cancellationToken);
+            StatusMessage = "La flotte et les horaires ont été actualisés.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session ne permet pas de consulter la flotte.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible d'actualiser la flotte et les horaires.");
+            StatusMessage = "La flotte et les horaires n'ont pas pu être actualisés. Réessayez.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task RefreshReservationsAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanManageReservations || IsBusy)
+        {
+            return;
+        }
+
+        var selectedDepartureId = SelectedSaleDeparture?.Id;
+        IsBusy = true;
+        try
+        {
+            await LoadReservationsAsync(cancellationToken);
+            var selectedDeparture = selectedDepartureId is { } departureId
+                ? SaleDepartures.FirstOrDefault(departure => departure.Id == departureId)
+                : null;
+            selectedDeparture ??= CanSellTickets
+                ? SaleDepartures.FirstOrDefault(departure => departure.DepartureAt >= DateTimeOffset.UtcNow)
+                    ?? SaleDepartures.LastOrDefault()
+                : null;
+
+            _isRefreshingSeatPlan = true;
+            try
+            {
+                SelectedSaleDeparture = selectedDeparture;
+            }
+            finally
+            {
+                _isRefreshingSeatPlan = false;
+            }
+
+            if (!await LoadSelectedDepartureAsync(cancellationToken))
+            {
+                return;
+            }
+
+            StatusMessage = "Les réservations et les départs ont été actualisés.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session ne permet pas de consulter les réservations.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible d'actualiser les réservations.");
+            StatusMessage = "Les réservations n'ont pas pu être actualisées. Réessayez.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task RefreshAccountsAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanManageAccounts || IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await LoadAccountsAsync(cancellationToken, SelectedAccount?.Id);
+            StatusMessage = "Les comptes ont été actualisés.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Logout();
+            StatusMessage = "Votre session administrateur a expiré.";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Impossible d'actualiser les comptes utilisateurs.");
+            StatusMessage = "Les comptes n'ont pas pu être actualisés. Vérifiez la connexion au serveur.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     public async Task ReserveSelectedSeatAsync(CancellationToken cancellationToken = default)
@@ -2275,7 +2470,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task LoadSelectedDepartureAsync(CancellationToken cancellationToken = default)
+    private async Task<bool> LoadSelectedDepartureAsync(CancellationToken cancellationToken = default)
     {
         if (SelectedSaleDeparture is not { } departure || !CanManageReservations)
         {
@@ -2283,7 +2478,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(AvailableSeatNumbers));
             Reservations.Clear();
             WaitlistEntries.Clear();
-            return;
+            return SelectedSaleDeparture is null;
         }
 
         try
@@ -2310,15 +2505,18 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 SelectedReservation = Reservations.FirstOrDefault(
                     reservation => reservation.Id == selectedReservation.Id);
             }
+            return true;
         }
         catch (UnauthorizedAccessException)
         {
             Logout();
+            return false;
         }
         catch (Exception exception)
         {
             _logger.LogError(exception, "Impossible de charger les places du départ sélectionné.");
             StatusMessage = "Impossible de charger les places disponibles.";
+            return false;
         }
     }
 

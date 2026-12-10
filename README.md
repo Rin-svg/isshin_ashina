@@ -2,6 +2,8 @@
 
 Application de bureau Windows (C# / .NET 10 LTS / WPF) pour gérer une agence de transport : flotte, classes, horaires, réservations, plan de sièges 3D, billet PDF horizontal de 200 × 82 mm avec QR signé, tableau de bord et assistant IA local (Ollama).
 
+> **Version v1.2.0 :** les vues d'ensemble, flotte et horaires, réservations, plan 3D et comptes proposent une actualisation explicite des données. Le plan de sièges est lié à un départ planifié associant un bus, un trajet et une date/heure.
+
 > **Ce README est le document de référence de l'équipe.** Il explique (1) quoi construire et dans quel ordre (jalons), (2) qui fait quoi, (3) comment travailler ensemble sur GitHub sans se marcher dessus. À lire en entier avant la première ligne de code.
 
 > **État actuel :** l'application WPF utilise une API centrale (`IsshinAsshina.Server`) et MariaDB pour partager les réservations entre postes du réseau local. Le serveur conserve les clés DPAPI de chiffrement des passagers, d'audit et de signature des billets ; les clients ne se connectent pas directement à MariaDB. La connexion à MariaDB 11.5.2, la création du schéma et l'accès API en HTTPS ont été validés localement sous WampServer. La tâche de démarrage, le contrôle de santé, la configuration SMTP chiffrée et les tâches de sauvegarde sont installés sur l'environnement local. SQLite reste utilisé par les tests et les migrations historiques. Le projet n'est pas encore qualifié pour la production : la concurrence entre plusieurs postes, l'installation sur machine vierge, la restauration complète, le renouvellement du certificat, l'envoi SMTP réel, l'impression et le lecteur QR doivent encore être validés. Ne confiez pas de données réelles à une installation avant ces recettes.

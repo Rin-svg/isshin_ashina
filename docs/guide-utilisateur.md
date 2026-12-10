@@ -26,16 +26,19 @@ Les services contrôlent aussi les autorisations : masquer un bouton ne constitu
 
 L'administrateur peut ajouter des bus, indiquer leur capacité et leur état, renseigner l'échéance de maintenance, créer les trajets, ajouter les classes tarifaires et planifier les départs. Une classe peut recevoir une promotion de 1 à 90 %, avec dates locales `AAAA-MM-JJ HH:mm` (début inclus, fin exclue). Un bus indisponible ne peut pas être utilisé pour une vente.
 
+Les boutons « Actualiser » rechargent les données depuis le serveur dans le tableau de bord, la flotte et les horaires, les réservations et la gestion des comptes. Dans la flotte, cette action met à jour les bus, trajets, classes et départs. Le journal d'audit et la recherche d'historique ont leurs propres actions de chargement.
+
 Sur une base neuve, l'application ajoute des données de démonstration. Elles sont synthétiques et servent à illustrer le tableau de bord ; ne les confondez pas avec des ventes réelles.
 
 ## Vendre un billet
 
-1. Dans la section des réservations, choisir le départ et la classe de voyage.
-2. Saisir le nom du passager. Le bouton « Fidélité » affiche son profil calculé à partir de ses billets payés ou embarqués.
-3. Sélectionner un siège libre sur le plan, puis choisir « Réserver le siège ».
-4. Sélectionner la réservation, saisir le montant reçu, choisir le mode de paiement puis « Enregistrer le paiement ». Plusieurs paiements sont possibles ; le billet passe à payé lorsque le solde est réglé. « Marquer payé » reste un raccourci pour encaisser le solde en espèces.
-5. Choisir « Générer le billet PDF ». Le PDF est au format horizontal **200 × 82 mm**, et non sur une page A4.
-6. Pour une réservation payée ou embarquée, saisir l'adresse du client dans « Envoyer la facture par courriel » et lancer l'envoi. La configuration SMTP doit être fournie par l'administrateur de l'installation ; un message confirme l'envoi ou signale l'échec.
+1. Dans la section des réservations, choisir un départ planifié et la classe de voyage. Pour afficher un bus lié à un nouveau trajet, l'administrateur doit d'abord planifier le départ avec le bus, le trajet et la date/heure.
+2. Dans « Plan du bus en 3D », cliquer sur « Actualiser » pour recharger les départs et le plan du départ sélectionné si celui-ci vient d'être créé ou si les places ont changé.
+3. Saisir le nom du passager. Le bouton « Fidélité » affiche son profil calculé à partir de ses billets payés ou embarqués.
+4. Sélectionner un siège libre sur le plan, puis choisir « Réserver le siège ».
+5. Sélectionner la réservation, saisir le montant reçu, choisir le mode de paiement puis « Enregistrer le paiement ». Plusieurs paiements sont possibles ; le billet passe à payé lorsque le solde est réglé. « Marquer payé » reste un raccourci pour encaisser le solde en espèces.
+6. Choisir « Générer le billet PDF ». Le PDF est au format horizontal **200 × 82 mm**, et non sur une page A4.
+7. Pour une réservation payée ou embarquée, saisir l'adresse du client dans « Envoyer la facture par courriel » et lancer l'envoi. La configuration SMTP doit être fournie par l'administrateur de l'installation ; un message confirme l'envoi ou signale l'échec.
 
 Le tarif et la classe sont enregistrés comme instantané de vente. Une promotion active est appliquée avant la remise de fidélité.
 Les factures sont en A4 et les informations légales doivent être complétées par l'agence. Voir [la configuration SMTP et les limites](factures-courriel.md).
@@ -56,7 +59,7 @@ La lecture du QR et l'impression doivent encore être essayées avec le matérie
 
 ## Tableau de bord, rapports et assistant
 
-Le tableau de bord présente les indicateurs disponibles, dont les départs à venir, le remplissage, les revenus selon le rôle, les alertes de maintenance et les anomalies de revenus. Les notifications internes des prochaines 24 heures indiquent le trajet, le bus et les réservations payées ou à régulariser ; elles ne contactent pas les passagers. L'administrateur peut exporter des rapports journaliers ou hebdomadaires de gestion en PDF, ainsi que les données détaillées au format CSV. Un rapport quotidien distinct, généré automatiquement par l'IA à partir de données agrégées, est présenté par rubriques; « Exporter en PDF » en produit une version A4 mise en page, avec l'identité visuelle Isshin Asshina, des repères chronologiques et une présentation bleu et blanc. Le serveur envoie ce même PDF aux adresses e-mail des administrateurs actifs. L'envoi requiert une configuration SMTP sur le serveur; en cas d'échec, la tâche réessaie. Les rapports sont agrégés et n'incluent pas les noms. Les manifestes constituent un export nominatif distinct. L'administrateur peut également charger les 100 dernières entrées du journal d'audit dans la section flotte.
+Le tableau de bord présente les indicateurs disponibles, dont les départs à venir, le remplissage, les revenus selon le rôle, les alertes de maintenance et les anomalies de revenus. Le bouton « Actualiser » recharge les indicateurs et les notifications internes des prochaines 24 heures; celles-ci indiquent le trajet, le bus et les réservations payées ou à régulariser, sans contacter les passagers. L'administrateur peut exporter des rapports journaliers ou hebdomadaires de gestion en PDF, ainsi que les données détaillées au format CSV. Un rapport quotidien distinct, généré automatiquement par l'IA à partir de données agrégées, est présenté par rubriques; « Générer / actualiser » recharge ce rapport et « Exporter en PDF » en produit une version A4 mise en page, avec l'identité visuelle Isshin Asshina, des repères chronologiques et une présentation bleu et blanc. Le serveur envoie ce même PDF aux adresses e-mail des administrateurs actifs. L'envoi requiert une configuration SMTP sur le serveur; en cas d'échec, la tâche réessaie. Les rapports sont agrégés et n'incluent pas les noms. Les manifestes constituent un export nominatif distinct. L'administrateur peut également actualiser les 100 dernières entrées du journal d'audit dans la section flotte.
 
 Les remboursements sont visibles par historique; les modifications des classes ne réécrivent pas les anciens prix de vente, qui restent conservés sur chaque réservation.
 

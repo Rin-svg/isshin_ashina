@@ -255,6 +255,21 @@ public partial class MainWindow : Window
     private async void OnScheduleDeparture(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).ScheduleDepartureAsync();
 
+    private async void OnRefreshSeatPlan(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).RefreshSeatPlanAsync();
+
+    private async void OnRefreshDashboard(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).RefreshDashboardAsync();
+
+    private async void OnRefreshFleet(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).RefreshFleetAsync();
+
+    private async void OnRefreshReservations(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).RefreshReservationsAsync();
+
+    private async void OnRefreshAccounts(object sender, RoutedEventArgs e) =>
+        await ((MainWindowViewModel)DataContext).RefreshAccountsAsync();
+
     private async void OnSetBusAvailable(object sender, RoutedEventArgs e) =>
         await ((MainWindowViewModel)DataContext).SetSelectedBusStatusAsync(BusStatus.Available);
 

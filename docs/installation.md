@@ -103,9 +103,9 @@ Le test contrôle les SHA-256, restaure dans une base MariaDB temporaire, charge
 
 Le PC administrateur héberge la base MariaDB et l'API centrale. Il doit rester allumé, connecté au réseau local et exécuter la tâche **IsshinAsshina Server**. Les autres PC n'installent que l'application cliente et Ollama : ils ne reçoivent ni la base MariaDB, ni les clés DPAPI, ni la configuration SMTP du serveur.
 
-Le client v1.1.0 utilise les nouveaux points d'administration des comptes : déployer le serveur v1.1.0 avant de distribuer cette version du client, afin que le client et l'API utilisent le même contrat.
+La version v1.2.0 ajoute des commandes d'actualisation côté client et ne modifie pas le contrat de l'API. Le paquet serveur v1.2.0 peut être déployé indépendamment du client.
 
-La release v1.1.0 fournit aussi `IsshinAsshina-Server-v1.1.0.zip` pour le PC administrateur. Déployer l'archive dans un dossier de programme versionné distinct de `%LOCALAPPDATA%\IsshinAsshina\Server`, qui contient la configuration SMTP et les clés DPAPI. Conserver ces données et lancer le serveur sous le même compte Windows qui les a créées. Le serveur v1.1.0 nécessite le runtime .NET 10 sur le PC serveur.
+La release v1.2.0 fournit `IsshinAsshina-Server-v1.2.0.zip` pour le PC administrateur. Déployer l'archive dans un dossier de programme versionné distinct de `%LOCALAPPDATA%\IsshinAsshina\Server`, qui contient la configuration SMTP et les clés DPAPI. Conserver ces données et lancer le serveur sous le même compte Windows qui les a créées. Le serveur v1.2.0 nécessite le runtime .NET 10 sur le PC serveur.
 
 ### 1. Préparer le serveur sur le PC administrateur
 
@@ -129,12 +129,12 @@ La réponse attendue contient `status = ok`.
 
 ### 2. Distribuer l'installateur
 
-La version publiée est disponible dans la [release GitHub v1.1.0](https://github.com/Rin-svg/isshin_ashina/releases/tag/v1.1.0). Copier `IsshinAsshina-Setup-v1.1.0.exe` et son fichier `.sha256` sur chaque PC, par exemple via une clé USB ou un partage interne approuvé. Le paquet contient le certificat public, jamais la clé privée du serveur ni ses secrets.
+La version publiée est disponible dans la [release GitHub v1.2.0](https://github.com/Rin-svg/isshin_ashina/releases/tag/v1.2.0). Copier `IsshinAsshina-Setup-v1.2.0.exe` et son fichier `.sha256` sur chaque PC, par exemple via une clé USB ou un partage interne approuvé. Le paquet contient le certificat public, jamais la clé privée du serveur ni ses secrets.
 
 Sur chaque PC, vérifier l'empreinte avant d'ouvrir l'installateur :
 
 ```powershell
-$setup = Join-Path $env:USERPROFILE "Downloads\IsshinAsshina-Setup-v1.1.0.exe"
+$setup = Join-Path $env:USERPROFILE "Downloads\IsshinAsshina-Setup-v1.2.0.exe"
 $expected = [regex]::Match((Get-Content "$setup.sha256" -Raw), "[A-Fa-f0-9]{64}").Value
 $actual = (Get-FileHash $setup -Algorithm SHA256).Hash
 if (-not $expected -or $actual -ne $expected) { throw "L'empreinte de l'installateur ne correspond pas." }
@@ -148,7 +148,7 @@ Répéter ces étapes sur chaque PC et pour chaque profil Windows qui utilisera 
 
 1. Connecter le PC au même réseau local que le serveur.
 2. Installer Ollama sur ce PC, ouvrir une session sous le compte Windows de l'utilisateur, puis exécuter `ollama pull llama3.2:1b` et vérifier avec `ollama list`. Ollama doit être démarré sous ce compte lorsqu'il utilise Isshin.
-3. Toujours sous le compte Windows de l'utilisateur, lancer `IsshinAsshina-Setup-v1.1.0.exe`. L'installation est par utilisateur : elle écrit dans `%LOCALAPPDATA%`, approuve le certificat dans le magasin **CurrentUser** et enregistre l'URL de l'API pour cet utilisateur. Elle ne demande pas les droits administrateur Windows.
+3. Toujours sous le compte Windows de l'utilisateur, lancer `IsshinAsshina-Setup-v1.2.0.exe`. L'installation est par utilisateur : elle écrit dans `%LOCALAPPDATA%`, approuve le certificat dans le magasin **CurrentUser** et enregistre l'URL de l'API pour cet utilisateur. Elle ne demande pas les droits administrateur Windows.
 4. Dans l'assistant, saisir l'adresse HTTPS communiquée par l'administrateur. Utiliser le nom DNS inscrit dans le certificat et résolu sur le réseau; ne pas saisir `https://localhost:5080/` sauf si le client tourne sur le PC serveur lui-même.
 5. Après l'installation, vérifier depuis une fenêtre PowerShell du même compte que l'API est joignable et que le certificat est approuvé :
 
@@ -169,7 +169,7 @@ Pour générer un nouvel installateur Windows x64 sur le PC administrateur, inst
 .\deployment\windows\Build-IsshinSetup.ps1
 ```
 
-Le script publie le client en autonome, intègre uniquement le certificat public du serveur et crée l'installateur ainsi que son empreinte SHA-256 dans `%USERPROFILE%\Downloads`. Inno Setup demande l'URL HTTPS de l'API. Ollama et `llama3.2:1b` doivent être installés et actifs sur le PC client avant la fin de l'installation. Pour une autre version ou un autre dossier de sortie, utiliser `-Version` et `-OutputDirectory`; reconstruire l'installateur après un changement de certificat et distribuer ensemble l'exécutable et son nouveau fichier `.sha256`.
+Le script publie le client en autonome, intègre uniquement le certificat public du serveur et crée `IsshinAsshina-Setup-v1.2.0.exe` ainsi que son empreinte SHA-256 dans `%USERPROFILE%\Downloads`. Inno Setup utilise `deployment\windows\License.txt` et demande l'URL HTTPS de l'API. Ollama et `llama3.2:1b` doivent être installés et actifs sur le PC client avant la fin de l'installation. Pour une autre version ou un autre dossier de sortie, utiliser `-Version` et `-OutputDirectory`; reconstruire l'installateur après un changement de certificat et distribuer ensemble l'exécutable et son nouveau fichier `.sha256`.
 
 ## Depuis les sources
 
@@ -196,7 +196,15 @@ Sur le poste serveur, `ISSHIN_API_URL` peut valoir `https://localhost:5080/`. Ch
 
 ## Installation publiée
 
-Une version publiée doit être fournie par le responsable du projet. Installer et lancer `IsshinAsshina.Server.exe` sur le poste WAMP, puis configurer `ISSHIN_API_URL` pour chaque poste client avant de lancer `IsshinAsshina.App.exe`.
+La version publiée est disponible dans la [release GitHub v1.2.0](https://github.com/Rin-svg/isshin_ashina/releases/tag/v1.2.0). Pour mettre à jour le serveur local, extraire `IsshinAsshina-Server-v1.2.0.zip` dans un nouveau dossier versionné, modifier le `$serverExecutable` du lanceur `%LOCALAPPDATA%\IsshinAsshina\Server\Start-IsshinServer.ps1` vers ce nouvel exécutable, puis redémarrer la tâche sous le même compte Windows :
+
+```powershell
+Stop-ScheduledTask -TaskName "IsshinAsshina Server"
+Start-ScheduledTask -TaskName "IsshinAsshina Server"
+Invoke-RestMethod "https://localhost:5080/api/health"
+```
+
+La réponse de santé doit contenir `status = ok`. Ne remplacez pas le dossier `%LOCALAPPDATA%\IsshinAsshina\Server` : il conserve la configuration SMTP et les clés DPAPI. Installer et lancer `IsshinAsshina.Server.exe` sur le poste WAMP, puis configurer `ISSHIN_API_URL` pour chaque poste client avant de lancer `IsshinAsshina.App.exe`.
 Pour l'envoi des factures, définir la configuration SMTP décrite dans [`factures-courriel.md`](factures-courriel.md) dans l'environnement du compte Windows qui lance l'application.
 Pour l'envoi automatique du rapport IA, lancer `.\deployment\windows\Configure-IsshinSmtp.ps1` dans une session PowerShell du même compte Windows que la tâche **IsshinAsshina Server**, puis redémarrer la tâche. Pour Gmail, créer dans Google Cloud Console un client OAuth de type **Application de bureau**, configurer l'écran de consentement et ajouter l'adresse expéditeur comme utilisateur test si demandé; le script ouvre le navigateur pour recueillir le consentement OAuth2 et chiffre les jetons avec DPAPI `CurrentUser`. Pour Outlook ou un autre SMTP, le script demande les identifiants dans des invites, sans afficher le mot de passe. Il n'envoie pas de courriel de test. Pour les autres installations, les variables `ISSHIN_SMTP_*` restent prises en charge côté serveur.
 

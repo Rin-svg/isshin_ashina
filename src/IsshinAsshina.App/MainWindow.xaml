@@ -638,6 +638,9 @@
                                                    TextWrapping="Wrap" Margin="0,4,0,0" />
                                     </StackPanel>
                                     <WrapPanel Margin="0,10,0,0">
+                                        <Button Content="Actualiser" Style="{StaticResource SecondaryButton}"
+                                                Height="34" Padding="10,0" Margin="0,0,6,6"
+                                                IsEnabled="{Binding IsNotBusy}" Click="OnRefreshDashboard" />
                                         <Button Content="Rapport 1 j" Style="{StaticResource SecondaryButton}"
                                                 Height="34" Padding="10,0" Margin="0,0,6,6"
                                                 Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -979,6 +982,13 @@
                     </Border>
 
                     <StackPanel x:Name="FleetSection" Visibility="{Binding CanManageFleet, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <DockPanel Margin="0,0,0,14">
+                            <Button Content="Actualiser" Style="{StaticResource SecondaryButton}"
+                                    DockPanel.Dock="Right" IsEnabled="{Binding IsNotBusy}"
+                                    Click="OnRefreshFleet" />
+                            <TextBlock Text="Flotte &amp; horaires" FontSize="18" FontWeight="Bold"
+                                       Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <UniformGrid x:Name="FleetKpis" Columns="3" Margin="0,0,0,20">
                             <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                                 <Grid>
@@ -1263,7 +1273,7 @@
                                 <TextBlock Text="Actions récentes des utilisateurs. Accès administrateur uniquement."
                                            FontSize="11" Foreground="{StaticResource MutedBrush}"
                                            Margin="0,4,0,10" />
-                                <Button Content="Charger les 100 dernières actions"
+                                <Button Content="Actualiser le journal"
                                         Style="{StaticResource SecondaryButton}"
                                         HorizontalAlignment="Left" IsEnabled="{Binding IsNotBusy}"
                                         Click="OnLoadAuditHistory" />
@@ -1286,6 +1296,13 @@
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="ReservationSection" Visibility="{Binding CanManageReservations, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <DockPanel Margin="0,0,0,14">
+                            <Button Content="Actualiser" Style="{StaticResource SecondaryButton}"
+                                    DockPanel.Dock="Right" IsEnabled="{Binding IsNotBusy}"
+                                    Click="OnRefreshReservations" />
+                            <TextBlock Text="Réservations" FontSize="18" FontWeight="Bold"
+                                       Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,16"
                                 Visibility="{Binding CanSearchPassengerHistory, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel>
@@ -1316,10 +1333,15 @@
                                            FontSize="11" Foreground="{StaticResource MutedBrush}"
                                            Margin="0,4,0,14" />
                                 <TextBlock Text="DÉPART" Style="{StaticResource FieldLabel}" />
-                                <ComboBox ItemsSource="{Binding SaleDepartures}"
-                                          SelectedItem="{Binding SelectedSaleDeparture}"
-                                          DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
-                                          BorderBrush="#334155" Margin="0,0,0,8" />
+                                <DockPanel LastChildFill="True" Margin="0,0,0,8">
+                                    <Button Content="Actualiser" Style="{StaticResource SecondaryButton}"
+                                            DockPanel.Dock="Right" Margin="8,0,0,0"
+                                            IsEnabled="{Binding IsNotBusy}" Click="OnRefreshSeatPlan" />
+                                    <ComboBox ItemsSource="{Binding SaleDepartures}"
+                                              SelectedItem="{Binding SelectedSaleDeparture}"
+                                              DisplayMemberPath="DisplayName" Height="42" Padding="10,7"
+                                              BorderBrush="#334155" />
+                                </DockPanel>
                                 <TextBlock x:Name="SeatMapHint" Foreground="{StaticResource MutedBrush}"
                                            FontSize="11" Margin="0,4,0,0"
                                            Text="Sélectionnez un départ pour afficher le plan." />
@@ -1487,8 +1509,13 @@
                     <Border x:Name="AccountSection" Style="{StaticResource Card}" Margin="0,0,0,20"
                             Visibility="{Binding CanManageAccounts, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel Width="760" HorizontalAlignment="Left">
-                            <TextBlock Text="Gestion des comptes" FontSize="18" FontWeight="Bold"
-                                       Foreground="{StaticResource InkBrush}" />
+                            <DockPanel Margin="0,0,0,4">
+                                <Button Content="Actualiser" Style="{StaticResource SecondaryButton}"
+                                        DockPanel.Dock="Right" IsEnabled="{Binding IsNotBusy}"
+                                        Click="OnRefreshAccounts" />
+                                <TextBlock Text="Gestion des comptes" FontSize="18" FontWeight="Bold"
+                                           Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" />
+                            </DockPanel>
                             <TextBlock Text="Créez des comptes avec le rôle nécessaire, modifiez-les ou désactivez-les. Un administrateur actif doit toujours être conservé."
                                        FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16" />
                             <TextBlock Text="Adresse courriel de l'administrateur connecté" Style="{StaticResource FieldLabel}" />
