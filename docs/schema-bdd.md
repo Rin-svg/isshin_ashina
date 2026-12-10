@@ -8,7 +8,7 @@ SQLite reste utilisé dans les tests et par les migrations EF Core historiques. 
 
 ## Tables
 
-| Table | Rôle | Contraintes principales |
+| Table | Rôle | Contraintes principale |
 |---|---|---|
 | `Buses` | Flotte, immatriculation, capacité, disponibilité | Immatriculation unique ; capacité de 4 à 100 ; état défini |
 | `TravelClasses` | Classe, tarif de base et promotion datée | Nom unique sans distinction de casse ; tarif positif ou nul ; promotion facultative de 1 à 90 % |
